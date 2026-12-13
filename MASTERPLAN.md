@@ -274,6 +274,15 @@ Die Serverversion gehört zur Instanz, nicht unabhängig zu jeder Datenbank. Die
 
 Funktionen: Datenbank- und Rollen-/Benutzerverwaltung, Passwortwechsel, Berechtigungen, Anwendungszuordnung, Löschen mit Vorschau, Export/Import, Zeitpläne für Sicherungen, Restore und Major-Version-Migration. Native Werkzeuge der jeweiligen Engine verwenden; keine neue Datenbank-Engine oder eigene Dump-Implementierung entwickeln. Gemeinsame Instanzen können für Wartung oder einen Ausfall mehrere Anwendungen betreffen; das muss sichtbar sein. Globale Administratorrechte nicht an Anwendungsnutzer ausgeben.
 
+**Zwei getrennte Arten von Datenbanken (Nutzervorgabe 13.12.2026):**
+
+1. **Systemdatenbank:** Eine interne Datenbank ausschließlich für NexOS selbst (Benutzer, Rechte, Einstellungen, Protokolle, Jobs). Sie ist für Nutzer und Apps nicht sichtbar und wird nicht mit App-Datenbanken vermischt.
+2. **App-Datenbanken:** Für Web-Apps wie Nextcloud direkt im System anlegbar. Der Assistent erledigt dabei automatisch:
+   - Datenbank anlegen,
+   - ersten Datenbankbenutzer anlegen und ein sicheres Passwort generieren,
+   - Zugangsdaten verschlüsselt speichern und der App bei Installation übergeben,
+   - Netzwerk auswählen: Läuft der Container nicht direkt auf `br0`, wird das passende Docker-Netzwerk ausgewählt bzw. angeboten, damit App und Datenbank sich erreichen.
+
 Vorhandene Datenbanken lesend inventarisieren und bei einer später genehmigten Migration durch getestete Verfahren übernehmen. Keine laufenden Datenverzeichnisse verschiedener Datenbankserver zusammenführen. Anwendungsprofile können bei Installation automatisch eine eigene Datenbank, eingeschränkte Rolle und sicher hinterlegte Verbindung erzeugen.
 
 ## 19. Inline-Terminals und VM-Verwaltung

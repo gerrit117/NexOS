@@ -10,6 +10,13 @@ Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und
 4. **Keine Vermutungen als Ergebnis ausgeben.** Jede Aussage über Lizenz, Kompatibilität oder Funktionsumfang wird belegt oder als ungeprüft gekennzeichnet.
 5. **Destruktive Aktionen nur nach ausdrücklicher Freigabe.** Dazu zählen Löschen, Formatieren, `zpool destroy`, Rollback, Image-Überschreiben und Änderungen an der Host-Konfiguration.
 
+## 1a. Kommunikation mit dem Nutzer
+
+- Einfach und verständlich erklären, als wäre der Nutzer kein Programmierer (er ist technisch versiert, aber kein Entwickler).
+- Fachbegriffe vermeiden oder kurz in Alltagssprache erklären.
+- Erst das Ergebnis, dann bei Bedarf Details.
+- Entscheidungen als klare Auswahl mit Empfehlung vorlegen.
+
 ## 2. Umgebung
 
 | | |
