@@ -46,6 +46,7 @@ func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 				svc(svcCommon, "/upnp/control/wancommonifconfig1")+
 				svc(svcPPP, "/upnp/control/wanpppconn1")+
 				svc(svcIP, "/upnp/control/wanipconnection1")+
+				svc(svcIGD, "/igdupnp/control/WANIPConn1")+
 				`</serviceList><deviceList><device><serviceList>`+
 				svc(svcHosts, "/upnp/control/hosts")+
 				`</serviceList></device></deviceList></device></root>`)
@@ -103,6 +104,22 @@ func TestStatusDSLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !st.Connected || st.ExternalIPv4 != "" || st.ExternalIPv6 != "2001:db8::1" || st.IPv6Prefix != "2001:db8:1234::/56" {
+		t.Fatalf("%+v", st)
+	}
+}
+
+// Wie die echte Box: IPv6 nur über den IGD-Dienst.
+func TestStatusIPv6ViaIGD(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcIP + "#X_AVM_DE_GetExternalIPv6Address":  "",
+		svcIP + "#X_AVM_DE_GetIPv6Prefix":           "",
+		svcIGD + "#X_AVM_DE_GetExternalIPv6Address": `<NewExternalIPv6Address>2001:db8::2</NewExternalIPv6Address>`,
+		svcIGD + "#X_AVM_DE_GetIPv6Prefix":          `<NewIPv6Prefix>2001:db8:abcd::</NewIPv6Prefix><NewPrefixLength>56</NewPrefixLength>`,
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.ExternalIPv6 != "2001:db8::2" || st.IPv6Prefix != "2001:db8:abcd::/56" {
 		t.Fatalf("%+v", st)
 	}
 }

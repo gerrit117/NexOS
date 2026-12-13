@@ -14,6 +14,8 @@ const (
 	svcPPP    = "urn:dslforum-org:service:WANPPPConnection:1"
 	svcIP     = "urn:dslforum-org:service:WANIPConnection:1"
 	svcHosts  = "urn:dslforum-org:service:Hosts:1"
+	// IGD-Dienst aus igddesc.xml; AVM bietet IPv6 oft nur hier an.
+	svcIGD = "urn:schemas-upnp-org:service:WANIPConnection:1"
 )
 
 // Die Typen sind neutral und gehören zu internal/router.
@@ -62,7 +64,7 @@ func isV6(s string) bool {
 // ipv6 liest externe IPv6-Adresse und Präfix, unabhängig von IPv4 (DS-Lite).
 // Bietet die Box das nicht an, bleiben die Felder leer.
 func (c *Client) ipv6(ctx context.Context, st *Status) {
-	for _, svc := range []string{svcIP, svcPPP} {
+	for _, svc := range []string{svcIGD, svcIP, svcPPP} {
 		v6, err := c.Call(ctx, svc, "X_AVM_DE_GetExternalIPv6Address", nil)
 		if err != nil || !isV6(v6["NewExternalIPv6Address"]) {
 			continue
