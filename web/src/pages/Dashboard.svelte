@@ -68,11 +68,36 @@
   let rtMissing = $state(false);
   const rtActive = $derived(rtHosts.filter((h) => h.active));
 
+  // Geräteliste nur laden, wenn aufgeklappt (ein Aufruf pro Gerät an der Box).
+  let hostsOpen = $state(false);
+  let hostsLoaded = $state(false);
+  let hostsLoading = $state(false);
+
+  async function loadHosts() {
+    hostsLoading = true;
+    try {
+      rtHosts = await api<RouterHost[]>('GET', '/fritzbox/hosts');
+      hostsLoaded = true;
+    } finally {
+      hostsLoading = false;
+    }
+  }
+
+  function onHostsToggle(e: Event) {
+    hostsOpen = (e.currentTarget as HTMLDetailsElement).open;
+    if (hostsOpen && !hostsLoaded && !hostsLoading) {
+      loadHosts().catch((err) => {
+        if (err instanceof ApiError && err.status === 401) onunauthorized();
+        else rtErr = (err as Error).message;
+      });
+    }
+  }
+
   async function refreshRouter() {
     if (!can(me, PERM.fritzbox)) return;
     try {
       rt = await api<RouterStatus>('GET', '/fritzbox/status');
-      rtHosts = await api<RouterHost[]>('GET', '/fritzbox/hosts');
+      if (hostsOpen) await loadHosts();
       rtErr = '';
       rtMissing = false;
     } catch (e) {
@@ -177,7 +202,7 @@
     <div class="panelbody">
       {#if rtMissing}
         <p class="muted">Es ist noch kein Router eingerichtet.</p>
-        {#if me.isAdmin}<a class="btn" href="#/router">Router einrichten</a>{/if}
+        {#if me.isAdmin}<a class="btn" href="#/settings">Router einrichten</a>{/if}
       {:else if rtErr && !rt}
         <div class="alert alert-error" role="alert">{rtErr}</div>
       {:else if rt}
@@ -194,20 +219,26 @@
           {#if me.advanced && rt.ipv6_prefix}
             <dt>IPv6-Präfix</dt><dd class="mono">{rt.ipv6_prefix}</dd>
           {/if}
-          <dt>Aktive Geräte</dt><dd>{rtActive.length} von {rtHosts.length}</dd>
           {#if me.advanced}
             <dt>Firmware</dt><dd class="mono">{rt.firmware}</dd>
             <dt>Anschluss</dt><dd class="mono">{rt.access_type} · {rt.link_status}</dd>
             <dt>Router läuft seit</dt><dd>{duration(rt.uptime)}</dd>
           {/if}
         </dl>
-        {#if rtActive.length}
-          <ul class="tiny">
-            {#each rtActive as h (h.ip + h.name)}
-              <li>{h.name || 'unbenannt'} <span class="muted mono">{h.ip}</span></li>
-            {/each}
-          </ul>
-        {/if}
+        <details ontoggle={onHostsToggle}>
+          <summary>Verbundene Geräte{#if hostsLoaded} ({rtActive.length} aktiv von {rtHosts.length}){/if}</summary>
+          {#if hostsLoading && !hostsLoaded}
+            <p class="tiny muted">Geräteliste wird geladen …</p>
+          {:else if rtActive.length}
+            <ul class="tiny">
+              {#each rtActive as h (h.ip + h.name)}
+                <li>{h.name || 'unbenannt'} <span class="muted mono">{h.ip}</span></li>
+              {/each}
+            </ul>
+          {:else if hostsLoaded}
+            <p class="tiny muted">Keine aktiven Geräte.</p>
+          {/if}
+        </details>
       {:else}
         <p class="muted">Router wird abgefragt …</p>
       {/if}
