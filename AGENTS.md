@@ -1,0 +1,58 @@
+# AGENTS.md – verbindliche Regeln für alle Agenten in diesem Projekt
+
+Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und `docs/ROADMAP.md` sind **maßgeblich**. Bei Widerspruch gilt: ausdrückliche Nutzeranweisung → `docs/ROADMAP.md` → `MASTERPLAN.md` → diese Datei.
+
+## 1. Grundregeln
+
+1. **Reihenfolge einhalten.** `docs/ROADMAP.md` bestimmt, was als Nächstes gebaut wird. Keine Phase überspringen, ohne dass der Nutzer es verlangt.
+2. **Adapter vor Fork.** Zuerst die vorhandene API/CLI eines gepflegten Dienstes anbinden. Quellcode erst übernehmen, wenn die Schnittstelle nachweislich nicht reicht.
+3. **Nichts am produktiven Unraid ändern.** Keine Shares, Container, VMs, Datenträger oder Netzwerkeinstellungen auf `192.168.1.3` anfassen. Nur `NexOS-Dev` und dessen Verzeichnis sind Arbeitsbereich.
+4. **Keine Vermutungen als Ergebnis ausgeben.** Jede Aussage über Lizenz, Kompatibilität oder Funktionsumfang wird belegt oder als ungeprüft gekennzeichnet.
+5. **Destruktive Aktionen nur nach ausdrücklicher Freigabe.** Dazu zählen Löschen, Formatieren, `zpool destroy`, Rollback, Image-Überschreiben und Änderungen an der Host-Konfiguration.
+
+## 2. Umgebung
+
+| | |
+|---|---|
+| Unraid-Host | `ssh unraid` → `root@192.168.1.3`, Key `~/.ssh/unraid_melo` |
+| Test-VM | `ssh nexos-dev` → `nexos@192.168.1.210`, Key `~/.ssh/nexos_dev` |
+| Arbeitsverzeichnisse auf der VM | `/nexdata/work` (Projekte), `/nexdata/agents` (je Agent ein Worktree) |
+| VM-Dateien auf dem Host | `/mnt/cache/domains/NexOS-Dev/` |
+
+**Eigenheit des Hosts:** Es gibt **kein Unraid-Array** (`mdNumDisks=0`), nur den ZFS-Pool `daten` und den NVMe-Cache. Shares funktionieren ausschließlich mit `shareUseCache="only"`. Vor Arbeiten an Shares `shareUseCache` prüfen und einen Schreibtest machen.
+
+## 3. Secrets
+
+- Zugangsdaten liegen ausschließlich in `~/.config/nexos/secrets.env` (Modus `600`), **niemals** im Repository.
+- Keine Schlüssel, Passwörter oder Tokens in Code, Commits, Logs, Issues oder Chatausgaben.
+- Agenten erhalten keine produktiven Secrets und keinen unbeschränkten Root-Zugriff.
+- Kein roher Docker-Socket für Agenten.
+
+## 4. Mehrere Agenten gleichzeitig
+
+- **Ein Worktree pro Agent.** Nie zwei Agenten im selben Arbeitsverzeichnis.
+- **Eigener Branch pro Agent**, Zusammenführung nur über Pull Request.
+- **Eigener Portbereich pro Agent** für Testserver.
+- **Keine gemeinsame Testdatenbank** mit Schreibzugriff; eigene Instanz oder nur lesend.
+
+## 5. Code und Oberfläche
+
+- Gemeinsame Design-Tokens und eine Komponentenbibliothek verwenden. Kein eigenes Design je Modul.
+- `docs/design-reference/server-console-mockup.html` ist die visuelle Referenz, kein eingefrorenes Endergebnis.
+- Unslop (CC BY 4.0) darf die Gestaltung verbessern, aber nicht die Designsprache eigenmächtig ersetzen.
+- Keine eingebetteten Fremdoberflächen als Dauerlösung.
+- API-first: Jede UI-Funktion muss über die API verfügbar sein.
+- Deny-by-default bei Berechtigungen; serverseitig prüfen. Ausgeblendete UI ersetzt keine Prüfung im Backend.
+
+## 6. Qualitätssicherung
+
+- Tests gehören zur Änderung, nicht in eine spätere Phase.
+- Visuelle Regressionstests per Playwright-Screenshots für UI-Änderungen.
+- Für jede Übernahme fremden Codes: Repository, Commit, Lizenz/SPDX, Modifikationen und Upstream-Strategie in `THIRD_PARTY.md` dokumentieren.
+- Architekturentscheidungen als ADR unter `docs/adr/` festhalten.
+
+## 7. Arbeitsweise bei Problemen
+
+- Fehlschläge nicht überspielen. Ursache ermitteln, belegen, dann beheben.
+- Wiederkehrende Stolpersteine in `docs/infra/INFRA.md` dokumentieren, damit sie sich nicht wiederholen.
+- Wenn eine Anforderung technisch nicht erfüllbar ist, das sagen – nicht stillschweigend etwas anderes bauen.

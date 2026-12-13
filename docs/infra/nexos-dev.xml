@@ -1,0 +1,86 @@
+<domain type='kvm'>
+  <name>NexOS-Dev</name>
+  <uuid>7a3f1c92-4e5b-4d81-9c6a-2f8e1b0d3a57</uuid>
+  <metadata xmlns:ns0="http://unraid">
+    <ns0:vmtemplate name="NexOS-Dev" icon="debian.png" os="debian" webui="" storage="default"/>
+  </metadata>
+  <description>NexOS Phase 0 – Debian 13 minimal Testhost</description>
+  <memory unit='KiB'>8388608</memory>
+  <currentMemory unit='KiB'>8388608</currentMemory>
+  <memoryBacking>
+    <nosharepages/>
+  </memoryBacking>
+  <vcpu placement='static'>4</vcpu>
+  <os>
+    <type arch='x86_64' machine='pc-q35-9.1'>hvm</type>
+    <kernel>/mnt/cache/domains/NexOS-Dev/vmlinuz</kernel>
+    <initrd>/mnt/cache/domains/NexOS-Dev/initrd-preseed.gz</initrd>
+    <cmdline>auto=true priority=critical preseed/file=/preseed.cfg interface=auto netcfg/disable_autoconfig=true console=tty0</cmdline>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+  </features>
+  <cpu mode='host-passthrough' check='none' migratable='on'>
+    <topology sockets='1' dies='1' clusters='1' cores='2' threads='2'/>
+  </cpu>
+  <clock offset='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>restart</on_crash>
+  <devices>
+    <emulator>/usr/local/sbin/qemu</emulator>
+
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='raw' cache='writeback' discard='unmap'/>
+      <source file='/mnt/cache/domains/NexOS-Dev/vdisk1.img'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='raw' cache='writeback' discard='unmap'/>
+      <source file='/mnt/cache/domains/NexOS-Dev/vdisk2.img'/>
+      <target dev='vdb' bus='virtio'/>
+    </disk>
+
+    <disk type='file' device='cdrom'>
+      <driver name='qemu' type='raw'/>
+      <source file='/mnt/user/isos/debian-13.8.0-amd64-netinst.iso'/>
+      <target dev='sda' bus='sata'/>
+      <readonly/>
+    </disk>
+
+    <controller type='virtio-serial' index='0'/>
+
+    <interface type='bridge'>
+      <mac address='52:54:00:7a:3f:01'/>
+      <source bridge='br0'/>
+      <model type='virtio'/>
+    </interface>
+
+    <serial type='pty'>
+      <target type='isa-serial' port='0'/>
+    </serial>
+    <console type='pty'>
+      <target type='serial' port='0'/>
+    </console>
+
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+
+    <graphics type='vnc' port='-1' autoport='yes' websocket='-1' listen='0.0.0.0' keymap='de'>
+      <listen type='address' address='0.0.0.0'/>
+    </graphics>
+
+    <video>
+      <model type='qxl' ram='65536' vram='65536' vgamem='16384' heads='1' primary='yes'/>
+    </video>
+
+    <memballoon model='virtio'/>
+  </devices>
+</domain>

@@ -1,0 +1,89 @@
+# NexOS – Roadmap
+
+**Stand:** 13. Dezember 2026
+Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
+
+---
+
+## Leitprinzip der Reihenfolge
+
+1. **Erst der senkrechte Schnitt, dann die Breite.** Login → erlaubte Statusabfrage → UI → Audit → Paket. Wenn dieser eine Weg nicht sauber ist, hilft kein zweites Modul.
+2. **Adapter vor Fork.** Jede Integration wird zuerst über eine vorhandene API/CLI angebunden. Quellcode übernehmen erst, wenn die API nicht reicht.
+3. **Harmlose Integration zuerst.** Was nur liest und nichts zerstören kann, kommt vor Storage und Container.
+4. **Sicherheit und Backup ab Phase 1**, nicht am Ende.
+5. **Die Test-VM ist wegwerfbar.** Jeder Meilenstein endet mit einem Snapshot, damit Experimente keinen Rückbau erfordern.
+
+---
+
+## Sofort: Test-VM aufstellen
+
+| # | Schritt | Wer / Werkzeug | Ergebnis |
+|---|---|---|---|
+| 1 | Debian-13.8-ISO bereitstellen, SHA256 prüfen | erledigt | `debian-13.8.0-amd64-netinst.iso` |
+| 2 | vdisk 60 GB + 200 GB Testdisk anlegen | `qemu-img` auf Tower | zwei Sparse-Dateien |
+| 3 | Domain-XML schreiben, `virsh define` | ich, per SSH | VM `NexOS-Dev` registriert, **noch nicht gestartet** |
+| 4 | Preseed-Datei erzeugen (Hostname, Nutzer, SSH-Key, Pakete) | ich | `preseed.cfg`, per `initrd`-Injection eingebunden |
+| 5 | Installation unbeaufsichtigt durchlaufen lassen | `virsh start` + Konsolen-Log | Debian 13 minimal, SSH erreichbar |
+| 6 | Netz auf statisch `192.168.1.210` stellen, SSH-Key testen | ich | `ssh nexos-dev` funktioniert |
+| 7 | Basis: git, docker, ufw, unattended-upgrades, Zeitsync | ich | Host bootet sauber, Updates aktiv |
+| 8 | **Snapshot des Rohzustands** | `qemu-img` Kopie | Rücksetzpunkt für alle weiteren Phasen |
+
+Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debian-Testhost mit Agenten-Zugang.
+
+**Nicht Teil dieses Schritts:** zweite VM, GPU-Passthrough, ZFS-Pool auf echter Hardware, Änderungen am produktiven Unraid.
+
+---
+
+## Phasen
+
+| Phase | Inhalt | Abnahme |
+|---|---|---|
+| **0** | Test-VM, Debian minimal, SSH, Git, Docker, Agenten remote | VM aus Snapshot reproduzierbar, Agent kann committen |
+| **1** | `nexos-core`: API, Auth/RBAC, Audit, Jobs, Events | Negativtests: unberechtigter Zugriff wird serverseitig abgelehnt |
+| **2** | Main-UI, Live-Monitoring, Benachrichtigungen | Cockpit zeigt echte Hostwerte, nicht Mockdaten |
+| **2b** | **FRITZ!Box über TR-064** | Hostliste, WAN-Status, Traffic und Portfreigaben lesend in der UI; Zugangsdaten verschlüsselt |
+| **3** | Paketierung, APT-Quelle, CI, Backup + getesteter Restore | Signiertes Testpaket installierbar; Restore auf frischer VM erfolgreich |
+| **4** | ZFS natif: Pools, Datasets, Snapshots, SMART, Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
+| **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
+| **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
+| **5b** | Nginx Proxy Manager | Route zu Testapp, Zertifikat per DNS-01, Verlängerung geprüft |
+| **5c** | KVM/libvirt-Verwaltung | VM aus der NexOS-UI erstellen und starten |
+| **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
+| **6** | NexAI: Provider, Modelle, MCP, persistente Agenten | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
+| **7** | NexMedia: MediaManager-Fork + Jellyfin | Import, Anfrage, Genehmigung, Wiedergabe; genau ein Schreiber pro Datei |
+| **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
+| **9** | Installer/ISO, Recovery-Medium, Security-Review | Neuinstallation und Recovery auf leerer Hardware |
+| **10** | Erste stabile Version | Abnahmekriterien bestanden, Patchprozess dokumentiert |
+
+---
+
+## Kritischer Pfad
+
+```text
+VM ──> Core/API ──> UI ──┬─> TR-064 (2b)
+                         ├─> Pakete/Backup (3)
+                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / NPM (5b) / VM (5c) / WG+DDNS (5d)
+                         └─> NexAI (6) ──> NexMedia (7) ──> Mobile (8)
+```
+
+Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl es unspektakulär ist.
+
+---
+
+## Warum TR-064 so früh
+
+- Einzige Integration ohne Root-Rechte, ohne Container, ohne Datenverlust-Risiko.
+- Prüft die komplette Kette: verschlüsselter Secret-Store → Adapter → API → Berechtigung → UI → Audit.
+- Liefert sofort sichtbaren Nutzen (wer ist im Netz, ist das WAN up, welche Ports sind offen).
+- Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später NPM, Docker und Jellyfin.
+
+**Grenzen:** TR-064 ist kein vollständiger Ersatz für die Weboberfläche. Nicht jede Firmware stellt jeden Dienst bereit, Schreibzugriffe sind teils beschnitten, und die Box kann eine Bestätigung am Gerät verlangen. Der Adapter muss fehlende Dienste erkennen und sauber degradieren statt abzustürzen.
+
+---
+
+## Offene Punkte mit Einfluss auf die Reihenfolge
+
+- DNS-Anbieter für den DDNS-Adapter (Cloudflare, IONOS, …).
+- Ob WireGuard im Zielbetrieb den Host-Tunnel ersetzt oder nur ergänzt.
+- Ob die Test-VM den Host-WireGuard nutzt (Phase 0: ja) oder einen eigenen Port bekommt.
+- Backend-Stack und Datenbank (offen laut Masterplan §16) — muss vor Phase 1 entschieden sein.
