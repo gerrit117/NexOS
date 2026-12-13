@@ -1,0 +1,41 @@
+[Unit]
+Description=NexOS privilegierter Helfer
+Documentation=https://github.com/gerrit117/NexOS/blob/main/docs/adr/0002-nexos-broker.md
+Requires=nexos-broker.socket
+After=nexos-broker.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nexos-broker
+Restart=on-failure
+RestartSec=3
+
+# Einsperren (ADR 0002, Punkt 6). Läuft als root, aber:
+NoNewPrivileges=yes
+# Nur lesend an die Datenbank von nexos-web (Datei 0600) – keine weiteren Fähigkeiten.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+UMask=0077
