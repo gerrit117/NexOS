@@ -10,6 +10,10 @@ if [ "$1" = "configure" ]; then
 		systemctl daemon-reload
 		systemctl enable nexos-web.service >/dev/null 2>&1 || true
 		systemctl restart nexos-web.service
+		# Broker erst nach nexos-web: braucht Benutzer und Datenbank
+		systemctl enable nexos-broker.socket >/dev/null 2>&1 || true
+		systemctl restart nexos-broker.socket
+		systemctl try-restart nexos-broker.service || true
 	fi
 fi
 

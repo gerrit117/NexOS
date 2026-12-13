@@ -54,12 +54,14 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateNetwork=yes          # braucht kein Netz, nur den Unix-Socket
 RestrictAddressFamilies=AF_UNIX
-CapabilityBoundingSet=      # in Phase 1 leer; jede Fähigkeit wird später einzeln begründet
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH  # einzige Fähigkeit, siehe unten
 SystemCallFilter=@system-service
 ReadOnlyPaths=/var/lib/nexos
 ```
 
-Jede Lockerung (z. B. `CAP_SYS_ADMIN` für ZFS, Zugriff auf `/run/docker.sock`) wird erst mit der jeweiligen Aktion eingeführt und hier dokumentiert. Ziel bleibt ein möglichst niedriger Wert bei `systemd-analyze security`.
+**Nachtrag (Umsetzung):** `CAP_DAC_READ_SEARCH` ist nötig, weil die Datenbank `nexos-web` gehört (0600) und root ohne Fähigkeiten sie nicht lesen darf. Die Fähigkeit erlaubt nur Lesen, kein Schreiben. Die Datenbank wird zusätzlich mit `mode=ro` und `query_only` geöffnet. Auf `nexos-dev` geprüft, auch im WAL-Modus. `systemd-analyze security`: 1.1.
+
+Jede weitere Lockerung (z. B. `CAP_SYS_ADMIN` für ZFS, Zugriff auf `/run/docker.sock`) wird erst mit der jeweiligen Aktion eingeführt und hier dokumentiert. Ziel bleibt ein möglichst niedriger Wert bei `systemd-analyze security`.
 
 ### 7. Wenn der Broker nicht läuft
 

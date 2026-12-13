@@ -1,0 +1,14 @@
+[Unit]
+Description=NexOS privilegierter Helfer (Socket)
+Documentation=https://github.com/gerrit117/NexOS/blob/main/docs/adr/0002-nexos-broker.md
+
+[Socket]
+ListenStream=/run/nexos/broker.sock
+SocketUser=root
+SocketGroup=nexos-web
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
