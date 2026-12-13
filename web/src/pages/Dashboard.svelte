@@ -189,7 +189,11 @@
             {#if rt.connected}<span class="badge good">verbunden</span>{:else}<span class="badge warn">getrennt</span>{/if}
             {#if rt.connected && rt.down_max_kbit}<span class="tiny muted"> ↓ {kbit(rt.down_max_kbit)} · ↑ {kbit(rt.up_max_kbit)}</span>{/if}
           </dd>
-          <dt>Externe IP</dt><dd class="mono">{rt.external_ipv4 || '–'}</dd>
+          <dt>Externe IPv4</dt><dd class="mono">{rt.external_ipv4 || '–'}</dd>
+          <dt>Externe IPv6</dt><dd class="mono">{rt.external_ipv6 || '–'}</dd>
+          {#if me.advanced && rt.ipv6_prefix}
+            <dt>IPv6-Präfix</dt><dd class="mono">{rt.ipv6_prefix}</dd>
+          {/if}
           <dt>Aktive Geräte</dt><dd>{rtActive.length} von {rtHosts.length}</dd>
           {#if me.advanced}
             <dt>Firmware</dt><dd class="mono">{rt.firmware}</dd>

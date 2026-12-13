@@ -18,6 +18,8 @@ type Status struct {
 	LinkStatus   string `json:"link_status"`
 	Connected    bool   `json:"connected"`
 	ExternalIPv4 string `json:"external_ipv4"`
+	ExternalIPv6 string `json:"external_ipv6"`
+	IPv6Prefix   string `json:"ipv6_prefix"` // delegiertes Präfix, z. B. 2001:db8::/56
 	UpMax        int64  `json:"up_max_kbit"`
 	DownMax      int64  `json:"down_max_kbit"`
 }

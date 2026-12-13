@@ -2,6 +2,7 @@ package fritzbox
 
 import (
 	"context"
+	"net"
 	"strconv"
 
 	"github.com/gerrit117/nexos/internal/router"
@@ -48,7 +49,33 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 		}
 		break
 	}
+	c.ipv6(ctx, st)
 	return st, nil
+}
+
+// isV6 prüft, ob s eine echte IPv6-Adresse ist (keine IPv4).
+func isV6(s string) bool {
+	ip := net.ParseIP(s)
+	return ip != nil && ip.To4() == nil
+}
+
+// ipv6 liest externe IPv6-Adresse und Präfix, unabhängig von IPv4 (DS-Lite).
+// Bietet die Box das nicht an, bleiben die Felder leer.
+func (c *Client) ipv6(ctx context.Context, st *Status) {
+	for _, svc := range []string{svcIP, svcPPP} {
+		v6, err := c.Call(ctx, svc, "X_AVM_DE_GetExternalIPv6Address", nil)
+		if err != nil || !isV6(v6["NewExternalIPv6Address"]) {
+			continue
+		}
+		st.ExternalIPv6 = v6["NewExternalIPv6Address"]
+		st.Connected = true
+		if p, err := c.Call(ctx, svc, "X_AVM_DE_GetIPv6Prefix", nil); err == nil && isV6(p["NewIPv6Prefix"]) {
+			if n, err := strconv.Atoi(p["NewPrefixLength"]); err == nil && n > 0 && n <= 128 {
+				st.IPv6Prefix = p["NewIPv6Prefix"] + "/" + strconv.Itoa(n)
+			}
+		}
+		return
+	}
 }
 
 // Hosts liest die Geräteliste (höchstens 500 Einträge).
