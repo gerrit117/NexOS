@@ -1,0 +1,609 @@
+// Package api stellt die NexOS-API und die eingebettete Weboberfläche bereit.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/rbac"
+	"github.com/gerrit117/nexos/internal/store"
+	"github.com/gerrit117/nexos/internal/sysinfo"
+)
+
+const sessionCookie = "nexos_session"
+
+type Config struct {
+	Store         *store.Store
+	SetupCodePath string
+	Web           fs.FS // darf nil sein (nur API)
+	SessionTTL    time.Duration
+	Logger        *slog.Logger
+	SystemStatus  func() (*sysinfo.Status, error)
+	SecureCookies bool
+}
+
+type Server struct {
+	cfg     Config
+	limiter *limiter
+	setupMu sync.Mutex
+}
+
+func New(cfg Config) *Server {
+	if cfg.SessionTTL == 0 {
+		cfg.SessionTTL = 12 * time.Hour
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	if cfg.SystemStatus == nil {
+		cfg.SystemStatus = sysinfo.Read
+	}
+	return &Server{cfg: cfg, limiter: newLimiter()}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/v1/setup/status", s.handleSetupStatus)
+	mux.HandleFunc("POST /api/v1/setup", s.handleSetup)
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
+
+	mux.Handle("GET /api/v1/me", s.authed(s.handleMe))
+	mux.Handle("PATCH /api/v1/me/settings", s.authed(s.handleMeSettings))
+
+	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
+	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
+
+	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
+	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
+	mux.Handle("POST /api/v1/users", s.admin(s.handleCreateUser))
+	mux.Handle("PUT /api/v1/users/{id}/access", s.admin(s.handleSetAccess))
+
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "unbekannter endpunkt")
+	})
+	if s.cfg.Web != nil {
+		mux.Handle("/", s.static())
+	}
+	return securityHeaders(sameOrigin(mux))
+}
+
+// ---------- Middleware ----------
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sameOrigin lehnt verändernde Anfragen von fremden Webseiten ab (Schutz vor CSRF).
+func sameOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+			writeError(w, http.StatusForbidden, "fremde herkunft abgelehnt")
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" {
+			u, err := url.Parse(o)
+			if err != nil || u.Host != r.Host {
+				writeError(w, http.StatusForbidden, "fremde herkunft abgelehnt")
+				return
+			}
+		}
+		if r.ContentLength != 0 && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			writeError(w, http.StatusUnsupportedMediaType, "nur application/json erlaubt")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type subjectHandler func(http.ResponseWriter, *http.Request, *rbac.Subject)
+
+func (s *Server) authed(h subjectHandler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sub, err := s.subject(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "nicht angemeldet")
+			return
+		}
+		h(w, r, sub)
+	})
+}
+
+func (s *Server) perm(p string, h subjectHandler) http.Handler {
+	return s.authed(func(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+		if !sub.Can(p) {
+			s.deny(r, sub, p)
+			writeError(w, http.StatusForbidden, "keine berechtigung")
+			return
+		}
+		h(w, r, sub)
+	})
+}
+
+func (s *Server) admin(h subjectHandler) http.Handler {
+	return s.authed(func(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+		if !sub.IsAdmin {
+			s.deny(r, sub, "admin")
+			writeError(w, http.StatusForbidden, "nur für admins")
+			return
+		}
+		h(w, r, sub)
+	})
+}
+
+func (s *Server) deny(r *http.Request, sub *rbac.Subject, need string) {
+	s.audit(r, sub, "authz.denied", r.Method+" "+r.URL.Path, "abgelehnt", "benötigt: "+need)
+}
+
+func (s *Server) subject(r *http.Request) (*rbac.Subject, error) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil || c.Value == "" {
+		return nil, errors.New("kein cookie")
+	}
+	ctx := r.Context()
+	sess, err := s.cfg.Store.SessionByHash(ctx, auth.HashToken(c.Value))
+	if err != nil {
+		return nil, err
+	}
+	if time.Now().After(sess.ExpiresAt) {
+		_ = s.cfg.Store.DeleteSession(ctx, sess.TokenHash)
+		return nil, errors.New("abgelaufen")
+	}
+	u, err := s.cfg.Store.UserByID(ctx, sess.UserID)
+	if err != nil || u.Disabled {
+		return nil, errors.New("benutzer ungültig")
+	}
+	perms, err := s.cfg.Store.Permissions(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	m := make(map[string]bool, len(perms))
+	for _, p := range perms {
+		m[p] = true
+	}
+	return &rbac.Subject{UserID: u.ID, Username: u.Username, IsAdmin: u.IsAdmin, Perms: m}, nil
+}
+
+// ---------- Einrichtung ----------
+
+func (s *Server) needsSetup(ctx context.Context) (bool, error) {
+	n, err := s.cfg.Store.CountUsers(ctx)
+	return n == 0, err
+}
+
+func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
+	need, err := s.needsSetup(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"needsSetup": need})
+}
+
+var usernameRe = regexp.MustCompile(`^[a-zA-Z0-9._-]{3,32}$`)
+
+func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code     string `json:"code"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	ip := clientIP(r)
+	if !s.limiter.allow("setup|" + ip) {
+		writeError(w, http.StatusTooManyRequests, "zu viele versuche, bitte kurz warten")
+		return
+	}
+
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+
+	need, err := s.needsSetup(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if !need {
+		writeError(w, http.StatusConflict, "nexos ist bereits eingerichtet")
+		return
+	}
+	want, err := os.ReadFile(s.cfg.SetupCodePath)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if !auth.ConstantTimeEqual(normalizeCode(in.Code), normalizeCode(string(want))) {
+		s.limiter.fail("setup|" + ip)
+		s.audit(r, nil, "setup.complete", in.Username, "abgelehnt", "falscher einrichtungscode")
+		writeError(w, http.StatusForbidden, "einrichtungscode ist falsch")
+		return
+	}
+	if !usernameRe.MatchString(in.Username) {
+		writeError(w, http.StatusBadRequest, "benutzername: 3–32 zeichen, nur buchstaben, ziffern, punkt, minus, unterstrich")
+		return
+	}
+	if err := auth.CheckPasswordPolicy(in.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	id, err := s.cfg.Store.CreateUser(r.Context(), in.Username, hash, true, nil)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_ = os.Remove(s.cfg.SetupCodePath)
+	s.limiter.reset("setup|" + ip)
+	sub := &rbac.Subject{UserID: id, Username: in.Username, IsAdmin: true}
+	s.audit(r, sub, "setup.complete", in.Username, "ok", "erster admin angelegt")
+	if err := s.startSession(w, r, id); err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"ok": true})
+}
+
+func normalizeCode(c string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(c), " ", ""))
+}
+
+// ---------- Anmeldung ----------
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	ip := clientIP(r)
+	keyUser := "login|" + ip + "|" + strings.ToLower(in.Username)
+	keyIP := "loginip|" + ip
+	if !s.limiter.allow(keyUser) || !s.limiter.allowN(keyIP, 20) {
+		s.audit(r, nil, "auth.login", in.Username, "gesperrt", "zu viele fehlversuche")
+		writeError(w, http.StatusTooManyRequests, "zu viele fehlversuche, bitte kurz warten")
+		return
+	}
+	u, err := s.cfg.Store.UserByName(r.Context(), in.Username)
+	ok := false
+	if err == nil && !u.Disabled {
+		ok, _ = auth.VerifyPassword(in.Password, u.PasswordHash)
+	} else {
+		auth.DummyVerify(in.Password)
+	}
+	if !ok {
+		s.limiter.fail(keyUser)
+		s.limiter.fail(keyIP)
+		s.audit(r, nil, "auth.login", in.Username, "abgelehnt", "falsche zugangsdaten")
+		writeError(w, http.StatusUnauthorized, "benutzername oder passwort falsch")
+		return
+	}
+	s.limiter.reset(keyUser)
+	if err := s.startSession(w, r, u.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(r, &rbac.Subject{UserID: u.ID, Username: u.Username}, "auth.login", u.Username, "ok", "")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64) error {
+	token, hash, err := auth.NewToken()
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if err := s.cfg.Store.CreateSession(r.Context(), store.Session{
+		TokenHash: hash, UserID: userID, CreatedAt: now, ExpiresAt: now.Add(s.cfg.SessionTTL),
+	}); err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(s.cfg.SessionTTL.Seconds()),
+	})
+	return nil
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		sub, _ := s.subject(r)
+		_ = s.cfg.Store.DeleteSession(r.Context(), auth.HashToken(c.Value))
+		if sub != nil {
+			s.audit(r, sub, "auth.logout", sub.Username, "ok", "")
+		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteStrictMode})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// ---------- Eigenes Profil ----------
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	u, err := s.cfg.Store.UserByID(r.Context(), sub.UserID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	perms := []string{}
+	for _, p := range rbac.All {
+		if sub.Can(p.ID) {
+			perms = append(perms, p.ID)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id": u.ID, "username": u.Username, "isAdmin": u.IsAdmin,
+		"advanced": u.Advanced, "permissions": perms,
+	})
+}
+
+func (s *Server) handleMeSettings(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	var in struct {
+		Advanced *bool `json:"advanced"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Advanced != nil {
+		if err := s.cfg.Store.SetAdvanced(r.Context(), sub.UserID, *in.Advanced); err != nil {
+			s.internal(w, err)
+			return
+		}
+		s.audit(r, sub, "settings.advanced", sub.Username, "ok", strconv.FormatBool(*in.Advanced))
+	}
+	s.handleMe(w, r, sub)
+}
+
+// ---------- System und Protokoll ----------
+
+func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+	st, err := s.cfg.SystemStatus()
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	entries, err := s.cfg.Store.ListAudit(r.Context(), limit)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
+}
+
+// ---------- Benutzerverwaltung (nur Admins) ----------
+
+func (s *Server) handlePermissions(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+	writeJSON(w, http.StatusOK, map[string]any{"permissions": rbac.All})
+}
+
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+	users, err := s.cfg.Store.ListUsers(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	out := []map[string]any{}
+	for _, u := range users {
+		perms, err := s.cfg.Store.Permissions(r.Context(), u.ID)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		out = append(out, map[string]any{
+			"id": u.ID, "username": u.Username, "isAdmin": u.IsAdmin,
+			"disabled": u.Disabled, "permissions": perms, "createdAt": u.CreatedAt,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"users": out})
+}
+
+func validPerms(perms []string) bool {
+	for _, p := range perms {
+		if !rbac.Known(p) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	var in struct {
+		Username    string   `json:"username"`
+		Password    string   `json:"password"`
+		IsAdmin     bool     `json:"isAdmin"`
+		Permissions []string `json:"permissions"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !usernameRe.MatchString(in.Username) {
+		writeError(w, http.StatusBadRequest, "benutzername: 3–32 zeichen, nur buchstaben, ziffern, punkt, minus, unterstrich")
+		return
+	}
+	if err := auth.CheckPasswordPolicy(in.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !validPerms(in.Permissions) {
+		writeError(w, http.StatusBadRequest, "unbekanntes recht")
+		return
+	}
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	id, err := s.cfg.Store.CreateUser(r.Context(), in.Username, hash, in.IsAdmin, in.Permissions)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.audit(r, sub, "user.create", in.Username, "ok",
+		"admin="+strconv.FormatBool(in.IsAdmin)+" rechte="+strings.Join(in.Permissions, ","))
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
+}
+
+func (s *Server) handleSetAccess(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "ungültige id")
+		return
+	}
+	var in struct {
+		IsAdmin     bool     `json:"isAdmin"`
+		Permissions []string `json:"permissions"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !validPerms(in.Permissions) {
+		writeError(w, http.StatusBadRequest, "unbekanntes recht")
+		return
+	}
+	target, err := s.cfg.Store.UserByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "benutzer nicht gefunden")
+		return
+	} else if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if target.IsAdmin && !in.IsAdmin {
+		n, err := s.cfg.Store.CountAdmins(r.Context())
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		if n <= 1 {
+			writeError(w, http.StatusConflict, "der letzte admin kann nicht herabgestuft werden")
+			return
+		}
+	}
+	if err := s.cfg.Store.SetAccess(r.Context(), id, in.IsAdmin, in.Permissions); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(r, sub, "user.access", target.Username, "ok",
+		"admin="+strconv.FormatBool(in.IsAdmin)+" rechte="+strings.Join(in.Permissions, ","))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// ---------- Weboberfläche ----------
+
+func (s *Server) static() http.Handler {
+	files := http.FileServerFS(s.cfg.Web)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if p == "" {
+			p = "index.html"
+		}
+		if _, err := fs.Stat(s.cfg.Web, p); err != nil {
+			// Unbekannte Pfade gehören zur Oberfläche selbst.
+			r = r.Clone(r.Context())
+			r.URL.Path = "/"
+			p = "index.html"
+		}
+		if strings.HasPrefix(p, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// ---------- Hilfsfunktionen ----------
+
+func (s *Server) audit(r *http.Request, sub *rbac.Subject, action, target, result, detail string) {
+	e := store.AuditEntry{Action: action, Target: target, Result: result, IP: clientIP(r), Detail: detail}
+	if sub != nil {
+		id := sub.UserID
+		e.UserID, e.Username = &id, sub.Username
+	}
+	if err := s.cfg.Store.AddAudit(r.Context(), e); err != nil {
+		s.cfg.Logger.Error("audit schreiben fehlgeschlagen", "err", err)
+	}
+}
+
+func (s *Server) internal(w http.ResponseWriter, err error) {
+	s.cfg.Logger.Error("interner fehler", "err", err)
+	writeError(w, http.StatusInternalServerError, "interner fehler")
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "ungültige anfrage")
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}

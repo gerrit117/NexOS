@@ -30,6 +30,12 @@
 - **SQLite für das System:** Eine Datei, kein eigener Dienst, einfach zu sichern. Für Benutzer, Rechte, Einstellungen und Protokolle eines Servers ausreichend. Wird SQLite später zu klein (z. B. Cluster), ist ein Wechsel auf PostgreSQL möglich und wird dann eigens entschieden.
 - **Svelte:** Kompakt, schnell und bereits im MediaManager-Fork verwendet.
 
+## Nachtrag 13.12.2026 (Umsetzung Prototyp)
+
+- **Svelte 5 mit Vite statt SvelteKit.** SvelteKit fügt beim statischen Export ein eingebettetes Startskript in die Seite ein. Das verträgt sich nicht mit der strengen Sicherheitsrichtlinie (`script-src 'self'`), die nur Skripte aus eigenen Dateien erlaubt. Svelte mit Vite erzeugt reine Dateien ohne eingebettete Skripte. Für eine Verwaltungsoberfläche ohne Suchmaschinen-Optimierung fehlt dadurch nichts.
+- **Go 1.26.** Die aktuellen Versionen der Bibliotheken (SQLite-Treiber, `golang.org/x/crypto`) verlangen Go 1.26. Debian 13 liefert Go 1.24. Go lädt die passende Version automatisch und geprüft über die offizielle Go-Prüfsummendatenbank. Die Version steht fest in `go.mod`.
+- **SQLite ohne C-Code** (`modernc.org/sqlite`). Das Programm bleibt eine einzige Datei ohne Systembibliotheken (`CGO_ENABLED=0`).
+
 ## Folgen
 
 - Go-Version und Build-Werkzeuge werden fest vorgegeben und in CI geprüft.
