@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, bytes, duration, dateTime, type Me, type Status } from '../lib/api';
+  import { api, ApiError, bytes, can, duration, dateTime, PERM, type Me, type Status } from '../lib/api';
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
 
@@ -24,6 +24,41 @@
       if (e instanceof ApiError && e.status === 401) onunauthorized();
       else error = (e as Error).message;
     }
+  }
+
+  let restarting = $state(false);
+  let restartMsg = $state('');
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  async function restartServices() {
+    if (!confirm('NexOS-Dienste jetzt neu starten?\n\nDie Weboberfläche ist dabei kurz nicht erreichbar.')) return;
+    restarting = true;
+    restartMsg = 'Neustart angestoßen, warte auf die Weboberfläche …';
+    try {
+      await api('POST', '/system/services/restart', { unit: 'nexos-web.service' });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return onunauthorized();
+      restarting = false;
+      restartMsg = '';
+      error = (e as Error).message;
+      return;
+    }
+    // Erst kurz warten, damit der alte Prozess wirklich beendet ist, dann bis zu 60 s auf den neuen warten.
+    await sleep(2000);
+    for (let i = 0; i < 30; i++) {
+      try {
+        await api<Status>('GET', '/system/status');
+        location.reload();
+        return;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return onunauthorized();
+        await sleep(2000);
+      }
+    }
+    restarting = false;
+    restartMsg = '';
+    error = 'Die Weboberfläche antwortet nach dem Neustart nicht. Bitte lade die Seite in einer Minute neu.';
   }
 
   onMount(() => {
@@ -80,6 +115,14 @@
           {#if st.broker?.reachable}
             <span class="badge good">bereit</span>
             {#if me.advanced && st.broker.version}<span class="tiny muted mono"> nexos-broker {st.broker.version}</span>{/if}
+            {#if can(me, PERM.services)}
+              <div>
+                <button class="btn" type="button" disabled={restarting} onclick={restartServices}>
+                  {restarting ? 'Wird neu gestartet …' : 'NexOS-Dienste neu starten'}
+                </button>
+              </div>
+              {#if restartMsg}<div class="tiny muted" role="status">{restartMsg}</div>{/if}
+            {/if}
           {:else}
             <span class="badge warn">nicht verfügbar</span>
             <div class="tiny muted">Container, Dienste und Speicher lassen sich gerade nicht steuern. Anzeigen funktionieren weiter.</div>
