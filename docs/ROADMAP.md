@@ -86,4 +86,5 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - DNS-Anbieter für den DDNS-Adapter (Cloudflare, IONOS, …).
 - Ob WireGuard im Zielbetrieb den Host-Tunnel ersetzt oder nur ergänzt.
 - Ob die Test-VM den Host-WireGuard nutzt (Phase 0: ja) oder einen eigenen Port bekommt.
-- Backend-Stack und Datenbank (offen laut Masterplan §16) — muss vor Phase 1 entschieden sein.
+- ~~Backend-Stack und Datenbank~~ — **entschieden:** Go + TypeScript/Svelte + SQLite (`docs/adr/0001-technik-stack.md`).
+- Rechte- und Sicherheitsmodell — Entwurf in `docs/SICHERHEIT.md`, muss vor Phase 1 bestätigt sein.

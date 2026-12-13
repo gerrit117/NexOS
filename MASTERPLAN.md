@@ -50,7 +50,7 @@ Zentraler Ereignisbus für Dienstfehler, Laufwerkszustände, Updates, Backups, M
 
 Privilegierte Operationen laufen über einen kleinen, überprüfbaren Systemdienst mit typisierten erlaubten Aktionen. Webserver und KI laufen nicht als Root. Kein pauschaler Docker-Socket-Zugriff für normale Benutzer oder Agenten. Docker-Verwaltung ist faktisch hochprivilegiert und entsprechend zu schützen.
 
-Backend-Sprache, Datenbank und Frontend-Framework sind noch nicht verbindlich gewählt. Go/Rust oder TypeScript/Python für passende Module prüfen; PostgreSQL oder SQLite anhand von Nebenläufigkeit, Backup und Betriebsaufwand auswählen. Kein Zwang, sämtliche übernommenen Projekte in eine Sprache umzuschreiben.
+**Entschieden (ADR 0001, 13.12.2026):** Kern in **Go**, Weboberfläche in **TypeScript mit Svelte**, interne Systemdatenbank **SQLite**. Die Weboberfläche wird in das Go-Programm eingebettet und von ihm ausgeliefert; auf dem Server läuft kein Node.js. Kein Zwang, sämtliche übernommenen Projekte in eine Sprache umzuschreiben. Details: `docs/adr/0001-technik-stack.md`.
 
 Die Wahl einer internen Plattformdatenbank (z. B. PostgreSQL oder SQLite) ist unabhängig vom Funktionsbereich „verwaltete Anwendungsdatenbanken“. Dieser muss mehrere Datenbanken, Rollen und bei Bedarf mehrere unterstützte Engine-/Major-Versionen verwalten. Keine Pflicht, alle unterschiedlichen Anwendungsdatenbanken auf dieselbe Engine umzustellen.
 
@@ -67,6 +67,8 @@ Zentrale lokale Identität für System, Medien und KI. Benutzer, Gruppen, Rollen
 | Container / Storage / Backups verwalten | Separat freigeben | Standardmäßig nein | Nein |
 | Benutzer / Sicherheitsregeln verwalten | Separat freigeben | Standardmäßig nein | Nein |
 | Root / Terminal | Besonders geschützt | Nein | Nein |
+
+**Nutzervorgabe (13.12.2026):** Nur root/Admin hat von Anfang an alle Rechte. Der Admin vergibt Rechte einzeln an Benutzer oder macht sie direkt zum Admin. Die Bedienung ist einsteigerfreundlich; fortgeschrittene Funktionen erscheinen erst mit dem Schalter „Erweitert“ in den Profileinstellungen. Der Schalter ändert nur die Ansicht, nicht die Rechte. Unter der Oberfläche läuft kein kleiner Dienst mit root-Rechten; nur ein eng begrenzter privilegierter Helfer führt festgelegte Aktionen aus. Interne Abläufe müssen nicht in der Weboberfläche sichtbar sein. Entwurf: `docs/SICHERHEIT.md`.
 
 Feingranulare Rechte pro Bibliothek, Modell, Provider, Agent, MCP-Tool, Workspace, Container und Systemaktion. KI-Budgets, Quotas, Rate Limits und Nutzungsstatistiken pro Benutzer. Lokale Konten, optional OIDC, Passkeys und TOTP; Geräte- und Sitzungsverwaltung, widerrufbare Tokens, sichere Passwort-Hashes, Wiederherstellungscodes. Dienstkonten mit minimalen Scopes. Kein automatischer Linux-Root-Zugang durch einen Web-Admin-Account.
 
@@ -245,7 +247,7 @@ Sicherheit, Backup, Tests und Updatefähigkeit beginnen in Phase 0/1 und werden 
 
 ## 16. Offene Entscheidungen und erster Auftrag an Coding-Agenten
 
-- Root-Dateisystem, Backend-Stack, Datenbank, UI-Framework und Flutter vs. native Apps.
+- Root-Dateisystem und Flutter vs. native Apps. (Backend-Stack, Datenbank und UI-Framework: entschieden, siehe ADR 0001.)
 - Tatsächlicher OvertChat-Funktionsumfang, Lizenz und Host-Connector-Architektur; Jellyfin/Emby-Kompatibilitätsmatrix.
 - Authentifizierungsintegration, API-Verträge, privilegierter Broker, Secret-Management und Threat Model.
 - MediaManager-/Jellyfin-Zuständigkeit, zentraler Dateikatalog, Datenbank-Instanzmodell, NPM-Adapter und Host-/Container-Terminal.
