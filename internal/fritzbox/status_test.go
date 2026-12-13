@@ -57,9 +57,9 @@ func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 		if a == svcHosts+"#GetGenericHostEntry" {
 			ok = true
 			if strings.Contains(string(b), "<NewIndex>0</NewIndex>") {
-				body = `<NewHostName>nas</NewHostName><NewIPAddress>192.168.1.10</NewIPAddress><NewActive>1</NewActive>`
+				body = `<NewHostName>nas</NewHostName><NewIPAddress>192.168.1.10</NewIPAddress><NewMACAddress>AA:BB:CC:00:00:01</NewMACAddress><NewInterfaceType>Ethernet</NewInterfaceType><NewActive>1</NewActive>`
 			} else {
-				body = `<NewHostName>alt</NewHostName><NewIPAddress>192.168.1.99</NewIPAddress><NewActive>0</NewActive>`
+				body = `<NewHostName>alt</NewHostName><NewIPAddress>192.168.1.99</NewIPAddress><NewMACAddress>AA:BB:CC:00:00:02</NewMACAddress><NewInterfaceType>802.11</NewInterfaceType><NewActive>0</NewActive>`
 			}
 		}
 		if !ok {
@@ -143,7 +143,7 @@ func TestHosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h) != 2 || h[0] != (Host{Name: "nas", IP: "192.168.1.10", Active: true}) || h[1].Active {
+	if len(h) != 2 || h[0] != (Host{Name: "nas", IP: "192.168.1.10", MAC: "AA:BB:CC:00:00:01", Link: "lan", Active: true}) || h[1].Active || h[1].Link != "wlan" {
 		t.Fatalf("%+v", h)
 	}
 }

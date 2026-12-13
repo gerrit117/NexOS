@@ -154,6 +154,23 @@ tr:last-child td { border-bottom: 0; }
 
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 
+/* Geräteliste Router */
+details > summary { cursor: pointer; font-size: 12.5px; margin-top: 14px; color: var(--nx-ink); }
+.hosts-toggle { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
+.hosts {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.host {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-width: 0;
+  border: 1px solid var(--nx-line); border-radius: var(--nx-radius-sm); background: var(--nx-panel);
+}
+.host.off { opacity: 0.6; }
+.host-main { flex: 1; min-width: 0; }
+.host-name { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-line); flex-shrink: 0; }
+.dot.on { background: var(--nx-accent); }
+
 /* Schalter */
 .switch {
   position: relative; width: 38px; height: 22px; border-radius: 11px; border: 0;
@@ -175,6 +192,7 @@ tr:last-child td { border-bottom: 0; }
 }
 @media (max-width: 680px) {
   .shell { grid-template-columns: 1fr; }
+  .hosts { grid-template-columns: 1fr; }
   .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; gap: 10px; }
   .sidebar .label, .server { display: none; }
   .navgroup { flex-direction: row; flex-wrap: wrap; }
