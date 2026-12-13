@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/rbac"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
@@ -36,7 +37,8 @@ type Config struct {
 	Logger        *slog.Logger
 	SystemStatus  func() (*sysinfo.Status, error)
 	SecureCookies bool
-	Box           *secret.Box // verschlüsselt 2FA-Schlüssel
+	Box           *secret.Box          // verschlüsselt 2FA-Schlüssel
+	Broker        *brokerclient.Client // nil = Broker nicht eingerichtet
 }
 
 type Server struct {
@@ -433,7 +435,33 @@ func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request, _ *r
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	writeJSON(w, http.StatusOK, struct {
+		*sysinfo.Status
+		Broker brokerState `json:"broker"`
+	}{st, s.brokerState(r.Context())})
+}
+
+type brokerState struct {
+	Reachable bool   `json:"reachable"`
+	Version   string `json:"version,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// brokerState fragt den Broker kurz per broker.ping ab. Fehler sind kein Fehler der Statusseite.
+func (s *Server) brokerState(ctx context.Context) brokerState {
+	if s.cfg.Broker == nil {
+		return brokerState{Error: "nicht eingerichtet"}
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var pong struct {
+		Version string `json:"version"`
+	}
+	if err := s.cfg.Broker.Call(ctx, "broker.ping", 0, "", nil, &pong); err != nil {
+		s.cfg.Logger.Warn("broker nicht erreichbar", "err", err)
+		return brokerState{Error: "systemaktionen sind gerade nicht verfügbar"}
+	}
+	return brokerState{Reachable: true, Version: pong.Version}
 }
 
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {

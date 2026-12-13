@@ -41,7 +41,10 @@ export type LoginResult = { ok?: boolean; twoFactorRequired?: boolean; challenge
 
 export type TwoFASetup = { secret: string; uri: string; qr: string };
 
+export type BrokerState = { reachable: boolean; version?: string; error?: string };
+
 export type Status = {
+  broker?: BrokerState;
   hostname: string;
   os: string;
   kernel: string;

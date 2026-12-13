@@ -75,6 +75,16 @@
         <dt>Betriebssystem</dt><dd>{st.os}</dd>
         <dt>Arbeitsspeicher</dt><dd>{bytes(memUsed)} von {bytes(st.memTotal)} belegt</dd>
         <dt>Systemfestplatte</dt><dd>{bytes(st.diskFree)} frei von {bytes(st.diskTotal)}</dd>
+        <dt>Systemaktionen</dt>
+        <dd>
+          {#if st.broker?.reachable}
+            <span class="badge good">bereit</span>
+            {#if me.advanced && st.broker.version}<span class="tiny muted mono"> nexos-broker {st.broker.version}</span>{/if}
+          {:else}
+            <span class="badge warn">nicht verfügbar</span>
+            <div class="tiny muted">Container, Dienste und Speicher lassen sich gerade nicht steuern. Anzeigen funktionieren weiter.</div>
+          {/if}
+        </dd>
         {#if me.advanced}
           <dt>Kernel</dt><dd class="mono">{st.kernel}</dd>
           <dt>Last (1/5/15 Min)</dt><dd class="mono">{st.load.map((l) => l.toFixed(2)).join(' / ')}</dd>
