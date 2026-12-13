@@ -67,6 +67,13 @@
   let rtErr = $state('');
   let rtMissing = $state(false);
   const rtActive = $derived(rtHosts.filter((h) => h.active));
+  let showInactive = $state(false);
+  const rtShown = $derived(
+    rtHosts
+      .filter((h) => showInactive || h.active)
+      .slice()
+      .sort((a, b) => Number(b.active) - Number(a.active) || (a.name || '~').localeCompare(b.name || '~', 'de')),
+  );
 
   // Geräteliste nur laden, wenn aufgeklappt (ein Aufruf pro Gerät an der Box).
   let hostsOpen = $state(false);
@@ -229,14 +236,27 @@
           <summary>Verbundene Geräte{#if hostsLoaded} ({rtActive.length} aktiv von {rtHosts.length}){/if}</summary>
           {#if hostsLoading && !hostsLoaded}
             <p class="tiny muted">Geräteliste wird geladen …</p>
-          {:else if rtActive.length}
-            <ul class="tiny">
-              {#each rtActive as h (h.ip + h.name)}
-                <li>{h.name || 'unbenannt'} <span class="muted mono">{h.ip}</span></li>
-              {/each}
-            </ul>
           {:else if hostsLoaded}
-            <p class="tiny muted">Keine aktiven Geräte.</p>
+            <label class="tiny muted hosts-toggle">
+              <input type="checkbox" bind:checked={showInactive} /> Inaktive Geräte anzeigen
+            </label>
+            {#if rtShown.length}
+              <ul class="hosts">
+                {#each rtShown as h (h.mac || h.ip + h.name)}
+                  <li class="host" class:off={!h.active}>
+                    <span class="dot" class:on={h.active} aria-label={h.active ? 'aktiv' : 'inaktiv'}></span>
+                    <div class="host-main">
+                      <div class="host-name" title={h.name}>{h.name || 'unbenannt'}</div>
+                      <div class="mono muted">{h.ip || '–'}</div>
+                      {#if me.advanced && h.mac}<div class="mono muted tiny">{h.mac}</div>{/if}
+                    </div>
+                    {#if h.link}<span class="badge">{h.link === 'wlan' ? 'WLAN' : 'LAN'}</span>{/if}
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="tiny muted">Keine aktiven Geräte.</p>
+            {/if}
           {/if}
         </details>
       {:else}

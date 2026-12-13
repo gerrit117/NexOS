@@ -103,7 +103,7 @@ export type RouterStatus = {
   down_max_kbit: number;
 };
 
-export type RouterHost = { name: string; ip: string; active: boolean };
+export type RouterHost = { name: string; ip: string; mac?: string; link?: 'lan' | 'wlan' | ''; active: boolean };
 
 export type RouterProbe = { pin_sha256: string; subject: string; not_after: number };
 

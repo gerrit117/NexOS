@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"strconv"
+	"strings"
 
 	"github.com/gerrit117/nexos/internal/router"
 )
@@ -96,7 +97,18 @@ func (c *Client) Hosts(ctx context.Context) ([]Host, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Host{Name: h["NewHostName"], IP: h["NewIPAddress"], Active: h["NewActive"] == "1"})
+		out = append(out, Host{Name: h["NewHostName"], IP: h["NewIPAddress"], MAC: h["NewMACAddress"], Link: linkType(h["NewInterfaceType"]), Active: h["NewActive"] == "1"})
 	}
 	return out, nil
+}
+
+// linkType übersetzt NewInterfaceType der Box in "lan" oder "wlan".
+func linkType(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "ethernet":
+		return "lan"
+	case "802.11":
+		return "wlan"
+	}
+	return ""
 }

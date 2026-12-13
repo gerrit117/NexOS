@@ -27,5 +27,7 @@ type Status struct {
 type Host struct {
 	Name   string `json:"name"`
 	IP     string `json:"ip"`
+	MAC    string `json:"mac,omitempty"`
+	Link   string `json:"link,omitempty"` // "lan", "wlan" oder leer
 	Active bool   `json:"active"`
 }
