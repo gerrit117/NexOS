@@ -19,19 +19,25 @@ import (
 
 	"github.com/gerrit117/nexos/internal/api"
 	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/tlsutil"
 	"github.com/gerrit117/nexos/web"
 )
 
-var version = "dev"
+var (
+	version    = "dev"
+	brokerSock = brokerclient.DefaultSocket
+)
 
 func main() {
 	listen := flag.String("listen", ":8443", "Adresse für HTTPS")
 	stateDir := flag.String("state-dir", defaultStateDir(), "Verzeichnis für Datenbank, Zertifikat und Einrichtungscode")
+	brokerSocket := flag.String("broker-socket", brokerclient.DefaultSocket, "Socket von nexos-broker")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
 	flag.Parse()
+	brokerSock = *brokerSocket
 
 	if *showVersion {
 		fmt.Println(version)
@@ -88,6 +94,7 @@ func run(log *slog.Logger, listen, stateDir string) error {
 
 	srv := api.New(api.Config{
 		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
+		Broker: &brokerclient.Client{Socket: brokerSock},
 	})
 	httpSrv := &http.Server{
 		Addr:              listen,
