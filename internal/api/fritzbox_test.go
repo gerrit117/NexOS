@@ -91,6 +91,27 @@ func TestFritzboxNeedsPermission(t *testing.T) {
 	}
 }
 
+func TestFritzboxNewRoutesNeedPermission(t *testing.T) {
+	e, admin := fritzEnv(t)
+	e.createUser(admin, "ohne")
+	ohne := e.login("ohne", "passwort-fuer-ohne")
+	for _, c := range [][2]string{
+		{"GET", "/api/v1/fritzbox/traffic"},
+		{"GET", "/api/v1/fritzbox/ports"},
+		{"POST", "/api/v1/fritzbox/hosts/AA:BB:CC:00:00:01/ack"},
+	} {
+		if code, _, _ := e.do(c[0], c[1], ohne, nil); code != http.StatusForbidden {
+			t.Fatalf("%s %s ohne recht: %d", c[0], c[1], code)
+		}
+	}
+	if code, _, _ := e.do("POST", "/api/v1/fritzbox/hosts/AA:BB:CC:00:00:01/ack", admin, nil); code != http.StatusNotFound {
+		t.Fatalf("unbekannte mac: %d", code)
+	}
+	if code, _, _ := e.do("POST", "/api/v1/fritzbox/hosts/kaputt/ack", admin, nil); code != http.StatusBadRequest {
+		t.Fatalf("ungültige mac: %d", code)
+	}
+}
+
 func TestFritzboxHostnameRejected(t *testing.T) {
 	e, admin := fritzEnv(t)
 	pin := strings.Repeat("ab", 32)
