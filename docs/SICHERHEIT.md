@@ -87,7 +87,7 @@ Ausnahmen nur begründet und dokumentiert. Prüfung mit `systemd-analyze securit
 
 ## 4. Offene Punkte
 
-- Kanal zwischen `nexos-web` und `nexos-broker` (lokaler Unix-Socket mit Dateirechten ist der Kandidat).
+- ~~Kanal zwischen `nexos-web` und `nexos-broker`~~ – entschieden: Unix-Socket `/run/nexos/broker.sock` (`root:nexos-web`, 0660) mit Prüfung per `SO_PEERCRED`, siehe ADR 0002.
 - Docker im Rootless-Modus für Apps prüfen (Docker bietet das offiziell an).
 - Passkeys (WebAuthn) zusätzlich zur Zwei-Faktor-Anmeldung: später.
 
