@@ -170,6 +170,12 @@ details > summary { cursor: pointer; font-size: 12.5px; margin-top: 14px; color:
 .host-name { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--nx-line); flex-shrink: 0; }
 .dot.on { background: var(--nx-accent); }
+.host.changed { border-color: var(--nx-amber); background: var(--nx-amberbg); align-items: flex-start; }
+.warn-tri { color: var(--nx-amber); font-size: 15px; line-height: 1; flex-shrink: 0; }
+.ipchange { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0 6px; }
+.ipchange dt { color: var(--nx-muted); }
+.ipchange dd { margin: 0; }
+.btn-small { font-size: 11px; padding: 3px 8px; }
 
 /* Schalter */
 .switch {

@@ -112,6 +112,14 @@ var migrations = []string{
 	 );`,
 	// 3: Router-Art, damit später andere Router als die FRITZ!Box möglich sind
 	`ALTER TABLE fritzbox ADD COLUMN kind TEXT NOT NULL DEFAULT 'fritzbox';`,
+	// 4: IP-Verlauf der Geräte im Heimnetz (Hinweis bei IP-Wechsel)
+	`CREATE TABLE IF NOT EXISTS host_ips (
+		mac        TEXT PRIMARY KEY,
+		ip         TEXT NOT NULL,
+		prev_ip    TEXT NOT NULL DEFAULT '',
+		changed_at INTEGER NOT NULL DEFAULT 0,
+		acked      INTEGER NOT NULL DEFAULT 0
+	 );`,
 }
 
 func migrate(db *sql.DB) error {

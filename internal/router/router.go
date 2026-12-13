@@ -8,6 +8,27 @@ import "context"
 type Provider interface {
 	Status(ctx context.Context) (*Status, error)
 	Hosts(ctx context.Context) ([]Host, error)
+	Traffic(ctx context.Context) (*Traffic, error)
+	PortMappings(ctx context.Context) ([]PortMapping, error)
+}
+
+// Traffic: aktuelle Raten (Byte/s) und Gesamtzähler (Byte) seit Verbindungsaufbau.
+type Traffic struct {
+	SendRate     int64 `json:"send_rate"`
+	ReceiveRate  int64 `json:"receive_rate"`
+	TotalSent    int64 `json:"total_sent"`
+	TotalReceive int64 `json:"total_received"`
+}
+
+// PortMapping ist eine Portfreigabe ins Heimnetz.
+type PortMapping struct {
+	Description  string `json:"description"`
+	Protocol     string `json:"protocol"`
+	ExternalPort int64  `json:"external_port"`
+	InternalPort int64  `json:"internal_port"`
+	InternalHost string `json:"internal_host"`
+	RemoteHost   string `json:"remote_host,omitempty"`
+	Enabled      bool   `json:"enabled"`
 }
 
 type Status struct {
@@ -30,4 +51,7 @@ type Host struct {
 	MAC    string `json:"mac,omitempty"`
 	Link   string `json:"link,omitempty"` // "lan", "wlan" oder leer
 	Active bool   `json:"active"`
+	// Von NexOS ergänzt: unbestätigter IP-Wechsel (leer = keiner).
+	PrevIP      string `json:"prev_ip,omitempty"`
+	IPChangedAt int64  `json:"ip_changed_at,omitempty"` // Unix-Sekunden
 }

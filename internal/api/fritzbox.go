@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -175,5 +176,60 @@ func (s *Server) handleFritzboxStatus(w http.ResponseWriter, r *http.Request, su
 }
 
 func (s *Server) handleFritzboxHosts(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
-	s.fritzRead(w, r, func(ctx context.Context, p router.Provider) (any, error) { return p.Hosts(ctx) })
+	s.fritzRead(w, r, func(ctx context.Context, p router.Provider) (any, error) {
+		hosts, err := p.Hosts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		cur := make(map[string]string, len(hosts))
+		for _, h := range hosts {
+			if h.MAC != "" && h.IP != "" {
+				cur[h.MAC] = h.IP
+			}
+		}
+		ch, err := s.cfg.Store.ObserveHostIPs(ctx, cur, time.Now(), hostIPWindow)
+		if err != nil {
+			s.cfg.Logger.Warn("ip-verlauf", "err", err)
+			return hosts, nil
+		}
+		for i := range hosts {
+			if c, ok := ch[strings.ToUpper(strings.TrimSpace(hosts[i].MAC))]; ok {
+				hosts[i].PrevIP, hosts[i].IPChangedAt = c.PrevIP, c.ChangedAt.Unix()
+			}
+		}
+		return hosts, nil
+	})
+}
+
+// hostIPWindow: so lange bleibt ein IP-Wechsel-Hinweis ohne Bestätigung sichtbar.
+const hostIPWindow = 7 * 24 * time.Hour
+
+var macRe = regexp.MustCompile(`^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$`)
+
+func (s *Server) handleFritzboxHostAck(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	mac := r.PathValue("mac")
+	if !macRe.MatchString(mac) {
+		writeError(w, http.StatusBadRequest, "ungültige mac")
+		return
+	}
+	err := s.cfg.Store.AckHostIP(r.Context(), mac)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "gerät unbekannt")
+		return
+	}
+	if err != nil {
+		s.cfg.Logger.Error("ip-hinweis bestätigen", "err", err)
+		writeError(w, http.StatusInternalServerError, "speichern fehlgeschlagen")
+		return
+	}
+	s.audit(r, sub, "fritzbox.host.ack", strings.ToUpper(mac), "ok", "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleFritzboxTraffic(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	s.fritzRead(w, r, func(ctx context.Context, p router.Provider) (any, error) { return p.Traffic(ctx) })
+}
+
+func (s *Server) handleFritzboxPorts(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	s.fritzRead(w, r, func(ctx context.Context, p router.Provider) (any, error) { return p.PortMappings(ctx) })
 }

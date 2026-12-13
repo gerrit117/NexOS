@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, bytes, can, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterStatus, type Status } from '../lib/api';
+  import { api, ApiError, bytes, can, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterPort, type RouterStatus, type RouterTraffic, type Status } from '../lib/api';
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
 
@@ -72,8 +72,42 @@
     rtHosts
       .filter((h) => showInactive || h.active)
       .slice()
-      .sort((a, b) => Number(b.active) - Number(a.active) || (a.name || '~').localeCompare(b.name || '~', 'de')),
+      .sort(
+        (a, b) =>
+          Number(!!b.prev_ip) - Number(!!a.prev_ip) ||
+          Number(b.active) - Number(a.active) ||
+          (a.name || '~').localeCompare(b.name || '~', 'de'),
+      ),
   );
+  const rtChanged = $derived(rtHosts.filter((h) => h.prev_ip).length);
+
+  async function ackHost(h: RouterHost) {
+    if (!h.mac) return;
+    try {
+      await api('POST', `/fritzbox/hosts/${encodeURIComponent(h.mac)}/ack`);
+      rtHosts = rtHosts.map((x) => (x.mac === h.mac ? { ...x, prev_ip: undefined, ip_changed_at: undefined } : x));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onunauthorized();
+      else rtErr = (e as Error).message;
+    }
+  }
+
+  // Traffic läuft mit dem Status; Portfreigaben erst beim Aufklappen.
+  let rtTraffic = $state<RouterTraffic | null>(null);
+  let rtPorts = $state<RouterPort[] | null>(null);
+  let portsLoading = $state(false);
+
+  function onPortsToggle(e: Event) {
+    if (!(e.currentTarget as HTMLDetailsElement).open || rtPorts || portsLoading) return;
+    portsLoading = true;
+    api<RouterPort[]>('GET', '/fritzbox/ports')
+      .then((p) => (rtPorts = p))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) onunauthorized();
+        else rtErr = (err as Error).message;
+      })
+      .finally(() => (portsLoading = false));
+  }
 
   // Geräteliste nur laden, wenn aufgeklappt (ein Aufruf pro Gerät an der Box).
   let hostsOpen = $state(false);
@@ -104,6 +138,7 @@
     if (!can(me, PERM.fritzbox)) return;
     try {
       rt = await api<RouterStatus>('GET', '/fritzbox/status');
+      rtTraffic = await api<RouterTraffic>('GET', '/fritzbox/traffic').catch(() => null);
       if (hostsOpen) await loadHosts();
       rtErr = '';
       rtMissing = false;
@@ -226,6 +261,13 @@
           {#if me.advanced && rt.ipv6_prefix}
             <dt>IPv6-Präfix</dt><dd class="mono">{rt.ipv6_prefix}</dd>
           {/if}
+          {#if rtTraffic}
+            <dt>Datenverkehr</dt>
+            <dd>
+              ↓ {bytes(rtTraffic.receive_rate)}/s · ↑ {bytes(rtTraffic.send_rate)}/s
+              <span class="tiny muted"> · gesamt ↓ {bytes(rtTraffic.total_received)} · ↑ {bytes(rtTraffic.total_sent)}</span>
+            </dd>
+          {/if}
           {#if me.advanced}
             <dt>Firmware</dt><dd class="mono">{rt.firmware}</dd>
             <dt>Anschluss</dt><dd class="mono">{rt.access_type} · {rt.link_status}</dd>
@@ -233,7 +275,7 @@
           {/if}
         </dl>
         <details ontoggle={onHostsToggle}>
-          <summary>Verbundene Geräte{#if hostsLoaded} ({rtActive.length} aktiv von {rtHosts.length}){/if}</summary>
+          <summary>Verbundene Geräte{#if hostsLoaded} ({rtActive.length} aktiv von {rtHosts.length}){/if}{#if rtChanged} <span class="badge warn">⚠ {rtChanged} IP-Wechsel</span>{/if}</summary>
           {#if hostsLoading && !hostsLoaded}
             <p class="tiny muted">Geräteliste wird geladen …</p>
           {:else if hostsLoaded}
@@ -243,11 +285,24 @@
             {#if rtShown.length}
               <ul class="hosts">
                 {#each rtShown as h (h.mac || h.ip + h.name)}
-                  <li class="host" class:off={!h.active}>
-                    <span class="dot" class:on={h.active} aria-label={h.active ? 'aktiv' : 'inaktiv'}></span>
+                  <li class="host" class:off={!h.active && !h.prev_ip} class:changed={!!h.prev_ip}>
+                    {#if h.prev_ip}
+                      <span class="warn-tri" role="img" aria-label="IP-Adresse hat sich geändert" title="IP-Adresse hat sich geändert">▲</span>
+                    {:else}
+                      <span class="dot" class:on={h.active} aria-label={h.active ? 'aktiv' : 'inaktiv'}></span>
+                    {/if}
                     <div class="host-main">
                       <div class="host-name" title={h.name}>{h.name || 'unbenannt'}</div>
-                      <div class="mono muted">{h.ip || '–'}</div>
+                      {#if h.prev_ip}
+                        <dl class="ipchange tiny">
+                          <dt>Alte IP</dt><dd class="mono">{h.prev_ip}</dd>
+                          <dt>Aktuelle IP</dt><dd class="mono">{h.ip}</dd>
+                          <dt>seit</dt><dd>{h.ip_changed_at ? dateTime(new Date(h.ip_changed_at * 1000).toISOString()) : '–'}</dd>
+                        </dl>
+                        <button class="btn btn-small" type="button" onclick={() => ackHost(h)}>Gesehen</button>
+                      {:else}
+                        <div class="mono muted">{h.ip || '–'}</div>
+                      {/if}
                       {#if me.advanced && h.mac}<div class="mono muted tiny">{h.mac}</div>{/if}
                     </div>
                     {#if h.link}<span class="badge">{h.link === 'wlan' ? 'WLAN' : 'LAN'}</span>{/if}
@@ -257,6 +312,27 @@
             {:else}
               <p class="tiny muted">Keine aktiven Geräte.</p>
             {/if}
+          {/if}
+        </details>
+        <details ontoggle={onPortsToggle}>
+          <summary>Portfreigaben{#if rtPorts} ({rtPorts.length}){/if}</summary>
+          {#if portsLoading}
+            <p class="tiny muted">Portfreigaben werden geladen …</p>
+          {:else if rtPorts && rtPorts.length}
+            <ul class="hosts">
+              {#each rtPorts as p (p.protocol + p.external_port)}
+                <li class="host" class:off={!p.enabled}>
+                  <span class="dot" class:on={p.enabled} aria-label={p.enabled ? 'aktiv' : 'aus'}></span>
+                  <div class="host-main">
+                    <div class="host-name" title={p.description}>{p.description || 'ohne Namen'}</div>
+                    <div class="mono muted">{p.external_port} → {p.internal_host}:{p.internal_port}</div>
+                  </div>
+                  <span class="badge">{p.protocol}</span>
+                </li>
+              {/each}
+            </ul>
+          {:else if rtPorts}
+            <p class="tiny muted">Keine Portfreigaben über TR-064 sichtbar.</p>
           {/if}
         </details>
       {:else}
