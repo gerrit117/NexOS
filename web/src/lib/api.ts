@@ -86,7 +86,32 @@ export const PERM = {
   status: 'system.status.read',
   audit: 'audit.read',
   services: 'system.services.manage',
+  fritzbox: 'fritzbox.read',
 } as const;
+
+export type RouterStatus = {
+  model: string;
+  firmware: string;
+  uptime: number;
+  access_type: string;
+  link_status: string;
+  connected: boolean;
+  external_ipv4: string;
+  up_max_kbit: number;
+  down_max_kbit: number;
+};
+
+export type RouterHost = { name: string; ip: string; active: boolean };
+
+export type RouterProbe = { pin_sha256: string; subject: string; not_after: number };
+
+export function fingerprint(hex: string): string {
+  return (hex.toUpperCase().match(/../g) ?? []).join(':');
+}
+
+export function kbit(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mbit/s` : `${n} kbit/s`;
+}
 
 export function can(me: Me | null, perm: string): boolean {
   return !!me && (me.isAdmin || me.permissions.includes(perm));

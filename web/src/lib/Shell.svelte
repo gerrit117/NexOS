@@ -5,6 +5,7 @@
   import Audit from '../pages/Audit.svelte';
   import Users from '../pages/Users.svelte';
   import Profile from '../pages/Profile.svelte';
+  import Router from '../pages/Router.svelte';
 
   let { me = $bindable(), onlogout }: { me: Me; onlogout: () => void } = $props();
 
@@ -13,6 +14,7 @@
       { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
       { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
       { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
+      { id: 'router', label: 'Router', show: me.isAdmin },
       { id: 'profile', label: 'Profil', show: true },
     ].filter((r) => r.show),
   );
@@ -66,6 +68,8 @@
         <Audit {me} onunauthorized={onlogout} />
       {:else if current.id === 'users'}
         <Users {me} onunauthorized={onlogout} />
+      {:else if current.id === 'router'}
+        <Router {me} onunauthorized={onlogout} />
       {:else}
         <Profile bind:me onunauthorized={onlogout} />
       {/if}

@@ -12,6 +12,7 @@ const (
 	SystemStatusRead     = "system.status.read"
 	AuditRead            = "audit.read"
 	SystemServicesManage = "system.services.manage"
+	FritzboxRead         = "fritzbox.read"
 )
 
 // All listet alle bekannten Rechte. Unbekannte Rechte werden abgelehnt.
@@ -19,6 +20,7 @@ var All = []Perm{
 	{SystemStatusRead, "Systemstatus ansehen", "CPU, Arbeitsspeicher, Speicherplatz und Laufzeit des Servers sehen."},
 	{AuditRead, "Protokoll ansehen", "Sehen, wer sich wann angemeldet und was geändert hat."},
 	{SystemServicesManage, "NexOS-Dienste neu starten", "Die NexOS-eigenen Dienste neu starten. Die Weboberfläche ist dabei kurz nicht erreichbar."},
+	{FritzboxRead, "FRITZ!Box ansehen", "Online-Status, externe IP und verbundene Geräte der FRITZ!Box sehen."},
 }
 
 func Known(id string) bool {

@@ -100,6 +100,18 @@ var migrations = []string{
 		used_at   INTEGER,
 		PRIMARY KEY (user_id, code_hash)
 	 );`,
+	// 2: FRITZ!Box-Anbindung (eine Box, Passwort mit secret.Box versiegelt)
+	`CREATE TABLE IF NOT EXISTS fritzbox (
+		id         INTEGER PRIMARY KEY CHECK (id = 1),
+		addr       TEXT NOT NULL,
+		port       INTEGER NOT NULL DEFAULT 49443,
+		username   TEXT NOT NULL,
+		password   TEXT NOT NULL,
+		pin_sha256 TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	 );`,
+	// 3: Router-Art, damit später andere Router als die FRITZ!Box möglich sind
+	`ALTER TABLE fritzbox ADD COLUMN kind TEXT NOT NULL DEFAULT 'fritzbox';`,
 }
 
 func migrate(db *sql.DB) error {
