@@ -85,6 +85,7 @@ export type UserRow = {
 export const PERM = {
   status: 'system.status.read',
   audit: 'audit.read',
+  services: 'system.services.manage',
 } as const;
 
 export function can(me: Me | null, perm: string): boolean {

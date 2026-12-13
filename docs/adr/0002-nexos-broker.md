@@ -85,3 +85,5 @@ Jede weitere Lockerung (z. B. `CAP_SYS_ADMIN` für ZFS, Zugriff auf `/run/docker
 - Neue Units `nexos-broker.socket` und `nexos-broker.service` im Debian-Paket.
 - Tests: Ablehnung fremder UIDs, unbekannter Aktionen, ungültiger Eingaben und fehlender Rechte; Größen- und Zeitlimits.
 - `SICHERHEIT.md` §4: Der offene Punkt „Kanal zwischen `nexos-web` und `nexos-broker`“ wird nach der Freigabe als entschieden markiert.
+
+**Nachtrag (service.restart):** Die erste root-Aktion `service.restart` startet nur Units aus einer festen Liste neu (vorerst nur `nexos-web.service`). Sie braucht das Recht `system.services.manage` und ruft `/usr/bin/systemctl restart --no-block -- <unit>` ohne Shell auf. Mit `--no-block` kann `nexos-web` sich selbst neu starten, ohne die eigene Anfrage abzubrechen. Die Unit des Brokers musste dafür nicht gelockert werden: `systemctl` erreicht systemd über `AF_UNIX`, und `SystemCallFilter` und `PrivateNetwork` stehen nicht im Weg. Weiterhin gilt nur `CAP_DAC_READ_SEARCH`. Auf `nexos-dev` live geprüft (PID-Wechsel, fremde Unit und unbekannter Benutzer abgelehnt). `nexos-web` schreibt vor und nach dem Aufruf einen Eintrag ins Audit.
