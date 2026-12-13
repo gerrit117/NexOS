@@ -34,6 +34,17 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 
 ---
 
+## Aktueller Stand (13.12.2026)
+
+| Schritt | Status |
+|---|---|
+| Phase 0 – Test-VM | ✅ abgeschlossen |
+| Technik-Stack | ✅ entschieden (ADR 0001) |
+| Sicherheitsmodell | ✅ bestätigt (`docs/SICHERHEIT.md`) |
+| Phase 1 – erster durchgehender Ablauf | 🟡 Prototyp läuft: Ersteinrichtung mit Code → Anmeldung → Rechteprüfung → Systemstatus → Protokoll → Debian-Paket |
+| Noch offen in Phase 1 | privilegierter Helfer (`nexos-broker`), Hintergrundaufträge und Ereignisse, Zwei-Faktor-Anmeldung (Entscheidung offen) |
+| Paketsignatur | bewusst in Phase 3 (signierte APT-Quelle), der Prototyp ist nur mit Prüfsumme versehen |
+
 ## Phasen
 
 | Phase | Inhalt | Abnahme |

@@ -9,3 +9,9 @@ secrets.env
 *.key
 *.pem
 id_*
+
+# Build-Ausgaben
+/web/dist/*
+!/web/dist/.gitkeep
+/web/node_modules/
+/build/

@@ -1,0 +1,48 @@
+// Package rbac definiert die Einzelrechte. Standard: nichts erlaubt.
+package rbac
+
+// Perm ist ein einzelnes, vom Admin vergebbares Recht.
+type Perm struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+const (
+	SystemStatusRead = "system.status.read"
+	AuditRead        = "audit.read"
+)
+
+// All listet alle bekannten Rechte. Unbekannte Rechte werden abgelehnt.
+var All = []Perm{
+	{SystemStatusRead, "Systemstatus ansehen", "CPU, Arbeitsspeicher, Speicherplatz und Laufzeit des Servers sehen."},
+	{AuditRead, "Protokoll ansehen", "Sehen, wer sich wann angemeldet und was geändert hat."},
+}
+
+func Known(id string) bool {
+	for _, p := range All {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Subject ist der angemeldete Benutzer mit seinen Rechten.
+type Subject struct {
+	UserID   int64
+	Username string
+	IsAdmin  bool
+	Perms    map[string]bool
+}
+
+// Can prüft ein Recht. Admins dürfen alles, alle anderen nur Freigegebenes.
+func (s *Subject) Can(perm string) bool {
+	if s == nil {
+		return false
+	}
+	if s.IsAdmin {
+		return true
+	}
+	return s.Perms[perm]
+}

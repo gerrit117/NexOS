@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+
+# Daten (/var/lib/nexos) und Benutzer bleiben bei "remove" erhalten,
+# nur "purge" entfernt sie.
+if [ "$1" = "purge" ]; then
+	rm -rf /var/lib/nexos
+	if getent passwd nexos-web >/dev/null; then
+		deluser --system nexos-web >/dev/null 2>&1 || true
+	fi
+fi
+
+exit 0

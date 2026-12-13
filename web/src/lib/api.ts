@@ -1,0 +1,106 @@
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+function nice(msg: string): string {
+  return msg ? msg.charAt(0).toUpperCase() + msg.slice(1) + (/[.!?]$/.test(msg) ? '' : '.') : '';
+}
+
+export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch('/api/v1' + path, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* leere Antwort */
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, nice(data?.error ?? `Fehler ${res.status}`));
+  }
+  return data as T;
+}
+
+export type Me = {
+  id: number;
+  username: string;
+  isAdmin: boolean;
+  advanced: boolean;
+  permissions: string[];
+};
+
+export type Status = {
+  hostname: string;
+  os: string;
+  kernel: string;
+  uptimeSeconds: number;
+  cpuCount: number;
+  cpuPercent: number;
+  load: [number, number, number];
+  memTotal: number;
+  memAvailable: number;
+  diskTotal: number;
+  diskFree: number;
+  collectedAt: string;
+};
+
+export type AuditEntry = {
+  id: number;
+  time: string;
+  username: string;
+  action: string;
+  target: string;
+  result: string;
+  ip: string;
+  detail: string;
+};
+
+export type Perm = { id: string; label: string; description: string };
+
+export type UserRow = {
+  id: number;
+  username: string;
+  isAdmin: boolean;
+  disabled: boolean;
+  permissions: string[];
+  createdAt: string;
+};
+
+export const PERM = {
+  status: 'system.status.read',
+  audit: 'audit.read',
+} as const;
+
+export function can(me: Me | null, perm: string): boolean {
+  return !!me && (me.isAdmin || me.permissions.includes(perm));
+}
+
+export function bytes(n: number): string {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  const digits = i === 0 ? 0 : n < 10 ? 1 : 0;
+  return `${n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${u[i]}`;
+}
+
+export function duration(sec: number): string {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d} T ${h} Std`;
+  if (h > 0) return `${h} Std ${m} Min`;
+  return `${m} Min`;
+}
+
+export function dateTime(iso: string): string {
+  return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
+}

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+	if ! getent passwd nexos-web >/dev/null; then
+		adduser --system --group --no-create-home --home /nonexistent \
+			--shell /usr/sbin/nologin nexos-web >/dev/null
+	fi
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		systemctl enable nexos-web.service >/dev/null 2>&1 || true
+		systemctl restart nexos-web.service
+	fi
+fi
+
+exit 0

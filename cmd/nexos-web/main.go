@@ -1,0 +1,156 @@
+// nexos-web liefert die NexOS-Weboberfläche und -API aus.
+// Läuft als eigener Benutzer ohne Sonderrechte (siehe docs/SICHERHEIT.md).
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/gerrit117/nexos/internal/api"
+	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/store"
+	"github.com/gerrit117/nexos/internal/tlsutil"
+	"github.com/gerrit117/nexos/web"
+)
+
+var version = "dev"
+
+func main() {
+	listen := flag.String("listen", ":8443", "Adresse für HTTPS")
+	stateDir := flag.String("state-dir", defaultStateDir(), "Verzeichnis für Datenbank, Zertifikat und Einrichtungscode")
+	showVersion := flag.Bool("version", false, "Version anzeigen")
+	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(log, *listen, *stateDir); err != nil {
+		log.Error("beendet mit fehler", "err", err)
+		os.Exit(1)
+	}
+}
+
+func defaultStateDir() string {
+	if d := os.Getenv("STATE_DIRECTORY"); d != "" {
+		return d
+	}
+	return "/var/lib/nexos"
+}
+
+func run(log *slog.Logger, listen, stateDir string) error {
+	if err := os.MkdirAll(stateDir, 0o750); err != nil {
+		return err
+	}
+	st, err := store.Open(filepath.Join(stateDir, "nexos.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	codePath := filepath.Join(stateDir, "setup-code")
+	if err := ensureSetupCode(log, st, codePath); err != nil {
+		return err
+	}
+
+	cert, err := tlsutil.LoadOrCreate(filepath.Join(stateDir, "tls"))
+	if err != nil {
+		return fmt.Errorf("zertifikat: %w", err)
+	}
+
+	ui, err := fs.Sub(web.Dist, "dist")
+	if err != nil {
+		return err
+	}
+	if _, err := fs.Stat(ui, "index.html"); err != nil {
+		log.Warn("weboberfläche nicht eingebettet, nur api verfügbar")
+		ui = nil
+	}
+
+	srv := api.New(api.Config{
+		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true,
+	})
+	httpSrv := &http.Server{
+		Addr:              listen,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}},
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_ = st.PurgeExpiredSessions(ctx)
+			}
+		}
+	}()
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Info("nexos-web gestartet", "version", version, "listen", listen)
+		errCh <- httpSrv.ListenAndServeTLS("", "")
+	}()
+
+	select {
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		log.Info("wird beendet")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return httpSrv.Shutdown(shutdownCtx)
+	}
+}
+
+// ensureSetupCode legt beim allerersten Start einen Einrichtungscode an.
+// Nur wer Zugriff auf den Server hat, kann ihn lesen und den ersten Admin anlegen.
+func ensureSetupCode(log *slog.Logger, st *store.Store, path string) error {
+	n, err := st.CountUsers(context.Background())
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		_ = os.Remove(path)
+		return nil
+	}
+	if _, err := os.Stat(path); err == nil {
+		log.Info("einrichtung ausstehend", "einrichtungscode", path)
+		return nil
+	}
+	code, err := auth.NewSetupCode()
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, []byte(code+"\n"), 0o600); err != nil {
+		return err
+	}
+	log.Info("einrichtung ausstehend: einrichtungscode erzeugt", "einrichtungscode", path)
+	return nil
+}

@@ -75,6 +75,18 @@ Der Zugang erfolgt ausschließlich über einen SSH-Key. Passwörter werden weder
 | Zeit | Europe/Berlin, NTP synchron |
 | APT-Quellen | `main contrib non-free-firmware` (contrib nötig für ZFS) |
 
+### Ab Phase 1 ergänzt (13.12.2026)
+
+| | |
+|---|---|
+| Build-Werkzeuge (nur Entwicklung) | `golang-go` (startet Go 1.26 automatisch), `nodejs` 20, `npm` |
+| NexOS-Dienst | Paket `nexos-web` 0.1.0, Dienst `nexos-web.service`, läuft als Benutzer `nexos-web` (kein root) |
+| Daten | `/var/lib/nexos/` (Datenbank, Zertifikat, Einrichtungscode) |
+| Erreichbar | `https://192.168.1.210:8443` (selbstsigniertes Zertifikat, Browser-Warnung ist erwartet) |
+| Firewall | zusätzlich 8443/tcp nur aus `192.168.1.0/24` |
+| Absicherung | `systemd-analyze security nexos-web` → **1,3** (Skala 0–10, niedriger ist besser) |
+| Projektkopie | `/nexdata/work/nexos` (per `rsync` vom Mac, siehe `docs/ENTWICKLUNG.md`) |
+
 ### Rücksetzpunkte
 
 | Typ | Ort / Befehl |
