@@ -127,7 +127,7 @@
     <div class="panelhead"><h2>{configured ? 'Neu einrichten' : 'Einrichten'}</h2></div>
     <div class="panelbody">
       <p class="tiny muted">1. Adresse eingeben und Fingerabdruck abrufen</p>
-      <label>IP-Adresse <input bind:value={addr} oninput={resetProbe} placeholder="z. B. 192.168.178.1" autocomplete="off" /></label>
+      <label>IP-Adresse <input bind:value={addr} oninput={resetProbe} placeholder="z. B. 192.168.178.1 oder fd00::1" autocomplete="off" /></label>
       <label>Port <input type="number" min="1" max="65535" bind:value={port} oninput={resetProbe} /></label>
       <button class="btn" type="button" disabled={busy || !addr.trim()} onclick={doProbe}>Fingerabdruck abrufen</button>
 

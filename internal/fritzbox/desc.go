@@ -23,8 +23,18 @@ func (c *Client) control(ctx context.Context, svc string) (string, error) {
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
 	if c.ctl == nil {
-		m, err := c.loadDesc(ctx)
+		m, err := c.loadDesc(ctx, "/tr64desc.xml")
 		if err != nil {
+			return "", err
+		}
+		// IGD-Beschreibung ist optional; dort bietet AVM u. a. die IPv6-Abfragen an.
+		if igd, err := c.loadDesc(ctx, "/igddesc.xml"); err == nil {
+			for k, v := range igd {
+				if _, ok := m[k]; !ok {
+					m[k] = v
+				}
+			}
+		} else if errors.Is(err, ErrPin) {
 			return "", err
 		}
 		c.ctl = m
@@ -36,8 +46,8 @@ func (c *Client) control(ctx context.Context, svc string) (string, error) {
 	return p, nil
 }
 
-func (c *Client) loadDesc(ctx context.Context) (map[string]string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/tr64desc.xml", nil)
+func (c *Client) loadDesc(ctx context.Context, path string) (map[string]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +60,7 @@ func (c *Client) loadDesc(ctx context.Context) (map[string]string, error) {
 	}
 	defer drain(resp)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fritzbox: tr64desc.xml http %d", resp.StatusCode)
+		return nil, fmt.Errorf("fritzbox: %s http %d", path, resp.StatusCode)
 	}
 	return parseDesc(io.LimitReader(resp.Body, 1<<20))
 }

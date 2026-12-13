@@ -13,15 +13,27 @@ import (
 )
 
 // fakeRouter antwortet je nach SOAPAction; PPP ist getrennt, IP verbunden.
-func fakeRouter(t *testing.T) *Client {
+// over ersetzt einzelne Antworten; ein leerer Wert entfernt die Aktion (-> 500).
+func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 	t.Helper()
 	resp := map[string]string{
-		svcDevice + "#GetInfo":                 `<NewModelName>FRITZ!Box 5530 Fiber</NewModelName><NewSoftwareVersion>257.08.25</NewSoftwareVersion><NewUpTime>100</NewUpTime>`,
-		svcCommon + "#GetCommonLinkProperties": `<NewWANAccessType>X_AVM-DE_Fiber</NewWANAccessType><NewPhysicalLinkStatus>Up</NewPhysicalLinkStatus>`,
-		svcPPP + "#GetInfo":                    `<NewConnectionStatus>Disconnected</NewConnectionStatus>`,
-		svcIP + "#GetInfo":                     `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000000</NewDownstreamMaxBitRate>`,
-		svcIP + "#GetExternalIPAddress":        `<NewExternalIPAddress>203.0.113.7</NewExternalIPAddress>`,
-		svcHosts + "#GetHostNumberOfEntries":   `<NewHostNumberOfEntries>2</NewHostNumberOfEntries>`,
+		svcDevice + "#GetInfo":                     `<NewModelName>FRITZ!Box 5530 Fiber</NewModelName><NewSoftwareVersion>257.08.25</NewSoftwareVersion><NewUpTime>100</NewUpTime>`,
+		svcCommon + "#GetCommonLinkProperties":     `<NewWANAccessType>X_AVM-DE_Fiber</NewWANAccessType><NewPhysicalLinkStatus>Up</NewPhysicalLinkStatus>`,
+		svcPPP + "#GetInfo":                        `<NewConnectionStatus>Disconnected</NewConnectionStatus>`,
+		svcIP + "#GetInfo":                         `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000000</NewDownstreamMaxBitRate>`,
+		svcIP + "#GetExternalIPAddress":            `<NewExternalIPAddress>203.0.113.7</NewExternalIPAddress>`,
+		svcIP + "#X_AVM_DE_GetExternalIPv6Address": `<NewExternalIPv6Address>2001:db8::1</NewExternalIPv6Address><NewPrefixLength>64</NewPrefixLength>`,
+		svcIP + "#X_AVM_DE_GetIPv6Prefix":          `<NewIPv6Prefix>2001:db8:1234::</NewIPv6Prefix><NewPrefixLength>56</NewPrefixLength>`,
+		svcHosts + "#GetHostNumberOfEntries":       `<NewHostNumberOfEntries>2</NewHostNumberOfEntries>`,
+	}
+	for _, o := range over {
+		for k, v := range o {
+			if v == "" {
+				delete(resp, k)
+			} else {
+				resp[k] = v
+			}
+		}
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -34,6 +46,7 @@ func fakeRouter(t *testing.T) *Client {
 				svc(svcCommon, "/upnp/control/wancommonifconfig1")+
 				svc(svcPPP, "/upnp/control/wanpppconn1")+
 				svc(svcIP, "/upnp/control/wanipconnection1")+
+				svc(svcIGD, "/igdupnp/control/WANIPConn1")+
 				`</serviceList><deviceList><device><serviceList>`+
 				svc(svcHosts, "/upnp/control/hosts")+
 				`</serviceList></device></deviceList></device></root>`)
@@ -74,6 +87,53 @@ func TestStatusFallsBackToIP(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 	if st.Model != "FRITZ!Box 5530 Fiber" || st.AccessType != "X_AVM-DE_Fiber" || st.LinkStatus != "Up" {
+		t.Fatalf("%+v", st)
+	}
+	if st.ExternalIPv6 != "2001:db8::1" || st.IPv6Prefix != "2001:db8:1234::/56" {
+		t.Fatalf("ipv6: %+v", st)
+	}
+}
+
+// DS-Lite: keine öffentliche IPv4, aber IPv6 läuft.
+func TestStatusDSLite(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcIP + "#GetInfo":              `<NewConnectionStatus>Disconnected</NewConnectionStatus>`,
+		svcIP + "#GetExternalIPAddress": "",
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Connected || st.ExternalIPv4 != "" || st.ExternalIPv6 != "2001:db8::1" || st.IPv6Prefix != "2001:db8:1234::/56" {
+		t.Fatalf("%+v", st)
+	}
+}
+
+// Wie die echte Box: IPv6 nur über den IGD-Dienst.
+func TestStatusIPv6ViaIGD(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcIP + "#X_AVM_DE_GetExternalIPv6Address":  "",
+		svcIP + "#X_AVM_DE_GetIPv6Prefix":           "",
+		svcIGD + "#X_AVM_DE_GetExternalIPv6Address": `<NewExternalIPv6Address>2001:db8::2</NewExternalIPv6Address>`,
+		svcIGD + "#X_AVM_DE_GetIPv6Prefix":          `<NewIPv6Prefix>2001:db8:abcd::</NewIPv6Prefix><NewPrefixLength>56</NewPrefixLength>`,
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.ExternalIPv6 != "2001:db8::2" || st.IPv6Prefix != "2001:db8:abcd::/56" {
+		t.Fatalf("%+v", st)
+	}
+}
+
+// Router ohne IPv6-Aufrufe: Felder leer, kein Fehler.
+func TestStatusNoIPv6(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcIP + "#X_AVM_DE_GetExternalIPv6Address": "",
+		svcIP + "#X_AVM_DE_GetIPv6Prefix":          "",
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.ExternalIPv6 != "" || st.IPv6Prefix != "" || st.ExternalIPv4 != "203.0.113.7" {
 		t.Fatalf("%+v", st)
 	}
 }

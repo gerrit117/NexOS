@@ -97,6 +97,8 @@ export type RouterStatus = {
   link_status: string;
   connected: boolean;
   external_ipv4: string;
+  external_ipv6: string;
+  ipv6_prefix: string;
   up_max_kbit: number;
   down_max_kbit: number;
 };
