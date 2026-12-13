@@ -19,6 +19,7 @@ import (
 
 	"github.com/gerrit117/nexos/internal/api"
 	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/tlsutil"
 	"github.com/gerrit117/nexos/web"
@@ -66,6 +67,11 @@ func run(log *slog.Logger, listen, stateDir string) error {
 		return err
 	}
 
+	box, err := secret.LoadOrCreate(filepath.Join(stateDir, "secret.key"))
+	if err != nil {
+		return fmt.Errorf("schlüsseldatei: %w", err)
+	}
+
 	cert, err := tlsutil.LoadOrCreate(filepath.Join(stateDir, "tls"))
 	if err != nil {
 		return fmt.Errorf("zertifikat: %w", err)
@@ -81,7 +87,7 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	}
 
 	srv := api.New(api.Config{
-		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true,
+		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
 	})
 	httpSrv := &http.Server{
 		Addr:              listen,

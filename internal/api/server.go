@@ -21,6 +21,7 @@ import (
 
 	"github.com/gerrit117/nexos/internal/auth"
 	"github.com/gerrit117/nexos/internal/rbac"
+	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/sysinfo"
 )
@@ -35,12 +36,14 @@ type Config struct {
 	Logger        *slog.Logger
 	SystemStatus  func() (*sysinfo.Status, error)
 	SecureCookies bool
+	Box           *secret.Box // verschlüsselt 2FA-Schlüssel
 }
 
 type Server struct {
-	cfg     Config
-	limiter *limiter
-	setupMu sync.Mutex
+	cfg        Config
+	limiter    *limiter
+	challenges *challenges
+	setupMu    sync.Mutex
 }
 
 func New(cfg Config) *Server {
@@ -53,7 +56,7 @@ func New(cfg Config) *Server {
 	if cfg.SystemStatus == nil {
 		cfg.SystemStatus = sysinfo.Read
 	}
-	return &Server{cfg: cfg, limiter: newLimiter()}
+	return &Server{cfg: cfg, limiter: newLimiter(), challenges: newChallenges()}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -62,10 +65,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/setup/status", s.handleSetupStatus)
 	mux.HandleFunc("POST /api/v1/setup", s.handleSetup)
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/v1/auth/login/2fa", s.handleLogin2FA)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
 
 	mux.Handle("GET /api/v1/me", s.authed(s.handleMe))
 	mux.Handle("PATCH /api/v1/me/settings", s.authed(s.handleMeSettings))
+	mux.Handle("POST /api/v1/me/2fa/setup", s.authed(s.handle2FASetup))
+	mux.Handle("POST /api/v1/me/2fa/enable", s.authed(s.handle2FAEnable))
+	mux.Handle("POST /api/v1/me/2fa/disable", s.authed(s.handle2FADisable))
 
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
@@ -74,6 +81,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
 	mux.Handle("POST /api/v1/users", s.admin(s.handleCreateUser))
 	mux.Handle("PUT /api/v1/users/{id}/access", s.admin(s.handleSetAccess))
+	mux.Handle("POST /api/v1/users/{id}/2fa/reset", s.admin(s.handle2FAReset))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "unbekannter endpunkt")
@@ -278,6 +286,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	s.audit(r, sub, "auth.login", in.Username, "ok", "nach ersteinrichtung")
 	writeJSON(w, http.StatusCreated, map[string]any{"ok": true})
 }
 
@@ -318,6 +327,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.limiter.reset(keyUser)
+	if u.TwoFactor() {
+		token, err := s.challenges.create(u.ID)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"twoFactorRequired": true, "challenge": token})
+		return
+	}
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return
@@ -376,9 +394,17 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, sub *rbac.Subj
 			perms = append(perms, p.ID)
 		}
 	}
+	left := 0
+	if u.TwoFactor() {
+		if left, err = s.cfg.Store.RemainingRecoveryCodes(r.Context(), u.ID); err != nil {
+			s.internal(w, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id": u.ID, "username": u.Username, "isAdmin": u.IsAdmin,
 		"advanced": u.Advanced, "permissions": perms,
+		"twoFactor": u.TwoFactor(), "recoveryCodesLeft": left,
 	})
 }
 
@@ -442,6 +468,7 @@ func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ *rbac
 		out = append(out, map[string]any{
 			"id": u.ID, "username": u.Username, "isAdmin": u.IsAdmin,
 			"disabled": u.Disabled, "permissions": perms, "createdAt": u.CreatedAt,
+			"twoFactor": u.TwoFactor(),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"users": out})
