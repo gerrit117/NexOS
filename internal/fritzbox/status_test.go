@@ -1,0 +1,89 @@
+package fritzbox
+
+import (
+	"context"
+	"crypto/sha256"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// fakeRouter antwortet je nach SOAPAction; PPP ist getrennt, IP verbunden.
+func fakeRouter(t *testing.T) *Client {
+	t.Helper()
+	resp := map[string]string{
+		svcDevice + "#GetInfo":                 `<NewModelName>FRITZ!Box 5530 Fiber</NewModelName><NewSoftwareVersion>257.08.25</NewSoftwareVersion><NewUpTime>100</NewUpTime>`,
+		svcCommon + "#GetCommonLinkProperties": `<NewWANAccessType>X_AVM-DE_Fiber</NewWANAccessType><NewPhysicalLinkStatus>Up</NewPhysicalLinkStatus>`,
+		svcPPP + "#GetInfo":                    `<NewConnectionStatus>Disconnected</NewConnectionStatus>`,
+		svcIP + "#GetInfo":                     `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000000</NewDownstreamMaxBitRate>`,
+		svcIP + "#GetExternalIPAddress":        `<NewExternalIPAddress>203.0.113.7</NewExternalIPAddress>`,
+		svcHosts + "#GetHostNumberOfEntries":   `<NewHostNumberOfEntries>2</NewHostNumberOfEntries>`,
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if r.Method == http.MethodGet && r.URL.Path == "/tr64desc.xml" {
+			svc := func(t, c string) string {
+				return `<service><serviceType>` + t + `</serviceType><controlURL>` + c + `</controlURL></service>`
+			}
+			io.WriteString(w, `<root><device><serviceList>`+
+				svc(svcDevice, "/upnp/control/deviceinfo")+
+				svc(svcCommon, "/upnp/control/wancommonifconfig1")+
+				svc(svcPPP, "/upnp/control/wanpppconn1")+
+				svc(svcIP, "/upnp/control/wanipconnection1")+
+				`</serviceList><deviceList><device><serviceList>`+
+				svc(svcHosts, "/upnp/control/hosts")+
+				`</serviceList></device></deviceList></device></root>`)
+			return
+		}
+		a := strings.Trim(r.Header.Get("SOAPAction"), `"`)
+		body, ok := resp[a]
+		if a == svcHosts+"#GetGenericHostEntry" {
+			ok = true
+			if strings.Contains(string(b), "<NewIndex>0</NewIndex>") {
+				body = `<NewHostName>nas</NewHostName><NewIPAddress>192.168.1.10</NewIPAddress><NewActive>1</NewActive>`
+			} else {
+				body = `<NewHostName>alt</NewHostName><NewIPAddress>192.168.1.99</NewIPAddress><NewActive>0</NewActive>`
+			}
+		}
+		if !ok {
+			w.WriteHeader(500)
+			return
+		}
+		io.WriteString(w, `<s:Envelope><s:Body><u:R>`+body+`</u:R></s:Body></s:Envelope>`)
+	}))
+	t.Cleanup(srv.Close)
+	host, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	p, _ := strconv.Atoi(port)
+	c, err := New(Config{Addr: host, Port: p, User: "nexos", Pin: sha256.Sum256(srv.Certificate().Raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestStatusFallsBackToIP(t *testing.T) {
+	st, err := fakeRouter(t).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Connected || st.ExternalIPv4 != "203.0.113.7" || st.DownMax != 250000 || st.UpMax != 50000 {
+		t.Fatalf("%+v", st)
+	}
+	if st.Model != "FRITZ!Box 5530 Fiber" || st.AccessType != "X_AVM-DE_Fiber" || st.LinkStatus != "Up" {
+		t.Fatalf("%+v", st)
+	}
+}
+
+func TestHosts(t *testing.T) {
+	h, err := fakeRouter(t).Hosts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h) != 2 || h[0] != (Host{Name: "nas", IP: "192.168.1.10", Active: true}) || h[1].Active {
+		t.Fatalf("%+v", h)
+	}
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, bytes, can, duration, dateTime, PERM, type Me, type Status } from '../lib/api';
+  import { api, ApiError, bytes, can, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterStatus, type Status } from '../lib/api';
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
 
@@ -61,10 +61,39 @@
     error = 'Die Weboberfläche antwortet nach dem Neustart nicht. Bitte lade die Seite in einer Minute neu.';
   }
 
+  // Router: seltener abfragen, die Geräteliste kostet einen Aufruf pro Gerät.
+  let rt = $state<RouterStatus | null>(null);
+  let rtHosts = $state<RouterHost[]>([]);
+  let rtErr = $state('');
+  let rtMissing = $state(false);
+  const rtActive = $derived(rtHosts.filter((h) => h.active));
+
+  async function refreshRouter() {
+    if (!can(me, PERM.fritzbox)) return;
+    try {
+      rt = await api<RouterStatus>('GET', '/fritzbox/status');
+      rtHosts = await api<RouterHost[]>('GET', '/fritzbox/hosts');
+      rtErr = '';
+      rtMissing = false;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return onunauthorized();
+      if (e instanceof ApiError && e.status === 404) {
+        rtMissing = true;
+        rt = null;
+        rtHosts = [];
+      } else rtErr = (e as Error).message;
+    }
+  }
+
   onMount(() => {
     refresh();
+    refreshRouter();
     const t = setInterval(refresh, 5000);
-    return () => clearInterval(t);
+    const tr = setInterval(refreshRouter, 30000);
+    return () => {
+      clearInterval(t);
+      clearInterval(tr);
+    };
   });
 </script>
 
@@ -137,6 +166,46 @@
       </dl>
       {#if !me.advanced}
         <p class="tiny muted">Weitere technische Werte erscheinen, wenn du im Profil „Erweitert“ einschaltest.</p>
+      {/if}
+    </div>
+  </section>
+{/if}
+
+{#if can(me, PERM.fritzbox)}
+  <section class="panel" aria-label="Router">
+    <div class="panelhead"><h2>Router</h2></div>
+    <div class="panelbody">
+      {#if rtMissing}
+        <p class="muted">Es ist noch kein Router eingerichtet.</p>
+        {#if me.isAdmin}<a class="btn" href="#/router">Router einrichten</a>{/if}
+      {:else if rtErr && !rt}
+        <div class="alert alert-error" role="alert">{rtErr}</div>
+      {:else if rt}
+        {#if rtErr}<div class="alert alert-error" role="alert">{rtErr}</div>{/if}
+        <dl class="kv">
+          <dt>Gerät</dt><dd>{rt.model}</dd>
+          <dt>Internet</dt>
+          <dd>
+            {#if rt.connected}<span class="badge good">verbunden</span>{:else}<span class="badge warn">getrennt</span>{/if}
+            {#if rt.connected && rt.down_max_kbit}<span class="tiny muted"> ↓ {kbit(rt.down_max_kbit)} · ↑ {kbit(rt.up_max_kbit)}</span>{/if}
+          </dd>
+          <dt>Externe IP</dt><dd class="mono">{rt.external_ipv4 || '–'}</dd>
+          <dt>Aktive Geräte</dt><dd>{rtActive.length} von {rtHosts.length}</dd>
+          {#if me.advanced}
+            <dt>Firmware</dt><dd class="mono">{rt.firmware}</dd>
+            <dt>Anschluss</dt><dd class="mono">{rt.access_type} · {rt.link_status}</dd>
+            <dt>Router läuft seit</dt><dd>{duration(rt.uptime)}</dd>
+          {/if}
+        </dl>
+        {#if rtActive.length}
+          <ul class="tiny">
+            {#each rtActive as h (h.ip + h.name)}
+              <li>{h.name || 'unbenannt'} <span class="muted mono">{h.ip}</span></li>
+            {/each}
+          </ul>
+        {/if}
+      {:else}
+        <p class="muted">Router wird abgefragt …</p>
       {/if}
     </div>
   </section>

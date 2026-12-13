@@ -1,0 +1,90 @@
+package fritzbox
+
+import (
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+// ErrNoService: die Box bietet den Dienst laut tr64desc.xml nicht an.
+var ErrNoService = errors.New("fritzbox: dienst wird von diesem gerät nicht angeboten")
+
+type descService struct {
+	Type    string `xml:"serviceType"`
+	Control string `xml:"controlURL"`
+}
+
+// control liefert den Steuerpfad für einen Diensttyp; die Beschreibung wird einmal geladen.
+func (c *Client) control(ctx context.Context, svc string) (string, error) {
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	if c.ctl == nil {
+		m, err := c.loadDesc(ctx)
+		if err != nil {
+			return "", err
+		}
+		c.ctl = m
+	}
+	p, ok := c.ctl[svc]
+	if !ok {
+		return "", fmt.Errorf("%w: %s", ErrNoService, svc)
+	}
+	return p, nil
+}
+
+func (c *Client) loadDesc(ctx context.Context) (map[string]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/tr64desc.xml", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		if errors.Is(err, ErrPin) {
+			return nil, ErrPin
+		}
+		return nil, err
+	}
+	defer drain(resp)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fritzbox: tr64desc.xml http %d", resp.StatusCode)
+	}
+	return parseDesc(io.LimitReader(resp.Body, 1<<20))
+}
+
+// parseDesc sammelt alle <service>-Einträge, auch aus verschachtelten Geräten.
+func parseDesc(r io.Reader) (map[string]string, error) {
+	dec := xml.NewDecoder(r)
+	out := map[string]string{}
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("fritzbox: tr64desc.xml unlesbar: %w", err)
+		}
+		se, ok := tok.(xml.StartElement)
+		if !ok || se.Name.Local != "service" {
+			continue
+		}
+		var s descService
+		if err := dec.DecodeElement(&s, &se); err != nil {
+			return nil, fmt.Errorf("fritzbox: tr64desc.xml unlesbar: %w", err)
+		}
+		t, ctl := strings.TrimSpace(s.Type), strings.TrimSpace(s.Control)
+		if t == "" || !strings.HasPrefix(ctl, "/") || strings.Contains(ctl, "..") || strings.Contains(ctl, "//") {
+			continue
+		}
+		if _, dup := out[t]; !dup {
+			out[t] = ctl
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("fritzbox: tr64desc.xml enthält keine dienste")
+	}
+	return out, nil
+}

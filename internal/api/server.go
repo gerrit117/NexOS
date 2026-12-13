@@ -79,6 +79,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
 	mux.Handle("POST /api/v1/system/services/restart", s.perm(rbac.SystemServicesManage, s.handleServiceRestart))
+	mux.Handle("GET /api/v1/fritzbox/status", s.perm(rbac.FritzboxRead, s.handleFritzboxStatus))
+	mux.Handle("GET /api/v1/fritzbox/hosts", s.perm(rbac.FritzboxRead, s.handleFritzboxHosts))
+	mux.Handle("POST /api/v1/fritzbox/probe", s.admin(s.handleFritzboxProbe))
+	mux.Handle("PUT /api/v1/fritzbox", s.admin(s.handleFritzboxSet))
+	mux.Handle("DELETE /api/v1/fritzbox", s.admin(s.handleFritzboxDelete))
 
 	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
