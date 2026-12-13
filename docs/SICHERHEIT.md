@@ -89,7 +89,18 @@ Ausnahmen nur begründet und dokumentiert. Prüfung mit `systemd-analyze securit
 
 - Kanal zwischen `nexos-web` und `nexos-broker` (lokaler Unix-Socket mit Dateirechten ist der Kandidat).
 - Docker im Rootless-Modus für Apps prüfen (Docker bietet das offiziell an).
-- Zwei-Faktor-Anmeldung und Passkeys für Admins ab der ersten Version oder später.
+- Passkeys (WebAuthn) zusätzlich zur Zwei-Faktor-Anmeldung: später.
+
+## Zwei-Faktor-Anmeldung (umgesetzt 13.12.2026)
+
+- TOTP nach RFC 6238 (SHA-1, 6 Ziffern, 30 s, ±1 Zeitfenster). Jeder Code gilt nur einmal.
+- Der Schlüssel wird mit AES-256-GCM verschlüsselt gespeichert und an den Benutzer gebunden. Der Hauptschlüssel liegt getrennt in `/var/lib/nexos/secret.key` (0600). Wer nur die Datenbank hat, etwa aus einem Backup, kann damit nichts anfangen.
+- 10 Wiederherstellungscodes werden nur einmal angezeigt. Gespeichert wird nur ein HMAC-Wert, der an den Hauptschlüssel gebunden ist.
+- Die Anmeldung läuft in zwei Schritten: Erst nach dem Passwort und einem gültigen Code entsteht eine Sitzung. Der Zwischenschritt läuft nach 5 Minuten oder 5 Fehlversuchen ab.
+- Abschalten geht nur mit Passwort und Code. Ein Admin kann die 2FA anderer Benutzer zurücksetzen, die eigene nicht.
+- Admins ohne 2FA sehen im Profil einen Warnhinweis.
+- Alle Schritte werden protokolliert (`2fa.enable`, `2fa.disable`, `2fa.reset`, `auth.2fa`, `auth.login`).
+- **Wichtig für Backups:** `secret.key` muss mitgesichert werden. Ohne die Datei ist jede 2FA nach einer Wiederherstellung unbrauchbar und muss neu eingerichtet werden.
 - Verhalten bei Verlust des letzten Admin-Zugangs (Wiederherstellung über die Linux-Konsole).
 
 ## 5. Hinweis zur Test-VM

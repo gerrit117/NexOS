@@ -26,7 +26,12 @@ type User struct {
 	Advanced     bool
 	Disabled     bool
 	CreatedAt    time.Time
+	TOTPSecret   string // verschlüsselt; leer = 2FA aus
+	TOTPPending  string // verschlüsselt; Schlüssel während der Einrichtung
+	TOTPLast     uint64 // zuletzt verwendetes Zeitfenster (Schutz vor Wiederverwendung)
 }
+
+func (u *User) TwoFactor() bool { return u.TOTPSecret != "" }
 
 type Session struct {
 	TokenHash string
@@ -82,6 +87,46 @@ CREATE TABLE IF NOT EXISTS audit (
 CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts);
 `
 
+// migrations bringen eine bestehende Datenbank schrittweise auf den aktuellen Stand.
+// Die Nummer steht in PRAGMA user_version. Neue Schritte nur anhängen, nie ändern.
+var migrations = []string{
+	// 1: Zwei-Faktor-Anmeldung
+	`ALTER TABLE users ADD COLUMN totp_secret TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE users ADD COLUMN totp_pending TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE users ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0;
+	 CREATE TABLE IF NOT EXISTS recovery_codes (
+		user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		code_hash TEXT NOT NULL,
+		used_at   INTEGER,
+		PRIMARY KEY (user_id, code_hash)
+	 );`,
+}
+
+func migrate(db *sql.DB) error {
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return err
+	}
+	for i := v; i < len(migrations); i++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Open öffnet (bzw. erstellt) die Datenbankdatei und legt das Schema an.
 func Open(path string) (*Store, error) {
 	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)", path)
@@ -93,6 +138,10 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
+	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
 	}
 	return &Store{db: db}, nil
 }
@@ -132,23 +181,32 @@ func (s *Store) CreateUser(ctx context.Context, username, hash string, isAdmin b
 	return id, tx.Commit()
 }
 
-func (s *Store) userFrom(row *sql.Row) (*User, error) {
+type scanner interface{ Scan(dest ...any) error }
+
+func scanUser(row scanner) (*User, error) {
 	var u User
 	var admin, adv, dis int
-	var created int64
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &admin, &adv, &dis, &created)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
+	var created, last int64
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &admin, &adv, &dis, &created,
+		&u.TOTPSecret, &u.TOTPPending, &last)
 	if err != nil {
 		return nil, err
 	}
 	u.IsAdmin, u.Advanced, u.Disabled = admin == 1, adv == 1, dis == 1
 	u.CreatedAt = time.Unix(created, 0)
+	u.TOTPLast = uint64(last)
 	return &u, nil
 }
 
-const userCols = `id, username, password_hash, is_admin, advanced, disabled, created_at`
+func (s *Store) userFrom(row *sql.Row) (*User, error) {
+	u, err := scanUser(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}
+
+const userCols = `id, username, password_hash, is_admin, advanced, disabled, created_at, totp_secret, totp_pending, totp_last`
 
 func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 	return s.userFrom(s.db.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ?`, name))
@@ -166,17 +224,91 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	defer rows.Close()
 	var out []User
 	for rows.Next() {
-		var u User
-		var admin, adv, dis int
-		var created int64
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &admin, &adv, &dis, &created); err != nil {
+		u, err := scanUser(rows)
+		if err != nil {
 			return nil, err
 		}
-		u.IsAdmin, u.Advanced, u.Disabled = admin == 1, adv == 1, dis == 1
-		u.CreatedAt = time.Unix(created, 0)
-		out = append(out, u)
+		out = append(out, *u)
 	}
 	return out, rows.Err()
+}
+
+// ---------- Zwei-Faktor-Anmeldung ----------
+
+func (s *Store) SetTOTPPending(ctx context.Context, userID int64, sealed string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET totp_pending = ? WHERE id = ?`, sealed, userID)
+	return err
+}
+
+// EnableTOTP übernimmt den Schlüssel aus der Einrichtung und ersetzt alle Wiederherstellungscodes.
+func (s *Store) EnableTOTP(ctx context.Context, userID int64, sealed string, counter uint64, recoveryHashes []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE users SET totp_secret = ?, totp_pending = '', totp_last = ? WHERE id = ?`,
+		sealed, int64(counter), userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recovery_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	for _, h := range recoveryHashes {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)`, userID, h); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) DisableTOTP(ctx context.Context, userID int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE users SET totp_secret = '', totp_pending = '', totp_last = 0 WHERE id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recovery_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UseTOTPCounter merkt sich das verwendete Zeitfenster. Liefert false, wenn es bereits
+// verbraucht war (gleichzeitige Anmeldung mit demselben Code).
+func (s *Store) UseTOTPCounter(ctx context.Context, userID int64, counter uint64) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?`, int64(counter), userID, int64(counter))
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// UseRecoveryCode verbraucht einen Wiederherstellungscode. Liefert false, wenn er unbekannt
+// oder schon benutzt ist.
+func (s *Store) UseRecoveryCode(ctx context.Context, userID int64, hash string) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`,
+		time.Now().Unix(), userID, hash)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+func (s *Store) RemainingRecoveryCodes(ctx context.Context, userID int64) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL`, userID).Scan(&n)
+	return n, err
 }
 
 func (s *Store) Permissions(ctx context.Context, userID int64) ([]string, error) {

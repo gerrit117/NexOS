@@ -147,6 +147,9 @@ func TestSetupNeedsCorrectCode(t *testing.T) {
 	if _, err := os.Stat(e.code); !os.IsNotExist(err) {
 		t.Fatal("einrichtungscode wurde nach der einrichtung nicht gelöscht")
 	}
+	if !e.auditHas("auth.login", "ok") {
+		t.Fatal("anmeldung nach der einrichtung fehlt im protokoll")
+	}
 }
 
 func TestSetupOnlyOnce(t *testing.T) {

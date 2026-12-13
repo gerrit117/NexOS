@@ -33,7 +33,13 @@ export type Me = {
   isAdmin: boolean;
   advanced: boolean;
   permissions: string[];
+  twoFactor: boolean;
+  recoveryCodesLeft: number;
 };
+
+export type LoginResult = { ok?: boolean; twoFactorRequired?: boolean; challenge?: string };
+
+export type TwoFASetup = { secret: string; uri: string; qr: string };
 
 export type Status = {
   hostname: string;
@@ -70,6 +76,7 @@ export type UserRow = {
   disabled: boolean;
   permissions: string[];
   createdAt: string;
+  twoFactor: boolean;
 };
 
 export const PERM = {

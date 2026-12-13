@@ -90,6 +90,21 @@
     }
   }
 
+  async function reset2FA(u: UserRow) {
+    if (!confirm(`Zwei-Faktor-Anmeldung von ${u.username} wirklich zurücksetzen? Danach reicht für ${u.username} wieder das Passwort.`)) return;
+    busy = true;
+    error = notice = '';
+    try {
+      await api('POST', `/users/${u.id}/2fa/reset`);
+      notice = `Zwei-Faktor-Anmeldung von ${u.username} zurückgesetzt. Bitte richte sie neu ein, sobald du dich angemeldet hast.`;
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy = false;
+    }
+  }
+
   function permLabel(id: string) {
     return perms.find((p) => p.id === id)?.label ?? id;
   }
@@ -155,7 +170,11 @@
           {#if me.advanced} · angelegt {dateTime(u.createdAt)}{/if}
         </div>
       </div>
+      {#if u.twoFactor}<span class="badge good">2FA</span>{/if}
       {#if u.isAdmin}<span class="badge good">Admin</span>{/if}
+      {#if u.twoFactor && u.id !== me.id}
+        <button class="btn btn-quiet" disabled={busy} onclick={() => reset2FA(u)}>2FA zurücksetzen</button>
+      {/if}
       {#if editId !== u.id}
         <button class="btn" onclick={() => startEdit(u)}>Rechte bearbeiten</button>
       {/if}

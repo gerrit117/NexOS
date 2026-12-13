@@ -42,7 +42,8 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | Technik-Stack | ✅ entschieden (ADR 0001) |
 | Sicherheitsmodell | ✅ bestätigt (`docs/SICHERHEIT.md`) |
 | Phase 1 – erster durchgehender Ablauf | 🟡 Prototyp läuft: Ersteinrichtung mit Code → Anmeldung → Rechteprüfung → Systemstatus → Protokoll → Debian-Paket |
-| Noch offen in Phase 1 | privilegierter Helfer (`nexos-broker`), Hintergrundaufträge und Ereignisse, Zwei-Faktor-Anmeldung (Entscheidung offen) |
+| Zwei-Faktor-Anmeldung | ✅ TOTP per Authenticator-App, 10 Wiederherstellungscodes, Zurücksetzen durch Admin |
+| Noch offen in Phase 1 | privilegierter Helfer (`nexos-broker`), Hintergrundaufträge und Ereignisse |
 | Paketsignatur | bewusst in Phase 3 (signierte APT-Quelle), der Prototyp ist nur mit Prüfsumme versehen |
 
 ## Phasen
