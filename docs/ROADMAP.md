@@ -43,7 +43,9 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | Sicherheitsmodell | ✅ bestätigt (`docs/SICHERHEIT.md`) |
 | Phase 1 – erster durchgehender Ablauf | 🟡 Prototyp läuft: Ersteinrichtung mit Code → Anmeldung → Rechteprüfung → Systemstatus → Protokoll → Debian-Paket |
 | Zwei-Faktor-Anmeldung | ✅ TOTP per Authenticator-App, 10 Wiederherstellungscodes, Zurücksetzen durch Admin |
-| Noch offen in Phase 1 | privilegierter Helfer (`nexos-broker`), Hintergrundaufträge und Ereignisse |
+| Privilegierter Helfer | ✅ `nexos-broker` mit fester Aktionsliste (ADR 0002) |
+| Phase 2b – FRITZ!Box | 🟡 Status, IPv6, Hosts, IP-Wechsel, Traffic, Portfreigaben gebaut; Abnahmetest im Dashboard offen |
+| Noch offen in Phase 1 | Hintergrundaufträge (Jobs) und Ereignisse (SSE) |
 | Paketsignatur | bewusst in Phase 3 (signierte APT-Quelle), der Prototyp ist nur mit Prüfsumme versehen |
 
 ## Phasen
@@ -95,7 +97,7 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 
 ## Offene Punkte mit Einfluss auf die Reihenfolge
 
-- DNS-Anbieter für den DDNS-Adapter (Cloudflare, IONOS, …).
+- ~~DNS-Anbieter für den DDNS-Adapter~~ — **entfällt:** Subdomains zeigen per CNAME auf MyFritz, die Box aktualisiert selbst. Für IPv6 muss der CNAME auf den MyFritz-Gerätenamen von NexOS zeigen (nicht auf die Box).
 - Ob WireGuard im Zielbetrieb den Host-Tunnel ersetzt oder nur ergänzt.
 - Ob die Test-VM den Host-WireGuard nutzt (Phase 0: ja) oder einen eigenen Port bekommt.
 - ~~Backend-Stack und Datenbank~~ — **entschieden:** Go + TypeScript/Svelte + SQLite (`docs/adr/0001-technik-stack.md`).

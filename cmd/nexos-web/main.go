@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,6 +21,7 @@ import (
 	"github.com/gerrit117/nexos/internal/api"
 	"github.com/gerrit117/nexos/internal/auth"
 	"github.com/gerrit117/nexos/internal/brokerclient"
+	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/tlsutil"
@@ -68,6 +70,14 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	}
 	defer st.Close()
 
+	if n, err := st.RecoverJobs(context.Background()); err != nil {
+		return fmt.Errorf("aufträge aufräumen: %w", err)
+	} else if n > 0 {
+		log.Warn("unterbrochene aufträge als fehlgeschlagen markiert", "anzahl", n)
+	}
+	runner := jobs.New(st, log, 2)
+	defer runner.Close() // läuft vor st.Close
+
 	codePath := filepath.Join(stateDir, "setup-code")
 	if err := ensureSetupCode(log, st, codePath); err != nil {
 		return err
@@ -94,10 +104,15 @@ func run(log *slog.Logger, listen, stateDir string) error {
 
 	srv := api.New(api.Config{
 		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
-		Broker: &brokerclient.Client{Socket: brokerSock},
+		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner,
 	})
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	httpSrv := &http.Server{
 		Addr:              listen,
+		BaseContext:       func(net.Listener) context.Context { return ctx }, // beendet offene SSE-Ströme beim Herunterfahren
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -105,9 +120,6 @@ func run(log *slog.Logger, listen, stateDir string) error {
 		IdleTimeout:       120 * time.Second,
 		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}},
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		t := time.NewTicker(time.Hour)
