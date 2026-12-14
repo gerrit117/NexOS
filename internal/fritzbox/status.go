@@ -66,18 +66,23 @@ func isV6(s string) bool {
 // Bietet die Box das nicht an, bleiben die Felder leer.
 func (c *Client) ipv6(ctx context.Context, st *Status) {
 	for _, svc := range []string{svcIGD, svcIP, svcPPP} {
-		v6, err := c.Call(ctx, svc, "X_AVM_DE_GetExternalIPv6Address", nil)
-		if err != nil || !isV6(v6["NewExternalIPv6Address"]) {
-			continue
-		}
-		st.ExternalIPv6 = v6["NewExternalIPv6Address"]
-		st.Connected = true
-		if p, err := c.Call(ctx, svc, "X_AVM_DE_GetIPv6Prefix", nil); err == nil && isV6(p["NewIPv6Prefix"]) {
-			if n, err := strconv.Atoi(p["NewPrefixLength"]); err == nil && n > 0 && n <= 128 {
-				st.IPv6Prefix = p["NewIPv6Prefix"] + "/" + strconv.Itoa(n)
+		if st.ExternalIPv6 == "" {
+			if v6, err := c.Call(ctx, svc, "X_AVM_DE_GetExternalIPv6Address", nil); err == nil && isV6(v6["NewExternalIPv6Address"]) {
+				st.ExternalIPv6 = v6["NewExternalIPv6Address"]
+				st.Connected = true
 			}
 		}
-		return
+		// Präfix auch ohne Adresse übernehmen (manche Anschlüsse liefern nur das Präfix).
+		if st.IPv6Prefix == "" {
+			if p, err := c.Call(ctx, svc, "X_AVM_DE_GetIPv6Prefix", nil); err == nil && isV6(p["NewIPv6Prefix"]) {
+				if n, err := strconv.Atoi(p["NewPrefixLength"]); err == nil && n > 0 && n <= 128 {
+					st.IPv6Prefix = p["NewIPv6Prefix"] + "/" + strconv.Itoa(n)
+				}
+			}
+		}
+		if st.ExternalIPv6 != "" && st.IPv6Prefix != "" {
+			return
+		}
 	}
 }
 

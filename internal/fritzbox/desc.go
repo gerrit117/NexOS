@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // ErrNoService: die Box bietet den Dienst laut tr64desc.xml nicht an.
@@ -27,17 +28,23 @@ func (c *Client) control(ctx context.Context, svc string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		// IGD-Beschreibung ist optional; dort bietet AVM u. a. die IPv6-Abfragen an.
+		c.ctl, c.igdOK = m, false
+	}
+	// IGD-Beschreibung ist optional; dort bietet AVM u. a. die IPv6-Abfragen an.
+	// Schlägt sie fehl, höchstens einmal pro Minute erneut versuchen.
+	if !c.igdOK && !time.Now().Before(c.igdNext) {
 		if igd, err := c.loadDesc(ctx, "/igddesc.xml"); err == nil {
 			for k, v := range igd {
-				if _, ok := m[k]; !ok {
-					m[k] = v
+				if _, ok := c.ctl[k]; !ok {
+					c.ctl[k] = v
 				}
 			}
+			c.igdOK = true
 		} else if errors.Is(err, ErrPin) {
 			return "", err
+		} else {
+			c.igdNext = time.Now().Add(time.Minute)
 		}
-		c.ctl = m
 	}
 	p, ok := c.ctl[svc]
 	if !ok {

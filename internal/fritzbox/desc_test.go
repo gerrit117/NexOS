@@ -42,7 +42,8 @@ func TestParseDescEmpty(t *testing.T) {
 }
 
 func TestControlMissingService(t *testing.T) {
-	c := &Client{ctl: map[string]string{svcDevice: "/x"}}
+	// igdOK: Beschreibungen gelten als geladen, es wird nichts nachgeladen.
+	c := &Client{ctl: map[string]string{svcDevice: "/x"}, igdOK: true}
 	if _, err := c.control(context.Background(), svcHosts); !errors.Is(err, ErrNoService) {
 		t.Fatalf("erwartet ErrNoService, bekommen %v", err)
 	}

@@ -46,6 +46,7 @@ type Server struct {
 	limiter    *limiter
 	challenges *challenges
 	setupMu    sync.Mutex
+	fritz      fritzCache // ein Client für alle Anfragen
 }
 
 func New(cfg Config) *Server {
