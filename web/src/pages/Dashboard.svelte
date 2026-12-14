@@ -264,8 +264,14 @@
           {#if rtTraffic}
             <dt>Datenverkehr</dt>
             <dd>
-              ↓ {bytes(rtTraffic.receive_rate)}/s · ↑ {bytes(rtTraffic.send_rate)}/s
-              <span class="tiny muted"> · gesamt ↓ {bytes(rtTraffic.total_received)} · ↑ {bytes(rtTraffic.total_sent)}</span>
+              {#if rtTraffic.rates_known}
+                ↓ {bytes(rtTraffic.receive_rate)}/s · ↑ {bytes(rtTraffic.send_rate)}/s
+              {:else}
+                <span class="muted">wird ermittelt …</span>
+              {/if}
+              {#if rtTraffic.totals}
+                <span class="tiny muted"> · gesamt ↓ {bytes(rtTraffic.total_received)} · ↑ {bytes(rtTraffic.total_sent)}</span>
+              {/if}
             </dd>
           {/if}
           {#if me.advanced}

@@ -20,12 +20,15 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 var (
 	ErrPin  = errors.New("zertifikat der fritzbox passt nicht zum gemerkten fingerabdruck")
 	ErrAuth = errors.New("anmeldung an der fritzbox abgelehnt")
+	// ErrNoAction: die Box kennt die Aktion nicht (UPnP-Fehler 401 "Invalid Action").
+	ErrNoAction = errors.New("aktion bei der fritzbox nicht vorhanden")
 )
 
 // blocked sind Felder, die NexOS nie weitergibt oder speichert.
@@ -53,6 +56,14 @@ type Client struct {
 	ctl     map[string]string // serviceType -> controlURL aus tr64desc.xml
 	igdOK   bool              // igddesc.xml erfolgreich eingelesen
 	igdNext time.Time         // frühester nächster Versuch für igddesc.xml
+
+	noAddon atomic.Bool // GetAddonInfos fehlt auf dieser Box: gleich die Zähler nutzen
+	tmu     sync.Mutex  // schützt die Zählerstände unten
+	last    *counterSample
+	rateS   int64 // zuletzt berechnete Raten (Byte/s)
+	rateR   int64
+	rateOK  bool
+	clock   func() time.Time // nil = time.Now; Tests setzen eine eigene Uhr
 }
 
 func New(cfg Config) (*Client, error) {
@@ -137,6 +148,9 @@ func (c *Client) Call(ctx context.Context, service, action string, args map[stri
 	}
 	if resp.StatusCode != http.StatusOK {
 		if fault != "" {
+			if fault == "401" || strings.HasPrefix(fault, "401 ") {
+				return nil, fmt.Errorf("%w: fritzbox %s: fehler %s", ErrNoAction, action, fault)
+			}
 			return nil, fmt.Errorf("fritzbox %s: fehler %s", action, fault)
 		}
 		return nil, fmt.Errorf("fritzbox %s: http %d", action, resp.StatusCode)

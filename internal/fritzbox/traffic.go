@@ -2,7 +2,10 @@ package fritzbox
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/gerrit117/nexos/internal/router"
 )
@@ -12,24 +15,110 @@ type (
 	PortMapping = router.PortMapping
 )
 
-// Traffic liest Raten und Zähler. 64-Bit-Zähler bevorzugt, sonst 32 Bit.
+const (
+	// minRateSpan: kürzere Abstände liefern die zuletzt berechnete Rate (mehrere Abfragen/Tabs).
+	minRateSpan = 2 * time.Second
+	// maxRateSpan: Die 32-Bit-Zähler laufen bei 4 GiB über (bei 1 Gbit/s nach rund 34 s).
+	// Bei größerem Abstand ist die Differenz nicht mehr verlässlich.
+	maxRateSpan = 40 * time.Second
+)
+
+type counterSample struct {
+	at         time.Time
+	sent, recv uint32
+}
+
+func (c *Client) now() time.Time {
+	if c.clock != nil {
+		return c.clock()
+	}
+	return time.Now()
+}
+
+// Traffic liest Raten und Zähler. Bevorzugt GetAddonInfos (Raten und 64-Bit-Zähler von der Box).
+// Kennt die Box die Aktion nicht (z. B. FRITZ!Box 5530 Fiber, FRITZ!OS 257.08.25), werden
+// die Standard-Zähler gelesen und die Raten aus der Differenz zweier Messungen berechnet.
 func (c *Client) Traffic(ctx context.Context) (*Traffic, error) {
-	a, err := c.Call(ctx, svcCommon, "GetAddonInfos", nil)
+	if !c.noAddon.Load() {
+		a, err := c.Call(ctx, svcCommon, "GetAddonInfos", nil)
+		if err == nil {
+			return trafficFromAddon(a), nil
+		}
+		if !errors.Is(err, ErrNoAction) {
+			return nil, err
+		}
+		c.noAddon.Store(true)
+	}
+	return c.trafficFromCounters(ctx)
+}
+
+func trafficFromAddon(a map[string]string) *Traffic {
+	t := &Traffic{
+		SendRate:    atoi(a["NewByteSendRate"]),
+		ReceiveRate: atoi(a["NewByteReceiveRate"]),
+		RatesKnown:  true,
+	}
+	// Gesamtzähler gelten nur mit den 64-Bit-Werten der Box; 32-Bit-Zähler laufen über.
+	if s, ok := a["NewX_AVM_DE_TotalBytesSent64"]; ok && s != "" {
+		t.TotalSent, t.TotalReceive, t.Totals = atoi(s), atoi(a["NewX_AVM_DE_TotalBytesReceived64"]), true
+	} else {
+		t.TotalSent, t.TotalReceive = atoi(a["NewTotalBytesSent"]), atoi(a["NewTotalBytesReceived"])
+	}
+	return t
+}
+
+func (c *Client) trafficFromCounters(ctx context.Context) (*Traffic, error) {
+	s, err := c.Call(ctx, svcCommon, "GetTotalBytesSent", nil)
 	if err != nil {
 		return nil, err
 	}
-	pick := func(k64, k32 string) int64 {
-		if v, ok := a[k64]; ok && v != "" {
-			return atoi(v)
-		}
-		return atoi(a[k32])
+	r, err := c.Call(ctx, svcCommon, "GetTotalBytesReceived", nil)
+	if err != nil {
+		return nil, err
 	}
-	return &Traffic{
-		SendRate:     atoi(a["NewByteSendRate"]),
-		ReceiveRate:  atoi(a["NewByteReceiveRate"]),
-		TotalSent:    pick("NewX_AVM_DE_TotalBytesSent64", "NewTotalBytesSent"),
-		TotalReceive: pick("NewX_AVM_DE_TotalBytesReceived64", "NewTotalBytesReceived"),
-	}, nil
+	sent, err := strconv.ParseUint(s["NewTotalBytesSent"], 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("fritzbox GetTotalBytesSent: ungültiger zähler: %w", err)
+	}
+	recv, err := strconv.ParseUint(r["NewTotalBytesReceived"], 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("fritzbox GetTotalBytesReceived: ungültiger zähler: %w", err)
+	}
+	sr, rr, ok := c.sampleCounters(c.now(), uint32(sent), uint32(recv))
+	return &Traffic{SendRate: sr, ReceiveRate: rr, RatesKnown: ok}, nil
+}
+
+// sampleCounters berechnet Raten (Byte/s) aus der Differenz zum letzten Stand.
+// ok=false: noch keine verlässliche Rate (erste Messung, zu großer Abstand, Uhrensprung).
+// Grenze: Setzt die Box die Zähler zurück (Neueinwahl), ist das aus den Zählern allein nicht
+// von einem Überlauf zu unterscheiden; die erste Rate danach kann dann falsch sein.
+func (c *Client) sampleCounters(at time.Time, sent, recv uint32) (sendRate, recvRate int64, ok bool) {
+	c.tmu.Lock()
+	defer c.tmu.Unlock()
+	prev := c.last
+	cur := &counterSample{at: at, sent: sent, recv: recv}
+	if prev == nil {
+		c.last, c.rateS, c.rateR, c.rateOK = cur, 0, 0, false
+		return 0, 0, false
+	}
+	dt := at.Sub(prev.at)
+	if dt < 0 { // Uhr zurückgestellt: neu beginnen
+		c.last, c.rateS, c.rateR, c.rateOK = cur, 0, 0, false
+		return 0, 0, false
+	}
+	if dt < minRateSpan {
+		return c.rateS, c.rateR, c.rateOK
+	}
+	c.last = cur
+	if dt > maxRateSpan {
+		c.rateS, c.rateR, c.rateOK = 0, 0, false
+		return 0, 0, false
+	}
+	// uint32-Subtraktion fängt genau einen Zählerüberlauf ab.
+	s := int64(float64(sent-prev.sent) / dt.Seconds())
+	r := int64(float64(recv-prev.recv) / dt.Seconds())
+	c.rateS, c.rateR, c.rateOK = s, r, true
+	return s, r, true
 }
 
 // PortMappings liest die Portfreigaben der verbundenen WAN-Verbindung

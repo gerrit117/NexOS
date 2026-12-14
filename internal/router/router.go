@@ -13,11 +13,15 @@ type Provider interface {
 }
 
 // Traffic: aktuelle Raten (Byte/s) und Gesamtzähler (Byte) seit Verbindungsaufbau.
+// RatesKnown=false: noch keine verlässliche Rate (z. B. erste Messung); die Raten sind dann 0.
+// Totals=false: keine verlässlichen Gesamtzähler; die Summen sind dann 0.
 type Traffic struct {
 	SendRate     int64 `json:"send_rate"`
 	ReceiveRate  int64 `json:"receive_rate"`
 	TotalSent    int64 `json:"total_sent"`
 	TotalReceive int64 `json:"total_received"`
+	RatesKnown   bool  `json:"rates_known"`
+	Totals       bool  `json:"totals"`
 }
 
 // PortMapping ist eine Portfreigabe ins Heimnetz.
