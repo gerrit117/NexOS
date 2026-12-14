@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Benutzer und Gruppe nexos-web legt das Paket nexos-web an (Abhängigkeit).
+if [ "$1" = "configure" ]; then
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		systemctl enable nexos-broker.socket >/dev/null 2>&1 || true
+		systemctl restart nexos-broker.socket
+		systemctl try-restart nexos-broker.service || true
+	fi
+fi
+
+exit 0
