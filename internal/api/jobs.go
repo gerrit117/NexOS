@@ -64,7 +64,7 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request, _ *rbac.Subje
 	writeJSON(w, http.StatusOK, j)
 }
 
-func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
 	if !s.jobsReady(w) {
 		return
 	}
@@ -72,18 +72,35 @@ func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, _ *rbac
 	if !ok {
 		return
 	}
-	if err := s.cfg.Jobs.Cancel(r.Context(), id); errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusConflict, "auftrag nicht vorhanden oder schon beendet")
+	err := s.cfg.Jobs.Cancel(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		// 404, falls der Auftrag nie existierte; 409, falls er schon beendet ist.
+		j, err2 := s.cfg.Store.JobByID(r.Context(), id)
+		if errors.Is(err2, store.ErrNotFound) {
+			s.audit(r, sub, "job.cancel", strconv.FormatInt(id, 10), "abgelehnt", "nicht gefunden")
+			writeError(w, http.StatusNotFound, "auftrag nicht gefunden")
+		} else {
+			s.audit(r, sub, "job.cancel", strconv.FormatInt(id, 10), "abgelehnt", "auftrag "+j.Kind+" bereits beendet")
+			writeError(w, http.StatusConflict, "auftrag bereits beendet")
+		}
 		return
 	} else if err != nil {
+		s.audit(r, sub, "job.cancel", strconv.FormatInt(id, 10), "fehler", err.Error())
 		writeError(w, http.StatusInternalServerError, "abbruch fehlgeschlagen")
 		return
 	}
+	j, _ := s.cfg.Store.JobByID(r.Context(), id)
+	kind := "unbekannt"
+	if j != nil {
+		kind = j.Kind
+	}
+	s.audit(r, sub, "job.cancel", strconv.FormatInt(id, 10), "ok", kind)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // handleJobEvents schickt Auftragsänderungen als Server-Sent Events.
-func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+// Beim Heartbeat prüft es die Sitzung und das Recht erneut; endet beides, bricht der Strom ab.
+func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
 	if !s.jobsReady(w) {
 		return
 	}
@@ -103,6 +120,16 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, _ *rbac
 	fmt.Fprint(w, "retry: 5000\n\n")
 	rc.Flush()
 
+	// Startstand: alle Aufträge schicken, damit langsame Zuhörer nichts verpassen.
+	if list, err := s.cfg.Store.ListJobs(r.Context(), 0); err == nil {
+		for _, j := range list {
+			if b, err := json.Marshal(j); err == nil {
+				fmt.Fprintf(w, "event: job\ndata: %s\n\n", b)
+			}
+		}
+		rc.Flush()
+	}
+
 	tick := time.NewTicker(sseHeartbeat)
 	defer tick.Stop()
 	for {
@@ -110,6 +137,11 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, _ *rbac
 		case <-r.Context().Done():
 			return
 		case <-tick.C:
+			// Beim Heartbeat Sitzung und Recht erneut prüfen.
+			sub2, err := s.subject(r)
+			if err != nil || !sub2.Can(rbac.JobsRead) {
+				return
+			}
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 				return
 			}
