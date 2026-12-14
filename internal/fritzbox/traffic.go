@@ -3,7 +3,7 @@ package fritzbox
 import (
 	"context"
 	"errors"
-	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -18,14 +18,14 @@ type (
 const (
 	// minRateSpan: kürzere Abstände liefern die zuletzt berechnete Rate (mehrere Abfragen/Tabs).
 	minRateSpan = 2 * time.Second
-	// maxRateSpan: Die 32-Bit-Zähler laufen bei 4 GiB über (bei 1 Gbit/s nach rund 34 s).
-	// Bei größerem Abstand ist die Differenz nicht mehr verlässlich.
-	maxRateSpan = 40 * time.Second
+	// maxRateSpan: Bei längerem Abstand (z. B. Dashboard lange geschlossen) wäre das ein
+	// Durchschnitt über Minuten oder Stunden und keine aktuelle Rate.
+	maxRateSpan = 90 * time.Second
 )
 
 type counterSample struct {
 	at         time.Time
-	sent, recv uint32
+	sent, recv uint64
 }
 
 func (c *Client) now() time.Time {
@@ -67,6 +67,9 @@ func trafficFromAddon(a map[string]string) *Traffic {
 	return t
 }
 
+// trafficFromCounters liest GetTotalBytesSent/Received. Die Dienstbeschreibung nennt die Zähler
+// 32 Bit (ui4), die FRITZ!Box 5530 Fiber liefert aber 64-Bit-Werte (z. B. 339300740675).
+// Deshalb wird 64 Bit gelesen; ein Wert über 32 Bit belegt, dass die Summen nicht überlaufen.
 func (c *Client) trafficFromCounters(ctx context.Context) (*Traffic, error) {
 	s, err := c.Call(ctx, svcCommon, "GetTotalBytesSent", nil)
 	if err != nil {
@@ -76,45 +79,48 @@ func (c *Client) trafficFromCounters(ctx context.Context) (*Traffic, error) {
 	if err != nil {
 		return nil, err
 	}
-	sent, err := strconv.ParseUint(s["NewTotalBytesSent"], 10, 32)
+	sent, err := strconv.ParseUint(s["NewTotalBytesSent"], 10, 63)
 	if err != nil {
-		return nil, fmt.Errorf("fritzbox GetTotalBytesSent: ungültiger zähler: %w", err)
+		return nil, errors.New("fritzbox GetTotalBytesSent: ungültiger zähler")
 	}
-	recv, err := strconv.ParseUint(r["NewTotalBytesReceived"], 10, 32)
+	recv, err := strconv.ParseUint(r["NewTotalBytesReceived"], 10, 63)
 	if err != nil {
-		return nil, fmt.Errorf("fritzbox GetTotalBytesReceived: ungültiger zähler: %w", err)
+		return nil, errors.New("fritzbox GetTotalBytesReceived: ungültiger zähler")
 	}
-	sr, rr, ok := c.sampleCounters(c.now(), uint32(sent), uint32(recv))
-	return &Traffic{SendRate: sr, ReceiveRate: rr, RatesKnown: ok}, nil
+	sr, rr, ok := c.sampleCounters(c.now(), sent, recv)
+	t := &Traffic{SendRate: sr, ReceiveRate: rr, RatesKnown: ok}
+	if sent > math.MaxUint32 || recv > math.MaxUint32 {
+		t.TotalSent, t.TotalReceive, t.Totals = int64(sent), int64(recv), true
+	}
+	return t, nil
 }
 
 // sampleCounters berechnet Raten (Byte/s) aus der Differenz zum letzten Stand.
-// ok=false: noch keine verlässliche Rate (erste Messung, zu großer Abstand, Uhrensprung).
-// Grenze: Setzt die Box die Zähler zurück (Neueinwahl), ist das aus den Zählern allein nicht
-// von einem Überlauf zu unterscheiden; die erste Rate danach kann dann falsch sein.
-func (c *Client) sampleCounters(at time.Time, sent, recv uint32) (sendRate, recvRate int64, ok bool) {
+// ok=false: noch keine verlässliche Rate (erste Messung, zu großer Abstand, Uhrensprung,
+// zurückgesetzter Zähler nach Neueinwahl).
+func (c *Client) sampleCounters(at time.Time, sent, recv uint64) (sendRate, recvRate int64, ok bool) {
 	c.tmu.Lock()
 	defer c.tmu.Unlock()
 	prev := c.last
 	cur := &counterSample{at: at, sent: sent, recv: recv}
-	if prev == nil {
+	reset := func() (int64, int64, bool) {
 		c.last, c.rateS, c.rateR, c.rateOK = cur, 0, 0, false
 		return 0, 0, false
 	}
+	if prev == nil {
+		return reset()
+	}
 	dt := at.Sub(prev.at)
 	if dt < 0 { // Uhr zurückgestellt: neu beginnen
-		c.last, c.rateS, c.rateR, c.rateOK = cur, 0, 0, false
-		return 0, 0, false
+		return reset()
 	}
 	if dt < minRateSpan {
 		return c.rateS, c.rateR, c.rateOK
 	}
-	c.last = cur
-	if dt > maxRateSpan {
-		c.rateS, c.rateR, c.rateOK = 0, 0, false
-		return 0, 0, false
+	if dt > maxRateSpan || sent < prev.sent || recv < prev.recv {
+		return reset()
 	}
-	// uint32-Subtraktion fängt genau einen Zählerüberlauf ab.
+	c.last = cur
 	s := int64(float64(sent-prev.sent) / dt.Seconds())
 	r := int64(float64(recv-prev.recv) / dt.Seconds())
 	c.rateS, c.rateR, c.rateOK = s, r, true
