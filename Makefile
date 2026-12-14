@@ -44,7 +44,7 @@ deb: test bin
 		" Anmeldung, Rechteverwaltung, Protokoll und Systemstatus." \
 		> $(PKG)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(PKG) $(PKG).deb
-	sha256sum $(PKG).deb > $(PKG).deb.sha256
+	cd $(BUILD) && sha256sum nexos-web_$(VERSION)_$(ARCH).deb > nexos-web_$(VERSION)_$(ARCH).deb.sha256
 
 clean:
 	rm -rf $(BUILD) web/dist/assets web/dist/index.html
