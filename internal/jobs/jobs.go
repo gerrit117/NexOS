@@ -38,6 +38,7 @@ type Runner struct {
 	st     *store.Store
 	log    *slog.Logger
 	mu     sync.Mutex
+	emitMu sync.Mutex // Reihenfolge der Ereignisse bewahren
 	closed bool
 	funcs  map[string]Func
 	cancel map[int64]context.CancelFunc
@@ -174,6 +175,9 @@ func (r *Runner) finish(id int64, state, msg string) {
 }
 
 func (r *Runner) emit(id int64) {
+	// Lesen und Senden unter emitMu: Ereignisse für denselben Auftrag überholen sich nicht.
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
 	j, err := r.st.JobByID(context.Background(), id)
 	if err != nil {
 		return
