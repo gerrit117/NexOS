@@ -190,6 +190,7 @@ Regeln, die das Parallelisieren erst sicher machen:
 - **br0:** Der Gast hängt im selben L2 wie der Host. Firewall im Gast ist Pflicht, bevor Dienste laufen.
 - **Kein Pinning:** Bei parallelem Betrieb beider VMs teilen sich diese die CPU. Für Lasttests später anpassen.
 - **ISO-Quelle:** Nur von `debian.org` bzw. einem Spiegel beziehen und die Prüfsumme verifizieren.
+
 ---
 
 ## 8. FRITZ!Box (Testgerät)
