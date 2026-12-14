@@ -190,3 +190,27 @@ Regeln, die das Parallelisieren erst sicher machen:
 - **br0:** Der Gast hängt im selben L2 wie der Host. Firewall im Gast ist Pflicht, bevor Dienste laufen.
 - **Kein Pinning:** Bei parallelem Betrieb beider VMs teilen sich diese die CPU. Für Lasttests später anpassen.
 - **ISO-Quelle:** Nur von `debian.org` bzw. einem Spiegel beziehen und die Prüfsumme verifizieren.
+---
+
+## 8. FRITZ!Box (Testgerät)
+
+| | |
+|---|---|
+| Gerät | FRITZ!Box 5530 Fiber, FRITZ!OS 257.08.25, `192.168.1.1` |
+| Schnittstelle | TR-064 per TLS auf Port `49443` (Zertifikat wird per Fingerabdruck gemerkt) |
+| Testbenutzer | `nexos` (am 14.12.2026 in der FRITZ!Box angelegt) |
+| Passwort | **nicht im Repository.** Liegt in `~/.config/nexos/secrets.env` als `FRITZBOX_NEXOS_PASSWORD` (Benutzername: `FRITZBOX_NEXOS_USER`), Modus 600 |
+
+**Umgang mit dem Testbenutzer:** nur lesende Abfragen (`Get*`). Einmal-Programme laufen auf `nexos-dev` und werden nicht eingecheckt. Das Passwort wird per stdin übertragen (nie in einer Befehlszeile) und danach gelöscht. Das Passwort wurde im Chat genannt; wer den Verlauf teilt, sollte es in der FRITZ!Box ändern und `secrets.env` anpassen.
+
+### Gemessene Eigenheiten der 5530 Fiber (14.12.2026)
+
+Die Dienstbeschreibung der Box (`*SCPD.xml`) und das tatsächliche Verhalten weichen mehrfach voneinander ab. Deshalb gilt: **erst am echten Wert prüfen, dann codieren.**
+
+| Befund | Beleg |
+|---|---|
+| `GetAddonInfos` gibt es nicht (UPnP 401 „Invalid Action“), auch nicht mit dem Benutzer `nexos`. Es liegt an der Box, nicht an Rechten | `wancommonifconfigSCPD.xml` und Aufruf mit beiden Benutzern |
+| `GetTotalBytesSent/Received` liefern **64-Bit-Werte** (z. B. 339340294638), obwohl die Beschreibung `ui4` (32 Bit) nennt | Log und Direktabfrage. Der erste Ersatz mit 32-Bit-Lesen scheiterte deshalb in #19 |
+| `X_AVM-DE_GetOnlineMonitor`: Werte in **Byte/s**, alle **5 s** ein neuer Wert, **neuester zuerst**, 20 Einträge | Messung mit 1,4 GB Last: Summe der neuen Werte × 5 s = 1,4922 Mrd. Byte, Zähler-Delta = 1,4923 Mrd. Byte |
+| `NewUpstreamMaxBitRate` / `NewDownstreamMaxBitRate` und `Layer1*MaxBitRate` kommen in **kbit/s** (905660 bei 905-Mbit/s-Leitung), obwohl das Feld „BitRate“ heißt | Direktabfrage `GetInfo`; **im Dashboard noch falsch** (zeigt „905 kbit/s“, richtig wäre 905 Mbit/s) |
+| Zähler können kurz hinterherhinken (Werte ändern sich nicht bei jeder Abfrage) | zwei Abfragen im Abstand von 2 s lieferten denselben Stand |
