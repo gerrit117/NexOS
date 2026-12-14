@@ -68,6 +68,35 @@ func TestTrafficCounterFallback(t *testing.T) {
 	}
 }
 
+// Regression: Die FRITZ!Box 5530 Fiber liefert Zähler über 32 Bit (339300740675 im Log),
+// obwohl die Dienstbeschreibung ui4 nennt. Das darf kein Fehler sein.
+func TestTrafficCounters64Bit(t *testing.T) {
+	c := fakeRouter(t, map[string]string{
+		svcCommon + "#GetAddonInfos":         "fault401",
+		svcCommon + "#GetTotalBytesSent":     `<NewTotalBytesSent>339300740675</NewTotalBytesSent>`,
+		svcCommon + "#GetTotalBytesReceived": `<NewTotalBytesReceived>1200000000000</NewTotalBytesReceived>`,
+	})
+	tr, err := c.Traffic(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tr.Totals || tr.TotalSent != 339300740675 || tr.TotalReceive != 1200000000000 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
+// Kein Absturz und kein Fehler bei Unsinn von der Box, aber auch keine erfundene Zahl.
+func TestTrafficCounterInvalid(t *testing.T) {
+	c := fakeRouter(t, map[string]string{
+		svcCommon + "#GetAddonInfos":         "fault401",
+		svcCommon + "#GetTotalBytesSent":     `<NewTotalBytesSent>abc</NewTotalBytesSent>`,
+		svcCommon + "#GetTotalBytesReceived": `<NewTotalBytesReceived>5</NewTotalBytesReceived>`,
+	})
+	if tr, err := c.Traffic(context.Background()); err == nil || tr != nil {
+		t.Fatalf("%+v %v", tr, err)
+	}
+}
+
 // 401 bei GetAddonInfos und auch keine Zähler: Fehler melden, nie nil, nil.
 func TestTrafficNoAddonNoCounters(t *testing.T) {
 	c := fakeRouter(t, map[string]string{svcCommon + "#GetAddonInfos": "fault401"})
@@ -94,17 +123,32 @@ func TestSampleCounters(t *testing.T) {
 	if !ok || s != 100 || r != 500 {
 		t.Fatalf("zu kurzer abstand: %d %d %v", s, r, ok)
 	}
-	// Zählerüberlauf (32 Bit): 0xFFFFFF00 -> 0x00000100 sind 512 Byte in 10 s.
+
+	// Werte über 32 Bit (wie bei der echten Box) rechnen korrekt.
 	c = &Client{}
-	c.sampleCounters(t0, 0xFFFFFF00, 0)
-	s, _, ok = c.sampleCounters(t0.Add(10*time.Second), 0x00000100, 0)
-	if !ok || s != 51 {
-		t.Fatalf("überlauf: %d %v", s, ok)
+	c.sampleCounters(t0, 339_300_740_675, 5_000_000_000)
+	s, r, ok = c.sampleCounters(t0.Add(10*time.Second), 339_301_740_675, 5_000_500_000)
+	if !ok || s != 100_000 || r != 50_000 { // 1.000.000 bzw. 500.000 Byte in 10 s
+		t.Fatalf("64 bit: %d %d %v", s, r, ok)
 	}
+
+	// Zähler sinkt (Neueinwahl): unbekannt, danach mit neuem Bezugspunkt wieder bekannt.
+	c = &Client{}
+	c.sampleCounters(t0, 5000, 5000)
+	if _, _, ok = c.sampleCounters(t0.Add(10*time.Second), 100, 100); ok {
+		t.Fatal("zurückgesetzter zähler darf keine rate liefern")
+	}
+	if s, _, ok = c.sampleCounters(t0.Add(20*time.Second), 1100, 100); !ok || s != 100 {
+		t.Fatalf("nach zurücksetzen: %d %v", s, ok)
+	}
+
 	// Zu großer Abstand: keine Rate, danach geht es mit dem neuen Bezugspunkt weiter.
-	if _, _, ok = c.sampleCounters(t0.Add(10*time.Second+maxRateSpan+time.Second), 500, 0); ok {
+	c = &Client{}
+	c.sampleCounters(t0, 0, 0)
+	if _, _, ok = c.sampleCounters(t0.Add(maxRateSpan+time.Second), 500, 0); ok {
 		t.Fatal("zu großer abstand muss unbekannt sein")
 	}
+
 	// Uhr zurückgestellt: neu beginnen.
 	c = &Client{}
 	c.sampleCounters(t0, 10, 10)

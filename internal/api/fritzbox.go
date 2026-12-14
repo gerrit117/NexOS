@@ -188,13 +188,16 @@ func fritzMsg(err error) string {
 	}
 }
 
+var fritzDigits = regexp.MustCompile(`\d+`)
+
 // fritzLogEvery: gleiche Fehlermeldung höchstens alle 10 Minuten ins Log.
 const fritzLogEvery = 10 * time.Minute
 
 // logFritzOnce entprellt die Warnung: Das Dashboard fragt alle 30 s ab, und
 // ein dauerhaft fehlender Dienst würde sonst das Log füllen.
 func (s *Server) logFritzOnce(err error) {
-	msg := err.Error()
+	// Zahlen im Schlüssel vereinheitlichen: sonst gilt dieselbe Meldung mit wechselnden Werten als neu.
+	msg := fritzDigits.ReplaceAllString(err.Error(), "#")
 	now := time.Now()
 	s.fritzLogMu.Lock()
 	last, seen := s.fritzLogAt[msg]
