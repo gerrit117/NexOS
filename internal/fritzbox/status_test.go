@@ -21,7 +21,7 @@ func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 		svcDevice + "#GetInfo":                     `<NewModelName>FRITZ!Box 5530 Fiber</NewModelName><NewSoftwareVersion>257.08.25</NewSoftwareVersion><NewUpTime>100</NewUpTime>`,
 		svcCommon + "#GetCommonLinkProperties":     `<NewWANAccessType>X_AVM-DE_Fiber</NewWANAccessType><NewPhysicalLinkStatus>Up</NewPhysicalLinkStatus>`,
 		svcPPP + "#GetInfo":                        `<NewConnectionStatus>Disconnected</NewConnectionStatus>`,
-		svcIP + "#GetInfo":                         `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000000</NewDownstreamMaxBitRate>`,
+		svcIP + "#GetInfo":                         `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000</NewDownstreamMaxBitRate>`,
 		svcIP + "#GetExternalIPAddress":            `<NewExternalIPAddress>203.0.113.7</NewExternalIPAddress>`,
 		svcIP + "#X_AVM_DE_GetExternalIPv6Address": `<NewExternalIPv6Address>2001:db8::1</NewExternalIPv6Address><NewPrefixLength>64</NewPrefixLength>`,
 		svcIP + "#X_AVM_DE_GetIPv6Prefix":          `<NewIPv6Prefix>2001:db8:1234::</NewIPv6Prefix><NewPrefixLength>56</NewPrefixLength>`,
@@ -97,6 +97,33 @@ func TestStatusFallsBackToIP(t *testing.T) {
 	}
 	if st.ExternalIPv6 != "2001:db8::1" || st.IPv6Prefix != "2001:db8:1234::/56" {
 		t.Fatalf("ipv6: %+v", st)
+	}
+}
+
+// Echte Werte der 5530 Fiber: 905660 bedeutet 905 Mbit/s (kbit/s), nicht 905 kbit/s.
+func TestStatusFiberRateIsKbit(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcIP + "#GetInfo": `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>905660</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>905660</NewDownstreamMaxBitRate>`,
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.UpMax != 905660 || st.DownMax != 905660 {
+		t.Fatalf("%+v", st)
+	}
+}
+
+// Andere Zugangsarten: bit/s laut Spezifikation, Umrechnung auf kbit/s.
+func TestStatusOtherAccessRateIsBit(t *testing.T) {
+	st, err := fakeRouter(t, map[string]string{
+		svcCommon + "#GetCommonLinkProperties": `<NewWANAccessType>DSL</NewWANAccessType><NewPhysicalLinkStatus>Up</NewPhysicalLinkStatus>`,
+		svcIP + "#GetInfo":                     `<NewConnectionStatus>Connected</NewConnectionStatus><NewUpstreamMaxBitRate>50000000</NewUpstreamMaxBitRate><NewDownstreamMaxBitRate>250000000</NewDownstreamMaxBitRate>`,
+	}).Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.UpMax != 50000 || st.DownMax != 250000 {
+		t.Fatalf("%+v", st)
 	}
 }
 
