@@ -57,13 +57,14 @@ type Client struct {
 	igdOK   bool              // igddesc.xml erfolgreich eingelesen
 	igdNext time.Time         // frühester nächster Versuch für igddesc.xml
 
-	noAddon atomic.Bool // GetAddonInfos fehlt auf dieser Box: gleich die Zähler nutzen
-	tmu     sync.Mutex  // schützt die Zählerstände unten
-	last    *counterSample
-	rateS   int64 // zuletzt berechnete Raten (Byte/s)
-	rateR   int64
-	rateOK  bool
-	clock   func() time.Time // nil = time.Now; Tests setzen eine eigene Uhr
+	noAddon   atomic.Bool // GetAddonInfos fehlt auf dieser Box: gleich die Zähler nutzen
+	noMonitor atomic.Bool // X_AVM-DE_GetOnlineMonitor fehlt auf dieser Box
+	tmu       sync.Mutex  // schützt die Zählerstände unten
+	last      *counterSample
+	rateS     int64 // zuletzt berechnete Raten (Byte/s)
+	rateR     int64
+	rateOK    bool
+	clock     func() time.Time // nil = time.Now; Tests setzen eine eigene Uhr
 }
 
 func New(cfg Config) (*Client, error) {

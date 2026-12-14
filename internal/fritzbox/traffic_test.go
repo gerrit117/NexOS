@@ -97,6 +97,100 @@ func TestTrafficCounterInvalid(t *testing.T) {
 	}
 }
 
+const monitorAction = svcCommon + "#X_AVM-DE_GetOnlineMonitor"
+
+var counters64 = map[string]string{
+	svcCommon + "#GetAddonInfos":         "fault401",
+	svcCommon + "#GetTotalBytesSent":     `<NewTotalBytesSent>339340294638</NewTotalBytesSent>`,
+	svcCommon + "#GetTotalBytesReceived": `<NewTotalBytesReceived>1711415857321</NewTotalBytesReceived>`,
+}
+
+func with(base map[string]string, extra map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range base {
+		out[k] = v
+	}
+	for k, v := range extra {
+		out[k] = v
+	}
+	return out
+}
+
+// Ohne GetAddonInfos liefert der Online-Monitor die Raten sofort (Byte/s, neuester Wert zuerst);
+// die Summen kommen aus den Zählern.
+func TestTrafficOnlineMonitor(t *testing.T) {
+	c := fakeRouter(t, with(counters64, map[string]string{
+		monitorAction: `<Newds_current_bps>93000000,92800000,5</Newds_current_bps><Newus_current_bps>439000,1,2</Newus_current_bps>`,
+	}))
+	tr, err := c.Traffic(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tr.RatesKnown || tr.ReceiveRate != 93000000 || tr.SendRate != 439000 {
+		t.Fatalf("raten: %+v", tr)
+	}
+	if !tr.Totals || tr.TotalSent != 339340294638 || tr.TotalReceive != 1711415857321 {
+		t.Fatalf("summen: %+v", tr)
+	}
+	if !c.noAddon.Load() || c.noMonitor.Load() {
+		t.Fatal("merker falsch gesetzt")
+	}
+}
+
+// Kennt die Box auch den Monitor nicht (401), bleiben die Zähler-Differenzen.
+func TestTrafficMonitorMissing(t *testing.T) {
+	c := fakeRouter(t, with(counters64, map[string]string{monitorAction: "fault401"}))
+	tr, err := c.Traffic(context.Background())
+	if err != nil || tr.RatesKnown || !tr.Totals {
+		t.Fatalf("%+v %v", tr, err)
+	}
+	if !c.noMonitor.Load() {
+		t.Fatal("fehlender monitor nicht gemerkt")
+	}
+}
+
+// Unsinn vom Monitor wird nicht angezeigt; es bleibt bei den Zählern, und der Monitor wird erneut versucht.
+func TestTrafficMonitorGarbage(t *testing.T) {
+	c := fakeRouter(t, with(counters64, map[string]string{
+		monitorAction: `<Newds_current_bps>abc</Newds_current_bps><Newus_current_bps>1</Newus_current_bps>`,
+	}))
+	tr, err := c.Traffic(context.Background())
+	if err != nil || tr.RatesKnown {
+		t.Fatalf("%+v %v", tr, err)
+	}
+	if c.noMonitor.Load() {
+		t.Fatal("unsinnige antwort darf den monitor nicht dauerhaft abschalten")
+	}
+}
+
+// Zähler nicht lesbar, Monitor aber da: Raten gelten, Summen fehlen.
+func TestTrafficMonitorWithoutCounters(t *testing.T) {
+	c := fakeRouter(t, map[string]string{
+		svcCommon + "#GetAddonInfos": "fault401",
+		monitorAction:                `<Newds_current_bps>10,9</Newds_current_bps><Newus_current_bps>20,19</Newus_current_bps>`,
+	})
+	tr, err := c.Traffic(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tr.RatesKnown || tr.ReceiveRate != 10 || tr.SendRate != 20 || tr.Totals || tr.TotalSent != 0 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
+func TestFirstInt(t *testing.T) {
+	for in, want := range map[string]int64{"5": 5, "11565,116689,3": 11565, " 7 ,8": 7, "0": 0} {
+		if n, ok := firstInt(in); !ok || n != want {
+			t.Fatalf("%q: %d %v", in, n, ok)
+		}
+	}
+	for _, in := range []string{"", "abc", ",1", "-3,4"} {
+		if _, ok := firstInt(in); ok {
+			t.Fatalf("%q darf nicht gelten", in)
+		}
+	}
+}
+
 // 401 bei GetAddonInfos und auch keine Zähler: Fehler melden, nie nil, nil.
 func TestTrafficNoAddonNoCounters(t *testing.T) {
 	c := fakeRouter(t, map[string]string{svcCommon + "#GetAddonInfos": "fault401"})

@@ -46,7 +46,8 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 			continue
 		}
 		st.Connected = true
-		st.UpMax, st.DownMax = atoi(info["NewUpstreamMaxBitRate"])/1000, atoi(info["NewDownstreamMaxBitRate"])/1000
+		st.UpMax = maxRateKbit(st.AccessType, atoi(info["NewUpstreamMaxBitRate"]))
+		st.DownMax = maxRateKbit(st.AccessType, atoi(info["NewDownstreamMaxBitRate"]))
 		if ip, err := c.Call(ctx, svc, "GetExternalIPAddress", nil); err == nil {
 			st.ExternalIPv4 = ip["NewExternalIPAddress"]
 		}
@@ -54,6 +55,17 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 	}
 	c.ipv6(ctx, st)
 	return st, nil
+}
+
+// maxRateKbit rechnet die Maximalrate der Box in kbit/s um. Die Spezifikation nennt bit/s;
+// die FRITZ!Box 5530 Fiber (X_AVM-DE_Fiber) liefert aber kbit/s (905660 bei einer
+// 905-Mbit/s-Leitung, am 14.12.2026 gemessen). Für andere Zugangsarten ist das nicht gemessen,
+// dort gilt die Spezifikation (bit/s).
+func maxRateKbit(accessType string, v int64) int64 {
+	if accessType == "X_AVM-DE_Fiber" {
+		return v
+	}
+	return v / 1000
 }
 
 // isV6 prüft, ob s eine echte IPv6-Adresse ist (keine IPv4).

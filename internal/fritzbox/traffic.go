@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/router"
@@ -35,9 +36,11 @@ func (c *Client) now() time.Time {
 	return time.Now()
 }
 
-// Traffic liest Raten und Zähler. Bevorzugt GetAddonInfos (Raten und 64-Bit-Zähler von der Box).
-// Kennt die Box die Aktion nicht (z. B. FRITZ!Box 5530 Fiber, FRITZ!OS 257.08.25), werden
-// die Standard-Zähler gelesen und die Raten aus der Differenz zweier Messungen berechnet.
+// Traffic liest Raten und Zähler. Reihenfolge:
+//  1. GetAddonInfos: Raten und 64-Bit-Zähler von der Box.
+//  2. Fehlt die Aktion (FRITZ!Box 5530 Fiber, FRITZ!OS 257.08.25): Raten aus dem Online-Monitor
+//     der Box, Summen aus GetTotalBytesSent/Received.
+//  3. Fehlt auch der Monitor oder liefert er Unsinn: Raten aus der Differenz zweier Zählerstände.
 func (c *Client) Traffic(ctx context.Context) (*Traffic, error) {
 	if !c.noAddon.Load() {
 		a, err := c.Call(ctx, svcCommon, "GetAddonInfos", nil)
@@ -49,7 +52,46 @@ func (c *Client) Traffic(ctx context.Context) (*Traffic, error) {
 		}
 		c.noAddon.Store(true)
 	}
-	return c.trafficFromCounters(ctx)
+	t, cerr := c.trafficFromCounters(ctx)
+	if c.noMonitor.Load() {
+		return t, cerr
+	}
+	sr, rr, err := c.onlineRates(ctx)
+	if err != nil {
+		if errors.Is(err, ErrNoAction) {
+			c.noMonitor.Store(true)
+		}
+		return t, cerr
+	}
+	if t == nil { // Zähler nicht lesbar: die Raten sind trotzdem verlässlich
+		t = &Traffic{}
+	}
+	t.SendRate, t.ReceiveRate, t.RatesKnown = sr, rr, true
+	return t, nil
+}
+
+// onlineRates liest die aktuellen Raten (Byte/s) aus X_AVM-DE_GetOnlineMonitor.
+// Gemessen am 14.12.2026 (FRITZ!Box 5530 Fiber): Werte in Byte/s, alle 5 s ein neuer Eintrag,
+// neuester zuerst, 20 Einträge; Summe der Einträge x 5 s entsprach dem Zähler-Delta (Abweichung 0,01 %).
+// Es wird die erste Synchronisationsgruppe gelesen (Bündelung mehrerer Gruppen ist ungeprüft).
+func (c *Client) onlineRates(ctx context.Context) (send, recv int64, err error) {
+	o, err := c.Call(ctx, svcCommon, "X_AVM-DE_GetOnlineMonitor", map[string]string{"NewSyncGroupIndex": "0"})
+	if err != nil {
+		return 0, 0, err
+	}
+	ds, ok1 := firstInt(o["Newds_current_bps"])
+	us, ok2 := firstInt(o["Newus_current_bps"])
+	if !ok1 || !ok2 {
+		return 0, 0, errors.New("fritzbox X_AVM-DE_GetOnlineMonitor: ungültige antwort")
+	}
+	return us, ds, nil
+}
+
+// firstInt liefert den ersten Wert einer kommagetrennten Liste.
+func firstInt(list string) (int64, bool) {
+	first, _, _ := strings.Cut(list, ",")
+	n, err := strconv.ParseInt(strings.TrimSpace(first), 10, 64)
+	return n, err == nil && n >= 0
 }
 
 func trafficFromAddon(a map[string]string) *Traffic {
