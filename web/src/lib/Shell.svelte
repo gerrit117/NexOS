@@ -3,6 +3,7 @@
   import { api, can, PERM, type Me } from './api';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
+  import Jobs from '../pages/Jobs.svelte';
   import Users from '../pages/Users.svelte';
   import Profile from '../pages/Profile.svelte';
   import Settings from '../pages/Settings.svelte';
@@ -12,6 +13,7 @@
   const routes = $derived(
     [
       { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
+      { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
       { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
       { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
       { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
@@ -64,6 +66,8 @@
     <main class="content">
       {#if current.id === 'overview'}
         <Dashboard {me} onunauthorized={onlogout} />
+      {:else if current.id === 'jobs'}
+        <Jobs {me} onunauthorized={onlogout} />
       {:else if current.id === 'audit'}
         <Audit {me} onunauthorized={onlogout} />
       {:else if current.id === 'users'}

@@ -209,3 +209,10 @@ details > summary { cursor: pointer; font-size: 12.5px; margin-top: 14px; color:
 @media (prefers-reduced-motion: reduce) {
   .switch::after { transition: none; }
 }
+
+/* Aufträge */
+.job-progress { min-width: 140px; }
+.job-progress .meter { margin-bottom: 3px; }
+.meter > span { transition: width 0.3s ease; }
+.job-err { color: var(--nx-red); }
+@media (prefers-reduced-motion: reduce) { .meter > span { transition: none; } }
