@@ -41,6 +41,7 @@ type Config struct {
 	Box           *secret.Box          // verschlüsselt 2FA-Schlüssel
 	Broker        *brokerclient.Client // nil = Broker nicht eingerichtet
 	Jobs          *jobs.Runner         // nil = keine Hintergrundaufträge
+	SSEHeartbeat  time.Duration        // 0 = 25 s; Tests verkürzen ihn
 }
 
 type Server struct {

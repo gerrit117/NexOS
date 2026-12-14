@@ -20,12 +20,18 @@ import (
 
 func jobsEnv(t *testing.T) (*env, *jobs.Runner, string) {
 	t.Helper()
+	return jobsEnvHB(t, 0)
+}
+
+// jobsEnvHB wie jobsEnv, mit verkürztem Heartbeat des Ereignisstroms.
+func jobsEnvHB(t *testing.T, heartbeat time.Duration) (*env, *jobs.Runner, string) {
+	t.Helper()
 	e := newEnv(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	r := jobs.New(e.store, log, 2)
 	t.Cleanup(r.Close) // läuft nach srv.Close, vor st.Close
 	s := New(Config{
-		Store: e.store, SetupCodePath: e.code, Logger: log, Jobs: r,
+		Store: e.store, SetupCodePath: e.code, Logger: log, Jobs: r, SSEHeartbeat: heartbeat,
 		SystemStatus: func() (*sysinfo.Status, error) { return &sysinfo.Status{Hostname: "test"}, nil },
 	})
 	e.srv.Close()
@@ -55,7 +61,7 @@ func TestJobsNeedPermission(t *testing.T) {
 	nobody := e.login("niemand", "passwort-fuer-niemand")
 	reader := e.login("leser", "passwort-fuer-leser")
 
-	for _, p := range []string{"/api/v1/jobs", "/api/v1/jobs/1", "/api/v1/jobs/events"} {
+	for _, p := range []string{"/api/v1/jobs", "/api/v1/jobs/" + itoa(int(id)), "/api/v1/jobs/events"} {
 		if code, _, _ := e.do("GET", p, nobody, nil); code != http.StatusForbidden {
 			t.Fatalf("%s ohne recht: %d", p, code)
 		}
@@ -199,5 +205,121 @@ func TestJobEventsEndOnShutdown(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("strom endet nicht nach CloseSubscribers")
+	}
+}
+
+func openJobStream(t *testing.T, e *env, cookie string) *http.Response {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	req, _ := http.NewRequestWithContext(ctx, "GET", e.srv.URL+"/api/v1/jobs/events", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { res.Body.Close() })
+	return res
+}
+
+// M4/M7: Abbruch wird protokolliert; unbekannte ID liefert 404, beendeter Auftrag 409.
+func TestJobCancelAuditAndUnknown(t *testing.T) {
+	e, r, admin := jobsEnv(t)
+	started := make(chan struct{})
+	r.Register("wait", func(ctx context.Context, _ jobs.Report) error { close(started); <-ctx.Done(); return ctx.Err() })
+
+	if code, _, _ := e.do("POST", "/api/v1/jobs/999999/cancel", admin, nil); code != http.StatusNotFound {
+		t.Fatalf("unbekannte id: %d", code)
+	}
+	if !e.auditHas("job.cancel", "abgelehnt") {
+		t.Fatal("abgelehnter abbruch nicht im protokoll")
+	}
+
+	id, _ := r.Submit(context.Background(), "wait", 0)
+	<-started
+	path := "/api/v1/jobs/" + itoa(int(id)) + "/cancel"
+	if code, _, _ := e.do("POST", path, admin, nil); code != http.StatusNoContent {
+		t.Fatalf("abbruch: %d", code)
+	}
+	if !e.auditHas("job.cancel", "ok") {
+		t.Fatal("erfolgreicher abbruch nicht im protokoll")
+	}
+	waitJob(t, e.store, id, store.JobCanceled)
+	if code, _, _ := e.do("POST", path, admin, nil); code != http.StatusConflict {
+		t.Fatalf("beendet: %d", code)
+	}
+}
+
+// Der Strom sendet Heartbeats, setzt Cache-Control und schickt keine id-Zeilen.
+func TestJobEventsHeartbeat(t *testing.T) {
+	e, r, admin := jobsEnvHB(t, 30*time.Millisecond)
+	r.Register("ok", func(context.Context, jobs.Report) error { return nil })
+	res := openJobStream(t, e, admin)
+	if cc := res.Header.Get("Cache-Control"); !strings.Contains(cc, "no-cache") || !strings.Contains(cc, "no-transform") {
+		t.Fatalf("cache-control: %q", cc)
+	}
+	if _, err := r.Submit(context.Background(), "ok", 0); err != nil {
+		t.Fatal(err)
+	}
+
+	ping := make(chan struct{})
+	gotID := make(chan struct{}, 1)
+	go func() {
+		sc := bufio.NewScanner(res.Body)
+		sent := false
+		for sc.Scan() {
+			line := sc.Text()
+			if strings.HasPrefix(line, "id:") {
+				select {
+				case gotID <- struct{}{}:
+				default:
+				}
+			}
+			if line == ": ping" && !sent {
+				sent = true
+				close(ping)
+			}
+		}
+	}()
+	select {
+	case <-ping:
+	case <-time.After(3 * time.Second):
+		t.Fatal("kein heartbeat empfangen")
+	}
+	select {
+	case <-gotID:
+		t.Fatal("ereignis enthält unerwartet eine id-zeile")
+	default:
+	}
+}
+
+// M3: Wird das Recht entzogen, endet ein offener Strom beim nächsten Heartbeat.
+func TestJobEventsEndWhenPermissionRevoked(t *testing.T) {
+	e, _, admin := jobsEnvHB(t, 30*time.Millisecond)
+	e.createUser(admin, "leser", rbac.JobsRead)
+	reader := e.login("leser", "passwort-fuer-leser")
+	code, me, _ := e.do("GET", "/api/v1/me", reader, nil)
+	if code != http.StatusOK {
+		t.Fatalf("me: %d", code)
+	}
+	uid := int(me["id"].(float64))
+
+	res := openJobStream(t, e, reader)
+	done := make(chan error, 1)
+	go func() { _, err := io.Copy(io.Discard, res.Body); done <- err }()
+
+	select {
+	case <-done:
+		t.Fatal("strom endete, obwohl das recht noch da war")
+	case <-time.After(150 * time.Millisecond):
+	}
+	if code, body, _ := e.do("PUT", "/api/v1/users/"+itoa(uid)+"/access", admin,
+		map[string]any{"isAdmin": false, "permissions": []string{}}); code != http.StatusOK {
+		t.Fatalf("recht entziehen: %d %v", code, body)
+	}
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("strom endet nicht nach rechteentzug")
 	}
 }

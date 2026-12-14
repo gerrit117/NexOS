@@ -27,6 +27,9 @@ import (
 	"github.com/gerrit117/nexos/web"
 )
 
+// jobRetention: so lange bleiben beendete Aufträge in der Datenbank.
+const jobRetention = 30 * 24 * time.Hour
+
 var (
 	version    = "dev"
 	brokerSock = brokerclient.DefaultSocket
@@ -132,6 +135,11 @@ func run(log *slog.Logger, listen, stateDir string) error {
 				return
 			case <-t.C:
 				_ = st.PurgeExpiredSessions(ctx)
+				if n, err := st.PurgeJobs(ctx, time.Now().Add(-jobRetention)); err != nil {
+					log.Warn("alte aufträge nicht gelöscht", "err", err)
+				} else if n > 0 {
+					log.Info("alte aufträge gelöscht", "anzahl", n)
+				}
 			}
 		}
 	}()

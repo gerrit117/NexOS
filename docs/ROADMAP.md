@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 13. Dezember 2026
+**Stand:** 14. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -34,7 +34,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 
 ---
 
-## Aktueller Stand (13.12.2026)
+## Aktueller Stand (14.12.2026)
 
 | Schritt | Status |
 |---|---|
@@ -44,8 +44,9 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | Phase 1 – erster durchgehender Ablauf | 🟡 Prototyp läuft: Ersteinrichtung mit Code → Anmeldung → Rechteprüfung → Systemstatus → Protokoll → Debian-Paket |
 | Zwei-Faktor-Anmeldung | ✅ TOTP per Authenticator-App, 10 Wiederherstellungscodes, Zurücksetzen durch Admin |
 | Privilegierter Helfer | ✅ `nexos-broker` mit fester Aktionsliste (ADR 0002) |
-| Phase 2b – FRITZ!Box | 🟡 Status, IPv6, Hosts, IP-Wechsel, Traffic, Portfreigaben gebaut; Abnahmetest im Dashboard offen |
-| Noch offen in Phase 1 | Hintergrundaufträge (Jobs) und Ereignisse (SSE) |
+| Phase 2b – FRITZ!Box | 🟡 Status, IPv6, Hosts, IP-Wechsel, Traffic, Portfreigaben gebaut. Abgenommen (Screenshot): Gerät, Internet, IPv4/IPv6, IPv6-Präfix, Firmware, Laufzeit. **Offen:** Hosts und Portfreigaben im Dashboard; Traffic liefert auf der FRITZ!Box 5530 Fiber (FRITZ!OS 257.08.25) `GetAddonInfos` → 401 „Invalid Action“, Ersatz klären |
+| Hintergrundaufträge + Ereignisse (SSE) | ✅ Warteschlange mit 2 Workern, Abbruch, Fortschritt, Live-Strom mit Rechteprüfung, Auftragsansicht im Dashboard, Aufräumen nach 30 Tagen. Es gibt noch **keine Auftragsart mit echter Arbeit**; die erste kommt mit Backup oder ZFS |
+| Noch offen in Phase 1 | Abnahme „Negativtests“ als Gesamtbild prüfen, Benachrichtigungen (Phase 2) |
 | Paketsignatur | bewusst in Phase 3 (signierte APT-Quelle), der Prototyp ist nur mit Prüfsumme versehen |
 
 ## Phasen

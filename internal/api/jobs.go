@@ -12,7 +12,7 @@ import (
 	"github.com/gerrit117/nexos/internal/store"
 )
 
-// sseHeartbeat hält die Verbindung durch Proxys offen.
+// sseHeartbeat hält die Verbindung durch Proxys offen und löst die Rechteprüfung aus.
 const sseHeartbeat = 25 * time.Second
 
 func (s *Server) jobsReady(w http.ResponseWriter) bool {
@@ -115,6 +115,7 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, sub *rb
 
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache, no-transform")
 	h.Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	fmt.Fprint(w, "retry: 5000\n\n")
@@ -130,7 +131,11 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, sub *rb
 		rc.Flush()
 	}
 
-	tick := time.NewTicker(sseHeartbeat)
+	hb := sseHeartbeat
+	if s.cfg.SSEHeartbeat > 0 {
+		hb = s.cfg.SSEHeartbeat
+	}
+	tick := time.NewTicker(hb)
 	defer tick.Stop()
 	for {
 		select {
@@ -153,7 +158,7 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, sub *rb
 			if err != nil {
 				continue
 			}
-			if _, err := fmt.Fprintf(w, "event: job\nid: %d\ndata: %s\n\n", ev.Job.ID, b); err != nil {
+			if _, err := fmt.Fprintf(w, "event: job\ndata: %s\n\n", b); err != nil {
 				return
 			}
 		}
