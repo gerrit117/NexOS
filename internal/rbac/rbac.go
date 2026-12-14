@@ -15,6 +15,8 @@ const (
 	FritzboxRead         = "fritzbox.read"
 	JobsRead             = "jobs.read"
 	JobsManage           = "jobs.manage"
+	NotificationsRead    = "notifications.read"
+	NotificationsManage  = "notifications.manage"
 )
 
 // All listet alle bekannten Rechte. Unbekannte Rechte werden abgelehnt.
@@ -25,6 +27,8 @@ var All = []Perm{
 	{FritzboxRead, "FRITZ!Box ansehen", "Online-Status, externe IP und verbundene Geräte der FRITZ!Box sehen."},
 	{JobsRead, "Aufträge ansehen", "Laufende und abgeschlossene Hintergrundaufträge mit Fortschritt sehen."},
 	{JobsManage, "Aufträge abbrechen", "Wartende oder laufende Hintergrundaufträge abbrechen."},
+	{NotificationsRead, "Meldungen ansehen", "Meldungen der Benachrichtigungszentrale mit Diagnose und Handlungsempfehlung sehen."},
+	{NotificationsManage, "Meldungen bestätigen", "Meldungen der Benachrichtigungszentrale als gesehen bestätigen."},
 }
 
 func Known(id string) bool {

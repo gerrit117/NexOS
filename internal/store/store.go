@@ -134,6 +134,25 @@ var migrations = []string{
 		finished_at INTEGER NOT NULL DEFAULT 0
 	 );
 	 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);`,
+	// 6: Benachrichtigungszentrale (ADR 0003); höchstens eine aktive Meldung je Schlüssel
+	`CREATE TABLE IF NOT EXISTS notifications (
+		id             INTEGER PRIMARY KEY AUTOINCREMENT,
+		key            TEXT NOT NULL,
+		severity       TEXT NOT NULL,
+		resource       TEXT NOT NULL DEFAULT '',
+		title          TEXT NOT NULL,
+		diagnosis      TEXT NOT NULL DEFAULT '',
+		recommendation TEXT NOT NULL DEFAULT '',
+		count          INTEGER NOT NULL DEFAULT 1,
+		once           INTEGER NOT NULL DEFAULT 0,
+		first_seen     INTEGER NOT NULL,
+		last_seen      INTEGER NOT NULL,
+		acked_at       INTEGER NOT NULL DEFAULT 0,
+		acked_by       TEXT NOT NULL DEFAULT '',
+		resolved_at    INTEGER NOT NULL DEFAULT 0
+	 );
+	 CREATE UNIQUE INDEX IF NOT EXISTS notifications_active_key ON notifications(key) WHERE resolved_at = 0;
+	 CREATE INDEX IF NOT EXISTS notifications_resolved ON notifications(resolved_at);`,
 }
 
 func migrate(db *sql.DB) error {
