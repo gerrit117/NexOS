@@ -1,6 +1,13 @@
 # ADR 0005 – APT-Quelle und Signierschlüssel
 
-**Status:** Entwurf · 14. Dezember 2026 · Vorschlag, noch nicht beschlossen
+**Status:** Entwurf · 14. Dezember 2026 · Teilentscheidungen für den ersten Kanal
+
+## Festgelegt für den ersten Kanal
+
+- GitHub Pages als Hosting-Ziel, Suite `trixie`, Architektur `amd64` einschließlich architekturunabhängiger Pakete. Ob das private Projekt den nötigen Tarif hat, ist vor der Veröffentlichung zu klären.
+- Ziel: zusätzlich zur aktuellen Version zwei frühere Paketstände für Rückwechsel vorhalten. Der jetzige Bau enthält nur die aktuelle Version. Vor einem Rückwechsel auch die Kompatibilität der Datenbank prüfen.
+- Hauptschlüssel offline, Signierunterschlüssel für ein Jahr. Öffentlichen Schlüssel über die Installationsanleitung und später die ISO bereitstellen.
+- Testsignatur in jedem PR; echte Signatur nur manuell von `main` mit verpflichtender Freigabe. Die Veröffentlichung ist ein eigener Schritt.
 
 ## Ausgangslage
 
@@ -50,17 +57,16 @@ Offen bleibt, ob 1 GB reicht: Die Größe eines `nexos-web`-Pakets ist **nicht g
 
 - **`signed-by` statt `apt-key`:** Die Quelle liegt als `/etc/apt/sources.list.d/nexos.sources` (deb822) mit `Signed-By: /etc/apt/keyrings/nexos-archive-keyring.gpg`. Der Schlüssel gilt so nur für diese Quelle. `apt-key` gilt als veraltet, der genaue Stand in Debian 13 ist **nicht geprüft**.
 - **Ablage:** `/etc/apt/keyrings` für von Hand abgelegte Schlüssel. Ein Paket darf seinen Schlüssel stattdessen unter `/usr/share/keyrings` ablegen (Konvention, **nicht geprüft**).
-- **Subkeys:** Der Hauptschlüssel bleibt offline und beglaubigt nur. Zum Signieren dient ein Subkey mit Ablaufdatum (Vorschlag: zwei Jahre, Wert offen) als CI-Secret.
+- **Subkeys:** Der Hauptschlüssel bleibt offline und beglaubigt nur. Zum Signieren dient ein jährlich zu erneuernder Unterschlüssel als Secret der geschützten CI-Umgebung.
 - **Verteilung und Rotation:** Das Paket `nexos-archive-keyring` bringt den öffentlichen Schlüssel mit. Vor Ablauf eines Subkeys erscheint ein neues Keyring-Paket, noch vom alten Schlüssel signiert. So wechseln Clients ohne Handarbeit.
 - **Verlust des privaten Schlüssels:** Das Widerrufszertifikat wird vorab erzeugt und offline verwahrt. Ohne Schlüssel lässt sich nichts mehr veröffentlichen. Nutzer müssen einen neuen Schlüssel über einen zweiten Kanal holen.
 - **Kompromittierung:** Schlüssel widerrufen, Repository neu signieren, Hinweis im Repo und auf der Webseite. Ein Keyring-Paket, das der kompromittierte Schlüssel signiert hat, ist nicht vertrauenswürdig. Den Fingerabdruck des neuen Schlüssels müssen Nutzer über einen unabhängigen Kanal bestätigen.
-- **Erstinstallation:** Der Fingerabdruck steht im Repo und in der Installationsanleitung. Ob die ISO den Schlüssel schon enthält, ist offen.
+- **Erstinstallation:** Die Anleitung soll Schlüssel und Fingerabdruck bereitstellen, die spätere ISO den öffentlichen Schlüssel mitliefern.
 
-### 5. Dateien, die sich später ändern (jetzt nicht angefasst)
+### 5. Umsetzung
 
-- `ci.yml` (Pfad angenommen, hier **nicht gelesen**): Schritte für Signieren und Veröffentlichen nach dem Paketbau.
-- `Makefile` (**Inhalt nicht gelesen**): Ziel für den Bau des Repositorys.
-- Neu: Repo-Konfiguration (bei `reprepro` `conf/distributions`), `nexos.sources`, Paket `nexos-archive-keyring`.
+- `.github/workflows/ci.yml`, `Makefile` und `packaging/repo/`: Bau und Prüfung mit `reprepro`, siehe [Entwicklung](../ENTWICKLUNG.md).
+- Noch offen: Veröffentlichung, `nexos.sources`, Paket `nexos-archive-keyring`.
 
 ## Verworfene Alternativen
 
@@ -73,14 +79,12 @@ Offen bleibt, ob 1 GB reicht: Die Größe eines `nexos-web`-Pakets ist **nicht g
 
 ## Folgen
 
-- Eine neue Veröffentlichungsstufe in der CI mit Zugriff auf ein Secret. Vorschlag: nur für Tags oder `main`, nie für Pull Requests aus Forks.
+- Keine echten Signierschlüssel in Pull Requests oder automatischen Push-Läufen.
 - Schlüsselpflege wird eine dauerhafte Aufgabe (Ablaufdaten im Kalender).
 
 ## Offene Fragen
 
 - Welche Domain, und wer verwaltet sie?
 - Wo liegt der offline gehaltene Hauptschlüssel, und wer sichert ihn?
-- Ablaufzeit des Subkeys, Algorithmus, Name der Suite (z. B. `trixie` oder eigener Name)?
-- Nur `amd64` oder weitere Architekturen?
-- Reicht GitHub Pages für Größe und Bedingungen, und wie viele alte Versionen bleiben im Repo?
-- Wie bekommt ein frisches System den Schlüssel: Installationsanleitung, ISO oder beides?
+- Welcher Algorithmus wird für die echten Schlüssel verwendet?
+- Reicht GitHub Pages für Größe und Bedingungen, und wie werden die zwei älteren Stände archiviert?

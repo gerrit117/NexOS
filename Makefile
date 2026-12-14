@@ -12,7 +12,7 @@ META    := $(BUILD)/nexos_$(VERSION)_all
 SUITE   ?= trixie
 REPO    := $(BUILD)/repo
 
-.PHONY: all ui test bin deb repo clean
+.PHONY: all ui test bin deb repo repo-from-debs clean
 
 all: deb
 
@@ -90,11 +90,17 @@ deb: test bin
 # Baut ein signiertes APT-Repository aus den Paketen. Der Schlüssel kommt von außen:
 #   make repo SIGN_KEY=<Fingerabdruck>   (GNUPGHOME zeigt auf den Schlüsselbund)
 repo: deb
+	$(MAKE) repo-from-debs
+
+# Die CI signiert genau die bereits geprüften Pakete ohne erneuten Build.
+repo-from-debs:
 	@test -n "$(SIGN_KEY)" || { echo "SIGN_KEY fehlt (Fingerabdruck des Signierschlüssels)" >&2; exit 1; }
-	rm -rf $(REPO)
+	@test "$(ARCH)" = amd64
+	cd $(BUILD) && sha256sum -c $(notdir $(META)).deb.sha256 $(notdir $(WEB)).deb.sha256 $(notdir $(BROKER)).deb.sha256
+	@test ! -e $(REPO) || { echo "Neues Ausgabeverzeichnis mit REPO= angeben" >&2; exit 1; }
 	mkdir -p $(REPO)/conf
 	sed -e 's/@SUITE@/$(SUITE)/' -e 's/@SIGN_KEY@/$(SIGN_KEY)/' packaging/repo/distributions.in > $(REPO)/conf/distributions
-	for f in $(META).deb $(WEB).deb $(BROKER).deb; do reprepro -b $(REPO) includedeb $(SUITE) $$f; done
+	reprepro -b $(REPO) includedeb $(SUITE) $(META).deb $(WEB).deb $(BROKER).deb
 	reprepro -b $(REPO) list $(SUITE)
 
 clean:
