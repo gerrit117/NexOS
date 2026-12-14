@@ -13,7 +13,8 @@ import (
 )
 
 // fakeRouter antwortet je nach SOAPAction; PPP ist getrennt, IP verbunden.
-// over ersetzt einzelne Antworten; ein leerer Wert entfernt die Aktion (-> 500).
+// over ersetzt einzelne Antworten; ein leerer Wert entfernt die Aktion (-> 500),
+// der Wert "fault401" liefert den UPnP-Fehler 401 "Invalid Action".
 func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 	t.Helper()
 	resp := map[string]string{
@@ -61,6 +62,11 @@ func fakeRouter(t *testing.T, over ...map[string]string) *Client {
 			} else {
 				body = `<NewHostName>alt</NewHostName><NewIPAddress>192.168.1.99</NewIPAddress><NewMACAddress>AA:BB:CC:00:00:02</NewMACAddress><NewInterfaceType>802.11</NewInterfaceType><NewActive>0</NewActive>`
 			}
+		}
+		if body == "fault401" { // wie die echte Box bei unbekannter Aktion
+			w.WriteHeader(500)
+			io.WriteString(w, `<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>401</errorCode><errorDescription>Invalid Action</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+			return
 		}
 		if !ok {
 			w.WriteHeader(500)

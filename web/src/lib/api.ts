@@ -142,7 +142,14 @@ export type RouterHost = {
   ip_changed_at?: number;
 };
 
-export type RouterTraffic = { send_rate: number; receive_rate: number; total_sent: number; total_received: number };
+export type RouterTraffic = {
+  send_rate: number;
+  receive_rate: number;
+  total_sent: number;
+  total_received: number;
+  rates_known: boolean; // false: noch keine verlässliche Rate (z. B. erste Messung)
+  totals: boolean; // false: keine verlässlichen Gesamtzähler
+};
 
 export type RouterPort = {
   description: string;
