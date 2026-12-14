@@ -1,0 +1,180 @@
+package api
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/gerrit117/nexos/internal/rbac"
+)
+
+// Art des Schutzes einer Route.
+const (
+	kindOpen   = "open"   // ohne Anmeldung erreichbar
+	kindAuthed = "authed" // nur angemeldet, kein eigenes Recht
+	kindPerm   = "perm"   // verlangt ein bestimmtes Recht
+	kindAdmin  = "admin"  // nur Admin
+)
+
+type routeGuard struct{ kind, perm string }
+
+// routeGuards ist die Schutztabelle aller Routen mit Methode. TestRouteTableIsComplete
+// vergleicht sie mit dem Quelltext: Eine neue Route ohne Eintrag macht den Test rot.
+var routeGuards = map[string]routeGuard{
+	"GET /api/v1/setup/status":    {kindOpen, ""},
+	"POST /api/v1/setup":          {kindOpen, ""},
+	"POST /api/v1/auth/login":     {kindOpen, ""},
+	"POST /api/v1/auth/login/2fa": {kindOpen, ""},
+	"POST /api/v1/auth/logout":    {kindOpen, ""},
+
+	"GET /api/v1/me":              {kindAuthed, ""},
+	"PATCH /api/v1/me/settings":   {kindAuthed, ""},
+	"POST /api/v1/me/2fa/setup":   {kindAuthed, ""},
+	"POST /api/v1/me/2fa/enable":  {kindAuthed, ""},
+	"POST /api/v1/me/2fa/disable": {kindAuthed, ""},
+
+	"GET /api/v1/system/status":             {kindPerm, rbac.SystemStatusRead},
+	"GET /api/v1/audit":                     {kindPerm, rbac.AuditRead},
+	"POST /api/v1/system/services/restart":  {kindPerm, rbac.SystemServicesManage},
+	"GET /api/v1/fritzbox/status":           {kindPerm, rbac.FritzboxRead},
+	"GET /api/v1/fritzbox/hosts":            {kindPerm, rbac.FritzboxRead},
+	"GET /api/v1/fritzbox/traffic":          {kindPerm, rbac.FritzboxRead},
+	"GET /api/v1/fritzbox/ports":            {kindPerm, rbac.FritzboxRead},
+	"POST /api/v1/fritzbox/hosts/{mac}/ack": {kindPerm, rbac.FritzboxRead},
+	"POST /api/v1/fritzbox/probe":           {kindAdmin, ""},
+	"PUT /api/v1/fritzbox":                  {kindAdmin, ""},
+	"DELETE /api/v1/fritzbox":               {kindAdmin, ""},
+
+	"GET /api/v1/jobs":                    {kindPerm, rbac.JobsRead},
+	"GET /api/v1/jobs/events":             {kindPerm, rbac.JobsRead},
+	"GET /api/v1/jobs/{id}":               {kindPerm, rbac.JobsRead},
+	"POST /api/v1/jobs/{id}/cancel":       {kindPerm, rbac.JobsManage},
+	"GET /api/v1/notifications":           {kindPerm, rbac.NotificationsRead},
+	"GET /api/v1/notifications/summary":   {kindPerm, rbac.NotificationsRead},
+	"GET /api/v1/notifications/events":    {kindPerm, rbac.NotificationsRead},
+	"POST /api/v1/notifications/{id}/ack": {kindPerm, rbac.NotificationsManage},
+
+	"GET /api/v1/permissions":           {kindAdmin, ""},
+	"GET /api/v1/users":                 {kindAdmin, ""},
+	"POST /api/v1/users":                {kindAdmin, ""},
+	"PUT /api/v1/users/{id}/access":     {kindAdmin, ""},
+	"POST /api/v1/users/{id}/2fa/reset": {kindAdmin, ""},
+}
+
+var allPermissions = []string{
+	rbac.SystemStatusRead, rbac.AuditRead, rbac.SystemServicesManage, rbac.FritzboxRead,
+	rbac.JobsRead, rbac.JobsManage, rbac.NotificationsRead, rbac.NotificationsManage,
+}
+
+func splitRoute(key string) (method, path string) {
+	method, path, _ = strings.Cut(key, " ")
+	path = strings.ReplaceAll(path, "{id}", "1")
+	path = strings.ReplaceAll(path, "{mac}", "00:11:22:33:44:55")
+	return method, path
+}
+
+// TestRouteTableIsComplete liest die angemeldeten Routen aus dem Quelltext und vergleicht
+// sie mit der Schutztabelle, in beide Richtungen.
+func TestRouteTableIsComplete(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("quelltext nicht gefunden: %v", err)
+	}
+	re := regexp.MustCompile(`mux\.Handle(?:Func)?\("([A-Z]+ /[^"]*)"`)
+	found := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+			found[m[1]] = true
+		}
+	}
+	if len(found) < 30 {
+		t.Fatalf("zu wenige routen im quelltext gefunden (%d), der suchmuster ist wohl kaputt", len(found))
+	}
+	for k := range found {
+		if _, ok := routeGuards[k]; !ok {
+			t.Errorf("route %q fehlt in der schutztabelle", k)
+		}
+	}
+	var stale []string
+	for k := range routeGuards {
+		if !found[k] {
+			stale = append(stale, k)
+		}
+	}
+	sort.Strings(stale)
+	for _, k := range stale {
+		t.Errorf("tabelleneintrag %q hat keine route im quelltext", k)
+	}
+}
+
+// TestNegativeMatrix prüft für jede geschützte Route: ohne Anmeldung 401, und mit
+// Anmeldung aber falschem Recht 403. Geprüft werden ein Benutzer ohne Rechte, je ein
+// Benutzer mit genau einem Recht und ein Benutzer mit allen Rechten ohne Admin.
+func TestNegativeMatrix(t *testing.T) {
+	e := newEnv(t)
+	admin := e.setupAdmin()
+
+	type actor struct {
+		name  string
+		perms []string
+	}
+	actors := []actor{{"niemand", nil}, {"alle", allPermissions}}
+	for i, p := range allPermissions {
+		actors = append(actors, actor{"recht" + string(rune('a'+i)), []string{p}})
+	}
+	tokens := map[string]string{}
+	for _, a := range actors {
+		e.createUser(admin, a.name, a.perms...)
+		tokens[a.name] = e.login(a.name, "passwort-fuer-"+a.name)
+	}
+
+	keys := make([]string, 0, len(routeGuards))
+	for k := range routeGuards {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	for _, k := range keys {
+		g := routeGuards[k]
+		if g.kind == kindOpen {
+			continue
+		}
+		method, path := splitRoute(k)
+		if code, _, _ := e.do(method, path, "", nil); code != http.StatusUnauthorized {
+			t.Errorf("%s ohne anmeldung: erwartet 401, bekam %d", k, code)
+		}
+		if code, _, _ := e.do(method, path, "gefaelschtes-token", nil); code != http.StatusUnauthorized {
+			t.Errorf("%s mit gefälschtem token: erwartet 401, bekam %d", k, code)
+		}
+		if g.kind == kindAuthed {
+			continue
+		}
+		for _, a := range actors {
+			allowed := false
+			if g.kind == kindPerm {
+				for _, p := range a.perms {
+					if p == g.perm {
+						allowed = true
+					}
+				}
+			}
+			if allowed {
+				continue // der erlaubte Fall hat Nebenwirkungen und ist in den Bereichstests belegt
+			}
+			if code, _, _ := e.do(method, path, tokens[a.name], nil); code != http.StatusForbidden {
+				t.Errorf("%s als %q (%v): erwartet 403, bekam %d", k, a.name, a.perms, code)
+			}
+		}
+	}
+}
