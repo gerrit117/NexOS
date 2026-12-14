@@ -21,6 +21,7 @@ import (
 
 	"github.com/gerrit117/nexos/internal/auth"
 	"github.com/gerrit117/nexos/internal/brokerclient"
+	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/rbac"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
@@ -39,6 +40,7 @@ type Config struct {
 	SecureCookies bool
 	Box           *secret.Box          // verschlüsselt 2FA-Schlüssel
 	Broker        *brokerclient.Client // nil = Broker nicht eingerichtet
+	Jobs          *jobs.Runner         // nil = keine Hintergrundaufträge
 }
 
 type Server struct {
@@ -88,6 +90,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/fritzbox/probe", s.admin(s.handleFritzboxProbe))
 	mux.Handle("PUT /api/v1/fritzbox", s.admin(s.handleFritzboxSet))
 	mux.Handle("DELETE /api/v1/fritzbox", s.admin(s.handleFritzboxDelete))
+	mux.Handle("GET /api/v1/jobs", s.perm(rbac.JobsRead, s.handleJobs))
+	mux.Handle("GET /api/v1/jobs/events", s.perm(rbac.JobsRead, s.handleJobEvents))
+	mux.Handle("GET /api/v1/jobs/{id}", s.perm(rbac.JobsRead, s.handleJob))
+	mux.Handle("POST /api/v1/jobs/{id}/cancel", s.perm(rbac.JobsManage, s.handleJobCancel))
 
 	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))

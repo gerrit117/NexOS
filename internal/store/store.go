@@ -120,6 +120,20 @@ var migrations = []string{
 		changed_at INTEGER NOT NULL DEFAULT 0,
 		acked      INTEGER NOT NULL DEFAULT 0
 	 );`,
+	// 5: Hintergrundaufträge (Jobs) mit Fortschritt
+	`CREATE TABLE IF NOT EXISTS jobs (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		kind        TEXT NOT NULL,
+		state       TEXT NOT NULL DEFAULT 'queued',
+		progress    INTEGER NOT NULL DEFAULT 0,
+		message     TEXT NOT NULL DEFAULT '',
+		error       TEXT NOT NULL DEFAULT '',
+		user_id     INTEGER,
+		created_at  INTEGER NOT NULL,
+		started_at  INTEGER NOT NULL DEFAULT 0,
+		finished_at INTEGER NOT NULL DEFAULT 0
+	 );
+	 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);`,
 }
 
 func migrate(db *sql.DB) error {

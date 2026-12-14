@@ -13,6 +13,8 @@ const (
 	AuditRead            = "audit.read"
 	SystemServicesManage = "system.services.manage"
 	FritzboxRead         = "fritzbox.read"
+	JobsRead             = "jobs.read"
+	JobsManage           = "jobs.manage"
 )
 
 // All listet alle bekannten Rechte. Unbekannte Rechte werden abgelehnt.
@@ -21,6 +23,8 @@ var All = []Perm{
 	{AuditRead, "Protokoll ansehen", "Sehen, wer sich wann angemeldet und was geändert hat."},
 	{SystemServicesManage, "NexOS-Dienste neu starten", "Die NexOS-eigenen Dienste neu starten. Die Weboberfläche ist dabei kurz nicht erreichbar."},
 	{FritzboxRead, "FRITZ!Box ansehen", "Online-Status, externe IP und verbundene Geräte der FRITZ!Box sehen."},
+	{JobsRead, "Aufträge ansehen", "Laufende und abgeschlossene Hintergrundaufträge mit Fortschritt sehen."},
+	{JobsManage, "Aufträge abbrechen", "Wartende oder laufende Hintergrundaufträge abbrechen."},
 }
 
 func Known(id string) bool {

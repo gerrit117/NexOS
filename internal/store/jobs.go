@@ -1,0 +1,136 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// Zustände eines Auftrags.
+const (
+	JobQueued   = "queued"
+	JobRunning  = "running"
+	JobDone     = "done"
+	JobFailed   = "failed"
+	JobCanceled = "canceled"
+)
+
+// Job ist ein Hintergrundauftrag.
+type Job struct {
+	ID         int64     `json:"id"`
+	Kind       string    `json:"kind"`
+	State      string    `json:"state"`
+	Progress   int       `json:"progress"`
+	Message    string    `json:"message"`
+	Error      string    `json:"error,omitempty"`
+	UserID     int64     `json:"user_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	StartedAt  time.Time `json:"started_at,omitzero"`
+	FinishedAt time.Time `json:"finished_at,omitzero"`
+}
+
+const jobCols = `id, kind, state, progress, message, error, COALESCE(user_id, 0), created_at, started_at, finished_at`
+
+func unix(n int64) time.Time {
+	if n == 0 {
+		return time.Time{}
+	}
+	return time.Unix(n, 0)
+}
+
+func scanJob(sc interface{ Scan(...any) error }) (*Job, error) {
+	var j Job
+	var c, s, f int64
+	if err := sc.Scan(&j.ID, &j.Kind, &j.State, &j.Progress, &j.Message, &j.Error, &j.UserID, &c, &s, &f); err != nil {
+		return nil, err
+	}
+	j.CreatedAt, j.StartedAt, j.FinishedAt = unix(c), unix(s), unix(f)
+	return &j, nil
+}
+
+// CreateJob legt einen Auftrag im Zustand queued an. userID 0 = System.
+func (s *Store) CreateJob(ctx context.Context, kind string, userID int64) (int64, error) {
+	var uid any
+	if userID > 0 {
+		uid = userID
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO jobs (kind, user_id, created_at) VALUES (?, ?, ?)`, kind, uid, time.Now().Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// StartJob setzt queued -> running. Liefert ErrNotFound, wenn der Auftrag nicht mehr wartet.
+func (s *Store) StartJob(ctx context.Context, id int64) error {
+	return s.jobExec(ctx, `UPDATE jobs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'`, time.Now().Unix(), id)
+}
+
+// JobProgress meldet Fortschritt (0..100) und Meldung eines laufenden Auftrags.
+func (s *Store) JobProgress(ctx context.Context, id int64, progress int, msg string) error {
+	progress = min(max(progress, 0), 100)
+	return s.jobExec(ctx, `UPDATE jobs SET progress = ?, message = ? WHERE id = ? AND state = 'running'`, progress, msg, id)
+}
+
+// FinishJob schließt einen wartenden oder laufenden Auftrag ab (done, failed, canceled).
+// Endzustände werden nicht überschrieben.
+func (s *Store) FinishJob(ctx context.Context, id int64, state, errMsg string) error {
+	if state != JobDone && state != JobFailed && state != JobCanceled {
+		return errors.New("ungültiger endzustand")
+	}
+	q := `UPDATE jobs SET state = ?, error = ?, finished_at = ?, progress = CASE WHEN ? = 'done' THEN 100 ELSE progress END
+	      WHERE id = ? AND state IN ('queued', 'running')`
+	return s.jobExec(ctx, q, state, errMsg, time.Now().Unix(), state, id)
+}
+
+func (s *Store) jobExec(ctx context.Context, q string, args ...any) error {
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// JobByID liefert einen Auftrag.
+func (s *Store) JobByID(ctx context.Context, id int64) (*Job, error) {
+	j, err := scanJob(s.db.QueryRowContext(ctx, `SELECT `+jobCols+` FROM jobs WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return j, err
+}
+
+// ListJobs liefert die neuesten Aufträge zuerst (höchstens limit, 1..500).
+func (s *Store) ListJobs(ctx context.Context, limit int) ([]Job, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+jobCols+` FROM jobs ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Job{}
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *j)
+	}
+	return out, rows.Err()
+}
+
+// RecoverJobs markiert beim Start alle unterbrochenen Aufträge als fehlgeschlagen.
+func (s *Store) RecoverJobs(ctx context.Context) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET state = 'failed', error = 'durch neustart unterbrochen', finished_at = ?
+		WHERE state IN ('queued', 'running')`, time.Now().Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
