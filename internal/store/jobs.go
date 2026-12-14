@@ -138,7 +138,7 @@ func (s *Store) PurgeJobs(ctx context.Context, before time.Time) (int64, error) 
 
 // RecoverJobs markiert beim Start alle unterbrochenen Aufträge als fehlgeschlagen.
 func (s *Store) RecoverJobs(ctx context.Context) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET state = 'failed', error = 'durch neustart unterbrochen', finished_at = ?
+	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET state = 'failed', error = 'Durch Neustart unterbrochen', finished_at = ?
 		WHERE state IN ('queued', 'running')`, time.Now().Unix())
 	if err != nil {
 		return 0, err

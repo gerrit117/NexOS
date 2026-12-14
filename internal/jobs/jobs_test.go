@@ -172,7 +172,7 @@ func TestCloseRejectsAndMarks(t *testing.T) {
 	r.Close()
 	ja, _ := st.JobByID(context.Background(), a)
 	jb, _ := st.JobByID(context.Background(), b)
-	if ja.State != store.JobFailed || ja.Error != "durch herunterfahren unterbrochen" {
+	if ja.State != store.JobFailed || ja.Error != "Durch Herunterfahren unterbrochen" {
 		t.Fatalf("laufend: %+v", ja)
 	}
 	if jb.State != store.JobFailed {

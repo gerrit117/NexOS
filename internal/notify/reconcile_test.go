@@ -108,7 +108,7 @@ func TestSweepReconcilesRecoveredJobs(t *testing.T) {
 		t.Fatal("erledigter Auftrag darf keine Meldung bekommen")
 	}
 	for _, n := range list {
-		if !strings.Contains(n.Diagnosis, "durch neustart unterbrochen") || n.Severity != store.SeverityWarning {
+		if !strings.Contains(n.Diagnosis, "Durch Neustart unterbrochen") || n.Severity != store.SeverityWarning {
 			t.Fatalf("falsche Meldung: %+v", n)
 		}
 	}
