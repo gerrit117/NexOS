@@ -4,9 +4,11 @@
 
 ## Ausgangslage
 
-Der Masterplan lässt offen, ob das Root-System auf Btrfs oder ZFS läuft. Der Nutzer will sich nicht festlegen müssen: ext4, XFS, Btrfs und ZFS sollen möglich sein. Vorhandene Pools, vor allem von Unraid, sollen sich übernehmen lassen. Der Docker-Speicherort soll frei wählbar sein, am besten auf einem schnellen NVMe-Datenträger.
+Der Masterplan lässt offen, ob das Root-System auf Btrfs oder ZFS läuft. Homelab-Nutzer sollen sich nicht auf ein Dateisystem festlegen müssen: ext4, XFS, Btrfs und ZFS sollen möglich sein. Vorhandene Pools, vor allem von Unraid, sollen sich übernehmen lassen. Der Docker-Speicherort soll frei wählbar sein, am besten auf einem schnellen NVMe-Datenträger.
 
-### Belegter Stand des Unraid-Servers (nur lesend geprüft, 14. Dezember 2026)
+Die Entscheidungen gelten allgemein für jedes Homelab mit vorhandenen Pools, nicht nur für ein System. Der folgende Befund ist eine **Fallstudie**: Er dient als Beleg und als realistischer Testfall.
+
+### Fallstudie: Unraid-Server des Entwicklers (nur lesend geprüft, 14. Dezember 2026)
 
 | Punkt | Befund |
 |---|---|
@@ -46,11 +48,11 @@ Der Masterplan lässt offen, ob das Root-System auf Btrfs oder ZFS läuft. Der N
 
 ### 4. Umstieg auf ZFS-eigene Verschlüsselung (Migration)
 
-Der Wunsch lautet: erst entschlüsseln oder die Verschlüsselung abschalten, dann ZFS-eigene Verschlüsselung aktivieren. Das geht nicht in einem Schritt:
+Ein typischer Wunsch beim Import eines LUKS-verschlüsselten Pools lautet: erst entschlüsseln oder die Verschlüsselung abschalten, dann ZFS-eigene Verschlüsselung aktivieren. Das geht nicht in einem Schritt:
 
 - **LUKS lässt sich nicht im laufenden Betrieb entfernen.** Die Platten sind Block für Block verschlüsselt. Die Schicht verschwindet nur, wenn die Daten auf unverschlüsselte Platten geschrieben werden: durch Ersetzen der Platten nacheinander (je ein Resilver) oder durch Kopie auf einen neuen Pool.
 - **ZFS-Verschlüsselung gilt nur für neue Datasets.** Bestehende Daten werden in ein verschlüsseltes Dataset kopiert (`zfs send | zfs receive` oder Dateikopie).
-- **Auf demselben Pool reicht der Platz nicht.** Belegt sind 36,6 TB, frei sind 26,7 TB. Das gilt für die Kopie in ein neues Dataset auf demselben Pool. Eine schrittweise Verschiebung einzelner Ordner wäre möglich, aber fehleranfällig.
+- **Auf demselben Pool reicht der Platz meist nicht.** Die Kopie in ein neues Dataset braucht so viel freien Platz, wie Daten belegt sind. NexOS prüft das vorab. Im Fallbeispiel sind 36,6 TB belegt und 26,7 TB frei, es passt also nicht. Eine schrittweise Verschiebung einzelner Ordner wäre möglich, aber fehleranfällig.
 - **`raidz1` lässt sich nicht in `raidz2` umwandeln.** Die Gruppen lassen sich weder zusammenlegen noch entfernen. Die raidz-Erweiterung (ZFS 2.3 und neuer, hier 2.4.4) fügt einer Gruppe nur Platten hinzu. Ein Pool mit höherer Redundanz entsteht deshalb nur durch Neuaufbau mit Zwischenspeicher für rund 36,6 TB.
 
 Darum **zwei Stufen**:
@@ -58,7 +60,7 @@ Darum **zwei Stufen**:
 1. **Stufe 1: Import** (dieser ADR). Der Pool läuft unverändert weiter, LUKS bleibt.
 2. **Stufe 2: geführter Migrationsassistent** (späterer ADR). Er prüft vorab: Zustand aller Platten (SMART, Fehlerzähler), Scrub in den letzten 30 Tagen, vorhandenes Backup, freier Platz im Ziel. Bei einer schlechten Platte oder fehlendem Backup bricht er mit Erklärung ab.
 
-Vor Stufe 2 gilt: erst die Platte `sdh` ersetzen und einen sauberen Scrub abschließen, dann sichern, dann umbauen.
+Vor Stufe 2 gilt für jeden Pool: erst schadhafte Platten ersetzen und einen sauberen Scrub abschließen, dann sichern, dann umbauen. Im Fallbeispiel betrifft das die Platte `sdh`.
 
 ### 5. Docker-Speicherort
 
