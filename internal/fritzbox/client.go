@@ -44,13 +44,15 @@ type Config struct {
 }
 
 type Client struct {
-	cfg  Config
-	base string
-	hc   *http.Client
-	mu   sync.Mutex
-	nc   int
-	dmu  sync.Mutex
-	ctl  map[string]string // serviceType -> controlURL aus tr64desc.xml
+	cfg     Config
+	base    string
+	hc      *http.Client
+	mu      sync.Mutex
+	nc      int
+	dmu     sync.Mutex
+	ctl     map[string]string // serviceType -> controlURL aus tr64desc.xml
+	igdOK   bool              // igddesc.xml erfolgreich eingelesen
+	igdNext time.Time         // frühester nächster Versuch für igddesc.xml
 }
 
 func New(cfg Config) (*Client, error) {
@@ -84,7 +86,9 @@ func New(cfg Config) (*Client, error) {
 	return &Client{
 		cfg:  cfg,
 		base: "https://" + net.JoinHostPort(ip.String(), strconv.Itoa(cfg.Port)),
-		hc: &http.Client{Timeout: cfg.Timeout, Transport: &http.Transport{TLSClientConfig: tc},
+		hc: &http.Client{Timeout: cfg.Timeout, Transport: &http.Transport{TLSClientConfig: tc,
+			// Die Box verwirft ruhende Verbindungen still; nur wenige und kurz halten.
+			IdleConnTimeout: 30 * time.Second, MaxConnsPerHost: 2, MaxIdleConnsPerHost: 1},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
@@ -156,6 +160,9 @@ func (c *Client) post(ctx context.Context, path, soapAction string, body []byte,
 	}
 	return resp, err
 }
+
+// CloseIdleConnections schließt ruhende Verbindungen zur Box.
+func (c *Client) CloseIdleConnections() { c.hc.CloseIdleConnections() }
 
 func drain(r *http.Response) { io.Copy(io.Discard, io.LimitReader(r.Body, 1<<20)); r.Body.Close() }
 

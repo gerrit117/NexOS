@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/fritzbox"
@@ -105,6 +106,7 @@ func (s *Server) handleFritzboxSet(w http.ResponseWriter, r *http.Request, sub *
 		writeError(w, http.StatusInternalServerError, "speichern fehlgeschlagen")
 		return
 	}
+	s.resetFritz()
 	s.audit(r, sub, "fritzbox.set", in.Addr, "ok", "")
 	writeJSON(w, http.StatusOK, map[string]string{"addr": in.Addr, "username": in.Username})
 }
@@ -114,6 +116,7 @@ func (s *Server) handleFritzboxDelete(w http.ResponseWriter, r *http.Request, su
 		writeError(w, http.StatusInternalServerError, "löschen fehlgeschlagen")
 		return
 	}
+	s.resetFritz()
 	s.audit(r, sub, "fritzbox.delete", "", "ok", "")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -135,9 +138,43 @@ func (s *Server) fritzClient(ctx context.Context) (*fritzbox.Client, error) {
 	if err != nil || len(pin) != 32 {
 		return nil, errors.New("gespeicherter fingerabdruck ungültig")
 	}
+	pwSum := sha256.Sum256([]byte(pw))
+	key := strings.Join([]string{fc.Addr, strconv.Itoa(fc.Port), fc.Username, fc.PinSHA256, hex.EncodeToString(pwSum[:])}, "|")
+
+	s.fritz.mu.Lock()
+	defer s.fritz.mu.Unlock()
+	if s.fritz.c != nil && s.fritz.key == key {
+		return s.fritz.c, nil
+	}
 	cfg := fritzbox.Config{Addr: fc.Addr, Port: fc.Port, User: fc.Username, Password: string(pw)}
 	copy(cfg.Pin[:], pin)
-	return fritzbox.New(cfg)
+	c, err := fritzbox.New(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if s.fritz.c != nil {
+		s.fritz.c.CloseIdleConnections()
+	}
+	s.fritz.c, s.fritz.key = c, key
+	return c, nil
+}
+
+// fritzCache hält einen Client, damit Verbindungen und tr64desc.xml
+// wiederverwendet werden statt bei jeder Anfrage neu aufgebaut.
+type fritzCache struct {
+	mu  sync.Mutex
+	key string
+	c   *fritzbox.Client
+}
+
+// resetFritz verwirft den gemerkten Client (nach Speichern oder Löschen).
+func (s *Server) resetFritz() {
+	s.fritz.mu.Lock()
+	defer s.fritz.mu.Unlock()
+	if s.fritz.c != nil {
+		s.fritz.c.CloseIdleConnections()
+	}
+	s.fritz.c, s.fritz.key = nil, ""
 }
 
 func fritzMsg(err error) string {
