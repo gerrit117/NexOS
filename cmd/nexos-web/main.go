@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/gerrit117/nexos/internal/auth"
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
+	"github.com/gerrit117/nexos/internal/notify"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/tlsutil"
@@ -79,6 +81,7 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	}
 	runner := jobs.New(st, log, 2)
 	defer runner.Close() // läuft vor st.Close
+	notifier := notify.New(st, log)
 
 	codePath := filepath.Join(stateDir, "setup-code")
 	if err := ensureSetupCode(log, st, codePath); err != nil {
@@ -106,11 +109,27 @@ func run(log *slog.Logger, listen, stateDir string) error {
 
 	srv := api.New(api.Config{
 		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
-		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner,
+		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner, Notify: notifier,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	// Prüfungen und Auftragsüberwachung laufen eigenständig und enden vor st.Close (defer-Reihenfolge).
+	for _, c := range srv.NotifyChecks() {
+		notifier.AddCheck(c)
+	}
+	jobEvents, unsubJobs := runner.Subscribe()
+	notifyCtx, stopNotify := context.WithCancel(context.Background())
+	var notifyWG sync.WaitGroup
+	notifyWG.Add(2)
+	go func() { defer notifyWG.Done(); notifier.Run(notifyCtx) }()
+	go func() { defer notifyWG.Done(); notifier.WatchJobs(notifyCtx, jobEvents) }()
+	defer func() {
+		unsubJobs()
+		stopNotify()
+		notifyWG.Wait()
+	}()
 
 	httpSrv := &http.Server{
 		Addr:              listen,
@@ -125,6 +144,7 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	// Beim Herunterfahren nur die Ereignisströme beenden; alle anderen Anfragen
 	// dürfen in Shutdown sauber zu Ende laufen.
 	httpSrv.RegisterOnShutdown(runner.CloseSubscribers)
+	httpSrv.RegisterOnShutdown(notifier.CloseSubscribers)
 
 	go func() {
 		t := time.NewTicker(time.Hour)

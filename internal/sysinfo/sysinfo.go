@@ -23,6 +23,8 @@ type Status struct {
 	DiskTotal     uint64     `json:"diskTotal"`
 	DiskFree      uint64     `json:"diskFree"`
 	CollectedAt   time.Time  `json:"collectedAt"`
+	Temps         []Temp     `json:"temps"`
+	Net           NetStats   `json:"net"`
 }
 
 // Read sammelt den aktuellen Systemzustand. Die CPU-Auslastung wird über
@@ -59,6 +61,8 @@ func Read() (*Status, error) {
 	if dt := total2 - total1; dt > 0 {
 		st.CPUPercent = 100 * float64(dt-(idle2-idle1)) / float64(dt)
 	}
+	st.Temps = ReadTemps(hwmonDir)
+	st.Net = defaultNet.Sample()
 	return st, nil
 }
 

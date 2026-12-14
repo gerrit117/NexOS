@@ -22,6 +22,7 @@ import (
 	"github.com/gerrit117/nexos/internal/auth"
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
+	"github.com/gerrit117/nexos/internal/notify"
 	"github.com/gerrit117/nexos/internal/rbac"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
@@ -42,6 +43,7 @@ type Config struct {
 	Broker        *brokerclient.Client // nil = Broker nicht eingerichtet
 	Jobs          *jobs.Runner         // nil = keine Hintergrundaufträge
 	SSEHeartbeat  time.Duration        // 0 = 25 s; Tests verkürzen ihn
+	Notify        *notify.Service      // nil = keine Benachrichtigungszentrale
 }
 
 type Server struct {
@@ -97,6 +99,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/jobs/events", s.perm(rbac.JobsRead, s.handleJobEvents))
 	mux.Handle("GET /api/v1/jobs/{id}", s.perm(rbac.JobsRead, s.handleJob))
 	mux.Handle("POST /api/v1/jobs/{id}/cancel", s.perm(rbac.JobsManage, s.handleJobCancel))
+	mux.Handle("GET /api/v1/notifications", s.perm(rbac.NotificationsRead, s.handleNotifications))
+	mux.Handle("GET /api/v1/notifications/summary", s.perm(rbac.NotificationsRead, s.handleNotificationSummary))
+	mux.Handle("GET /api/v1/notifications/events", s.perm(rbac.NotificationsRead, s.handleNotificationEvents))
+	mux.Handle("POST /api/v1/notifications/{id}/ack", s.perm(rbac.NotificationsManage, s.handleNotificationAck))
 
 	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
@@ -454,10 +460,18 @@ func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request, _ *r
 		s.internal(w, err)
 		return
 	}
+	// Vertrag: temps und net.ifaces sind immer Listen, nie null.
+	out := *st
+	if out.Temps == nil {
+		out.Temps = []sysinfo.Temp{}
+	}
+	if out.Net.Ifaces == nil {
+		out.Net.Ifaces = []sysinfo.IfaceRate{}
+	}
 	writeJSON(w, http.StatusOK, struct {
 		*sysinfo.Status
 		Broker brokerState `json:"broker"`
-	}{st, s.brokerState(r.Context())})
+	}{&out, s.brokerState(r.Context())})
 }
 
 type brokerState struct {

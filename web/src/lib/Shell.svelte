@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, can, PERM, type Me } from './api';
+  import { notifications } from './notifications.svelte';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
+  import Notifications from '../pages/Notifications.svelte';
   import Users from '../pages/Users.svelte';
   import Profile from '../pages/Profile.svelte';
   import Settings from '../pages/Settings.svelte';
@@ -14,6 +16,7 @@
     [
       { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
       { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
+      { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
       { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
       { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
       { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
@@ -23,6 +26,21 @@
 
   let hash = $state(location.hash.replace(/^#\/?/, ''));
   const current = $derived(routes.find((r) => r.id === hash) ?? routes[0]);
+
+  // Meldungen laufen ohne Recht gar nicht erst an: keine Abfrage, keine Verbindung.
+  const canNotify = $derived(can(me, PERM.notifications));
+  $effect(() => {
+    if (!canNotify) return;
+    return notifications.start(onlogout);
+  });
+
+  const bellLabel = $derived.by(() => {
+    const s = notifications.summary;
+    if (!s) return 'Meldungen';
+    if (s.active === 0) return 'Meldungen: keine aktiv';
+    const crit = s.unacked_critical > 0 ? `, davon ${s.unacked_critical} kritisch und unbestätigt` : '';
+    return `Meldungen: ${s.active} aktiv${crit}`;
+  });
 
   onMount(() => {
     const onHash = () => (hash = location.hash.replace(/^#\/?/, ''));
@@ -57,6 +75,24 @@
     <header class="topbar">
       <div class="breadcrumb">NexOS / <strong>{current.label}</strong></div>
       <div class="actions">
+        {#if canNotify}
+          {@const s = notifications.summary}
+          {@const crit = (s?.unacked_critical ?? 0) > 0}
+          <a
+            class="bell"
+            class:crit
+            href="#/notifications"
+            aria-label={bellLabel}
+            aria-current={current.id === 'notifications' ? 'page' : undefined}
+            title={bellLabel}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0-6 6v3.5L4.5 16h15L18 12.5V9a6 6 0 0 0-6-6z" />
+              <path d="M10 19a2 2 0 0 0 4 0" />
+            </svg>
+            {#if s && s.active > 0}<span class="bell-count" aria-hidden="true">{s.active}{crit ? '!' : ''}</span>{/if}
+          </a>
+        {/if}
         {#if me.advanced}<span class="badge">Erweitert</span>{/if}
         <span class="avatar" title={me.username}>{me.username.slice(0, 2)}</span>
         <button class="btn btn-quiet" onclick={logout}>Abmelden</button>
@@ -68,6 +104,8 @@
         <Dashboard {me} onunauthorized={onlogout} />
       {:else if current.id === 'jobs'}
         <Jobs {me} onunauthorized={onlogout} />
+      {:else if current.id === 'notifications'}
+        <Notifications {me} onunauthorized={onlogout} />
       {:else if current.id === 'audit'}
         <Audit {me} onunauthorized={onlogout} />
       {:else if current.id === 'users'}

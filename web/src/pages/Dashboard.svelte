@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, bytes, can, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterPort, type RouterStatus, type RouterTraffic, type Status } from '../lib/api';
+  import { api, ApiError, bytes, can, celsius, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterPort, type RouterStatus, type RouterTraffic, type Status } from '../lib/api';
+  import { notifications } from '../lib/notifications.svelte';
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
 
@@ -134,11 +135,27 @@
     }
   }
 
+  // Raten kommen von der Box im 5-s-Takt, deshalb auch hier alle 5 s. Nie zwei Abfragen gleichzeitig.
+  let trafficBusy = false;
+
+  async function refreshTraffic() {
+    if (!can(me, PERM.fritzbox) || rtMissing || !rt || trafficBusy) return;
+    trafficBusy = true;
+    try {
+      rtTraffic = await api<RouterTraffic>('GET', '/fritzbox/traffic');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onunauthorized();
+      else rtTraffic = null;
+    } finally {
+      trafficBusy = false;
+    }
+  }
+
   async function refreshRouter() {
     if (!can(me, PERM.fritzbox)) return;
     try {
       rt = await api<RouterStatus>('GET', '/fritzbox/status');
-      rtTraffic = await api<RouterTraffic>('GET', '/fritzbox/traffic').catch(() => null);
+      await refreshTraffic();
       if (hostsOpen) await loadHosts();
       rtErr = '';
       rtMissing = false;
@@ -157,9 +174,11 @@
     refreshRouter();
     const t = setInterval(refresh, 5000);
     const tr = setInterval(refreshRouter, 30000);
+    const tt = setInterval(refreshTraffic, 5000);
     return () => {
       clearInterval(t);
       clearInterval(tr);
+      clearInterval(tt);
     };
   });
 </script>
@@ -173,6 +192,14 @@
 </div>
 
 {#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
+
+{#if can(me, PERM.notifications) && (notifications.summary?.unacked_critical ?? 0) > 0}
+  {@const nCrit = notifications.summary?.unacked_critical ?? 0}
+  <div class="alert alert-error notice-band" role="alert">
+    <span><strong><span aria-hidden="true">✖</span> Kritisch:</strong> {nCrit} unbestätigte kritische {nCrit === 1 ? 'Meldung' : 'Meldungen'}.</span>
+    <a class="btn btn-small" href="#/notifications">Meldungen ansehen</a>
+  </div>
+{/if}
 
 {#if st}
   <section class="metrics" aria-label="Kennzahlen">
@@ -236,6 +263,54 @@
       {/if}
     </div>
   </section>
+  {@const net = st.net}
+  <div class="grid2">
+    <section class="panel" aria-label="Temperaturen">
+      <div class="panelhead"><h2>Temperaturen</h2></div>
+      <div class="panelbody">
+        {#if st.temps?.length}
+          <dl class="kv">
+            {#each st.temps as t}
+              <dt>{t.name}</dt><dd>{celsius(t.celsius)}</dd>
+            {/each}
+          </dl>
+        {:else}
+          <p class="muted">Keine Sensoren erkannt.</p>
+        {/if}
+      </div>
+    </section>
+    <section class="panel" aria-label="Netzwerk">
+      <div class="panelhead"><h2>Netzwerk</h2></div>
+      <div class="panelbody">
+        {#if !net}
+          <p class="muted">Netzwerkwerte nicht verfügbar.</p>
+        {:else if !net.ifaces?.length}
+          <p class="muted">Keine Netzwerkschnittstellen erkannt.</p>
+        {:else}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Schnittstelle</th><th>Empfangen</th><th>Gesendet</th></tr></thead>
+              <tbody>
+                {#each net.ifaces as i}
+                  <tr>
+                    <td class="mono">{i.name}</td>
+                    <td>
+                      {#if net.rates_known}↓ {bytes(i.rx_rate)}/s{:else}<span class="muted">wird ermittelt …</span>{/if}
+                      <div class="tiny muted">gesamt {bytes(i.rx_total)}</div>
+                    </td>
+                    <td>
+                      {#if net.rates_known}↑ {bytes(i.tx_rate)}/s{:else}<span class="muted">wird ermittelt …</span>{/if}
+                      <div class="tiny muted">gesamt {bytes(i.tx_total)}</div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </div>
+    </section>
+  </div>
 {/if}
 
 {#if can(me, PERM.fritzbox)}
