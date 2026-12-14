@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/gerrit117/nexos/internal/store"
 )
@@ -30,6 +31,9 @@ type Func func(ctx context.Context, report Report) error
 type Event struct {
 	Job store.Job `json:"job"`
 }
+
+// reportEvery: Mindestabstand zwischen zwei gespeicherten Fortschrittsmeldungen.
+const reportEvery = 250 * time.Millisecond
 
 // beforeStart ist ein Test-Haken zwischen Registrierung und StartJob.
 var beforeStart func(id int64)
@@ -258,7 +262,20 @@ func (r *Runner) run(id int64) {
 	r.mu.Unlock()
 	r.emit(id)
 
+	// Drosselung: schnelle Aufträge dürfen nicht für jede Meldung schreiben und senden.
+	// Zwischenstände dazwischen entfallen; der Endzustand kommt immer über finish.
+	var rmu sync.Mutex
+	var lastReport time.Time
 	report := func(p int, msg string) {
+		rmu.Lock()
+		skip := p < 100 && time.Since(lastReport) < reportEvery
+		if !skip {
+			lastReport = time.Now()
+		}
+		rmu.Unlock()
+		if skip {
+			return
+		}
 		if r.st.JobProgress(bg, id, p, msg) == nil {
 			r.emit(id)
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func openTest(t *testing.T) *Store {
@@ -70,6 +71,34 @@ func TestJobCancelNotOverwritten(t *testing.T) {
 	j, _ := st.JobByID(ctx, id)
 	if j.State != JobCanceled {
 		t.Fatalf("%+v", j)
+	}
+}
+
+func TestPurgeJobs(t *testing.T) {
+	st := openTest(t)
+	ctx := context.Background()
+	old, _ := st.CreateJob(ctx, "alt", 0)
+	young, _ := st.CreateJob(ctx, "jung", 0)
+	waiting, _ := st.CreateJob(ctx, "wartet", 0)
+	for _, id := range []int64{old, young} {
+		if err := st.FinishJob(ctx, id, JobDone, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.db.ExecContext(ctx, `UPDATE jobs SET finished_at = ? WHERE id = ?`, time.Now().Add(-48*time.Hour).Unix(), old); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.PurgeJobs(ctx, time.Now().Add(-24*time.Hour))
+	if err != nil || n != 1 {
+		t.Fatalf("gelöscht: %d %v", n, err)
+	}
+	if _, err := st.JobByID(ctx, old); err != ErrNotFound {
+		t.Fatalf("alter auftrag noch da: %v", err)
+	}
+	for _, id := range []int64{young, waiting} {
+		if _, err := st.JobByID(ctx, id); err != nil {
+			t.Fatalf("auftrag %d fehlt: %v", id, err)
+		}
 	}
 }
 

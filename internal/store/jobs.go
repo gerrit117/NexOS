@@ -125,6 +125,17 @@ func (s *Store) ListJobs(ctx context.Context, limit int) ([]Job, error) {
 	return out, rows.Err()
 }
 
+// PurgeJobs löscht beendete Aufträge, die vor before beendet wurden.
+// Wartende und laufende Aufträge bleiben immer erhalten.
+func (s *Store) PurgeJobs(ctx context.Context, before time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM jobs WHERE state IN ('done', 'failed', 'canceled')
+		AND finished_at > 0 AND finished_at < ?`, before.Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // RecoverJobs markiert beim Start alle unterbrochenen Aufträge als fehlgeschlagen.
 func (s *Store) RecoverJobs(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET state = 'failed', error = 'durch neustart unterbrochen', finished_at = ?

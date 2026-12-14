@@ -210,3 +210,66 @@ func TestCloseSubscribers(t *testing.T) {
 	}
 	r.CloseSubscribers() // zweimal ist harmlos
 }
+
+// Schnelle Meldungen werden gedrosselt: nur der erste Zwischenstand kommt durch.
+func TestReportThrottled(t *testing.T) {
+	r, st := setup(t)
+	r.Register("burst", func(_ context.Context, rep Report) error {
+		for i := 0; i < 1000; i++ {
+			rep(i%99, "x")
+		}
+		return nil
+	})
+	ev, unsub := r.Subscribe()
+	defer unsub()
+	id, err := r.Submit(context.Background(), "burst", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, st, id, store.JobDone)
+	n := 0
+	for {
+		select {
+		case e := <-ev:
+			if e.Job.Message == "x" {
+				n++
+			}
+			continue
+		default:
+		}
+		break
+	}
+	if n < 1 || n > 3 {
+		t.Fatalf("zwischenstände: %d (erwartet 1..3 statt 1000)", n)
+	}
+}
+
+// Volle Warteschlange: ErrQueueFull samt ID, der Auftrag steht als failed in der Datenbank.
+func TestQueueFull(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r := New(st, nil, 1)
+	defer r.Close()
+	r.Register("block", func(ctx context.Context, _ Report) error { <-ctx.Done(); return ctx.Err() })
+
+	var id int64
+	for i := 0; i < 400; i++ {
+		id, err = r.Submit(context.Background(), "block", 0)
+		if errors.Is(err, ErrQueueFull) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !errors.Is(err, ErrQueueFull) || id == 0 {
+		t.Fatalf("keine volle warteschlange gemeldet: id=%d err=%v", id, err)
+	}
+	j, _ := st.JobByID(context.Background(), id)
+	if j.State != store.JobFailed || j.Error != "warteschlange voll" {
+		t.Fatalf("%+v", j)
+	}
+}
