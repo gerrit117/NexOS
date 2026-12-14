@@ -11,8 +11,14 @@ import (
 	"github.com/gerrit117/nexos/internal/store"
 )
 
-// ErrUnknownKind: für diese Auftragsart ist keine Funktion angemeldet.
-var ErrUnknownKind = errors.New("unbekannte auftragsart")
+var (
+	// ErrUnknownKind: für diese Auftragsart ist keine Funktion angemeldet.
+	ErrUnknownKind = errors.New("unbekannte auftragsart")
+	// ErrClosed: der Runner wurde beendet und nimmt keine Aufträge mehr an.
+	ErrClosed = errors.New("auftragsverwaltung beendet")
+	// ErrQueueFull: die Warteschlange ist voll; der Auftrag wurde als failed angelegt.
+	ErrQueueFull = errors.New("warteschlange voll")
+)
 
 // Report meldet Fortschritt (0..100) und eine kurze Meldung.
 type Report func(progress int, msg string)
@@ -25,10 +31,14 @@ type Event struct {
 	Job store.Job `json:"job"`
 }
 
+// beforeStart ist ein Test-Haken zwischen Registrierung und StartJob.
+var beforeStart func(id int64)
+
 type Runner struct {
 	st     *store.Store
 	log    *slog.Logger
 	mu     sync.Mutex
+	closed bool
 	funcs  map[string]Func
 	cancel map[int64]context.CancelFunc
 	subs   map[chan Event]struct{}
@@ -64,10 +74,15 @@ func (r *Runner) Register(kind string, f Func) {
 }
 
 // Submit legt einen Auftrag an und reiht ihn ein.
+// Bei ErrQueueFull wird die ID des (als failed angelegten) Auftrags mitgeliefert.
 func (r *Runner) Submit(ctx context.Context, kind string, userID int64) (int64, error) {
 	r.mu.Lock()
 	_, ok := r.funcs[kind]
+	closed := r.closed
 	r.mu.Unlock()
+	if closed {
+		return 0, ErrClosed
+	}
 	if !ok {
 		return 0, fmt.Errorf("%w: %s", ErrUnknownKind, kind)
 	}
@@ -75,24 +90,34 @@ func (r *Runner) Submit(ctx context.Context, kind string, userID int64) (int64, 
 	if err != nil {
 		return 0, err
 	}
-	r.emit(id)
-	select {
-	case r.queue <- id:
+	r.mu.Lock()
+	switch {
+	case r.closed:
+		r.mu.Unlock()
+		r.finish(id, store.JobFailed, "beim herunterfahren verworfen")
+		return 0, ErrClosed
 	default:
-		r.st.FinishJob(context.Background(), id, store.JobFailed, "warteschlange voll")
-		r.emit(id)
-		return id, errors.New("warteschlange voll")
+		select {
+		case r.queue <- id:
+			r.mu.Unlock()
+		default:
+			r.mu.Unlock()
+			r.finish(id, store.JobFailed, "warteschlange voll")
+			return id, ErrQueueFull
+		}
 	}
+	r.emit(id)
 	return id, nil
 }
 
 // Cancel bricht einen wartenden oder laufenden Auftrag ab.
+// Ist der Auftrag beim Worker registriert, setzt nur der Worker den Endzustand.
 func (r *Runner) Cancel(ctx context.Context, id int64) error {
 	r.mu.Lock()
 	c := r.cancel[id]
 	r.mu.Unlock()
 	if c != nil {
-		c() // der Worker setzt den Zustand
+		c()
 		return nil
 	}
 	if err := r.st.FinishJob(ctx, id, store.JobCanceled, "abgebrochen"); err != nil {
@@ -118,10 +143,34 @@ func (r *Runner) Subscribe() (<-chan Event, func()) {
 	}
 }
 
-// Close bricht laufende Aufträge ab und wartet auf die Worker.
+// Close nimmt keine Aufträge mehr an, bricht laufende ab, wartet auf die Worker
+// und markiert noch wartende Aufträge als verworfen.
 func (r *Runner) Close() {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	r.closed = true
+	r.mu.Unlock()
 	r.stop()
 	r.wg.Wait()
+	for {
+		select {
+		case id := <-r.queue:
+			r.finish(id, store.JobFailed, "beim herunterfahren verworfen")
+		default:
+			return
+		}
+	}
+}
+
+// finish schreibt einen Endzustand, protokolliert Fehler und meldet das Ereignis.
+func (r *Runner) finish(id int64, state, msg string) {
+	if err := r.st.FinishJob(context.Background(), id, state, msg); err != nil && !errors.Is(err, store.ErrNotFound) {
+		r.log.Error("endzustand nicht gespeichert", "id", id, "state", state, "err", err)
+	}
+	r.emit(id)
 }
 
 func (r *Runner) emit(id int64) {
@@ -153,16 +202,10 @@ func (r *Runner) worker() {
 
 func (r *Runner) run(id int64) {
 	bg := context.Background()
-	if err := r.st.StartJob(bg, id); err != nil {
-		return // inzwischen abgebrochen
-	}
-	j, err := r.st.JobByID(bg, id)
-	if err != nil {
-		return
-	}
-	r.mu.Lock()
-	f := r.funcs[j.Kind]
+
+	// Erst abbrechbar machen, dann starten: ein Abbruch kann nicht mehr verloren gehen.
 	ctx, cancel := context.WithCancel(r.ctx)
+	r.mu.Lock()
 	r.cancel[id] = cancel
 	r.mu.Unlock()
 	defer func() {
@@ -171,6 +214,25 @@ func (r *Runner) run(id int64) {
 		r.mu.Unlock()
 		cancel()
 	}()
+
+	if beforeStart != nil {
+		beforeStart(id)
+	}
+	if err := r.st.StartJob(bg, id); err != nil {
+		return // schon beendet (z. B. abgebrochen, während er wartete)
+	}
+	j, err := r.st.JobByID(bg, id)
+	if err != nil {
+		r.finish(id, store.JobFailed, "auftrag nicht lesbar")
+		return
+	}
+	if ctx.Err() != nil {
+		r.finishCtx(id, ctx, false, nil)
+		return
+	}
+	r.mu.Lock()
+	f := r.funcs[j.Kind]
+	r.mu.Unlock()
 	r.emit(id)
 
 	report := func(p int, msg string) {
@@ -179,16 +241,25 @@ func (r *Runner) run(id int64) {
 		}
 	}
 	err = safe(ctx, f, report)
-	state, msg := store.JobDone, ""
-	switch {
-	case ctx.Err() != nil:
-		state, msg = store.JobCanceled, "abgebrochen"
-	case err != nil:
-		state, msg = store.JobFailed, err.Error()
+	if err != nil && ctx.Err() == nil {
 		r.log.Warn("auftrag fehlgeschlagen", "id", id, "kind", j.Kind, "err", err)
 	}
-	r.st.FinishJob(bg, id, state, msg)
-	r.emit(id)
+	r.finishCtx(id, ctx, true, err)
+}
+
+// finishCtx wählt den Endzustand. ran=true: die Arbeit lief und lieferte err.
+// Erfolgreich beendete Arbeit bleibt done, auch wenn danach abgebrochen wurde.
+func (r *Runner) finishCtx(id int64, ctx context.Context, ran bool, err error) {
+	switch {
+	case ran && err == nil:
+		r.finish(id, store.JobDone, "")
+	case r.ctx.Err() != nil:
+		r.finish(id, store.JobFailed, "durch herunterfahren unterbrochen")
+	case ctx.Err() != nil:
+		r.finish(id, store.JobCanceled, "abgebrochen")
+	default:
+		r.finish(id, store.JobFailed, err.Error())
+	}
 }
 
 // safe fängt Panics der Auftragsfunktion ab.

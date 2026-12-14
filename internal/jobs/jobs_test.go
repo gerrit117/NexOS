@@ -101,3 +101,85 @@ func TestCancelRunning(t *testing.T) {
 		t.Fatalf("zweiter abbruch: %v", err)
 	}
 }
+
+// K1: Abbruch genau vor StartJob darf nicht verloren gehen; die Arbeit läuft nie.
+func TestCancelBeforeStartRace(t *testing.T) {
+	r, st := setup(t)
+	ran := make(chan struct{}, 1)
+	r.Register("x", func(context.Context, Report) error { ran <- struct{}{}; return nil })
+	hit := make(chan int64, 1)
+	go1 := make(chan struct{})
+	beforeStart = func(id int64) { hit <- id; <-go1 }
+	t.Cleanup(func() { beforeStart = nil })
+	id, _ := r.Submit(context.Background(), "x", 0)
+	<-hit
+	if err := r.Cancel(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	close(go1)
+	waitState(t, st, id, store.JobCanceled)
+	select {
+	case <-ran:
+		t.Fatal("abgebrochener auftrag wurde trotzdem ausgeführt")
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// Wartender Auftrag (alle Worker belegt) wird abgebrochen und startet nie.
+func TestCancelQueued(t *testing.T) {
+	r, st := setup(t)
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+	r.Register("block", func(ctx context.Context, _ Report) error {
+		select {
+		case <-block:
+		case <-ctx.Done():
+		}
+		return nil
+	})
+	ran := make(chan struct{}, 1)
+	r.Register("x", func(context.Context, Report) error { ran <- struct{}{}; return nil })
+	a, _ := r.Submit(context.Background(), "block", 0)
+	b, _ := r.Submit(context.Background(), "block", 0)
+	waitState(t, st, a, store.JobRunning)
+	waitState(t, st, b, store.JobRunning)
+	c, _ := r.Submit(context.Background(), "x", 0)
+	if err := r.Cancel(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, st, c, store.JobCanceled)
+	select {
+	case <-ran:
+		t.Fatal("abgebrochener wartender auftrag lief")
+	default:
+	}
+}
+
+// K2: nach Close keine neuen Aufträge; laufende enden als failed (Herunterfahren).
+func TestCloseRejectsAndMarks(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r := New(st, nil, 1)
+	started := make(chan struct{})
+	r.Register("wait", func(ctx context.Context, _ Report) error { close(started); <-ctx.Done(); return ctx.Err() })
+	r.Register("x", func(context.Context, Report) error { return nil })
+	a, _ := r.Submit(context.Background(), "wait", 0)
+	<-started
+	b, _ := r.Submit(context.Background(), "x", 0) // wartet, einziger Worker belegt
+	r.Close()
+	ja, _ := st.JobByID(context.Background(), a)
+	jb, _ := st.JobByID(context.Background(), b)
+	if ja.State != store.JobFailed || ja.Error != "durch herunterfahren unterbrochen" {
+		t.Fatalf("laufend: %+v", ja)
+	}
+	if jb.State != store.JobFailed {
+		t.Fatalf("wartend: %+v", jb)
+	}
+	if _, err := r.Submit(context.Background(), "x", 0); !errors.Is(err, ErrClosed) {
+		t.Fatalf("submit nach close: %v", err)
+	}
+	r.Close() // zweimal ist harmlos
+}
