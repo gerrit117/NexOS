@@ -30,6 +30,7 @@ ssh nexos-dev 'cd /nexdata/work/nexos && make deb'
 | `make ui` | Oberfläche prüfen (`svelte-check`) und bauen |
 | `make bin` | Oberfläche bauen und in ein einzelnes Programm einbetten |
 | `make deb` | Tests, Programm und drei Debian-Pakete in `build/`: `nexos-web`, `nexos-broker` und das Metapaket `nexos` (ADR 0006) |
+| `make repo SIGN_KEY=<Fingerabdruck>` | Baut aus den Paketen ein signiertes APT-Repository in `build/repo` (braucht `reprepro` und den Schlüssel im Schlüsselbund, `GNUPGHOME`). Der Suite-Name `trixie` ist vorläufig (ADR 0005). Der Schlüssel liegt nie im Repo. |
 
 Installieren auf der VM: `sudo apt install ./build/nexos_0.2.0_all.deb ./build/nexos-web_0.2.0_amd64.deb ./build/nexos-broker_0.2.0_amd64.deb`
 

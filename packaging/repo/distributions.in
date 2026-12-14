@@ -1,0 +1,8 @@
+Origin: NexOS
+Label: NexOS
+Codename: @SUITE@
+Suite: @SUITE@
+Architectures: amd64
+Components: main
+Description: NexOS Pakete
+SignWith: @SIGN_KEY@

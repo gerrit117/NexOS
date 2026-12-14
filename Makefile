@@ -8,7 +8,11 @@ WEB     := $(BUILD)/nexos-web_$(VERSION)_$(ARCH)
 BROKER  := $(BUILD)/nexos-broker_$(VERSION)_$(ARCH)
 META    := $(BUILD)/nexos_$(VERSION)_all
 
-.PHONY: all ui test bin deb clean
+# Repository (ADR 0005). Der Suite-Name ist dort noch offen, "trixie" ist vorläufig.
+SUITE   ?= trixie
+REPO    := $(BUILD)/repo
+
+.PHONY: all ui test bin deb repo clean
 
 all: deb
 
@@ -82,6 +86,16 @@ deb: test bin
 		> $(META)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(META) $(META).deb
 	cd $(BUILD) && for f in nexos-web_$(VERSION)_$(ARCH).deb nexos-broker_$(VERSION)_$(ARCH).deb nexos_$(VERSION)_all.deb; do sha256sum $$f > $$f.sha256; done
+
+# Baut ein signiertes APT-Repository aus den Paketen. Der Schlüssel kommt von außen:
+#   make repo SIGN_KEY=<Fingerabdruck>   (GNUPGHOME zeigt auf den Schlüsselbund)
+repo: deb
+	@test -n "$(SIGN_KEY)" || { echo "SIGN_KEY fehlt (Fingerabdruck des Signierschlüssels)" >&2; exit 1; }
+	rm -rf $(REPO)
+	mkdir -p $(REPO)/conf
+	sed -e 's/@SUITE@/$(SUITE)/' -e 's/@SIGN_KEY@/$(SIGN_KEY)/' packaging/repo/distributions.in > $(REPO)/conf/distributions
+	for f in $(META).deb $(WEB).deb $(BROKER).deb; do reprepro -b $(REPO) includedeb $(SUITE) $$f; done
+	reprepro -b $(REPO) list $(SUITE)
 
 clean:
 	rm -rf $(BUILD) web/dist/assets web/dist/index.html
