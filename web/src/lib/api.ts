@@ -87,7 +87,36 @@ export const PERM = {
   audit: 'audit.read',
   services: 'system.services.manage',
   fritzbox: 'fritzbox.read',
+  jobs: 'jobs.read',
+  jobsManage: 'jobs.manage',
 } as const;
+
+export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'canceled';
+
+// Job: progress 0..100; started_at/finished_at fehlen, solange nicht gesetzt (omitzero).
+export type Job = {
+  id: number;
+  kind: string;
+  state: JobState;
+  progress: number;
+  message: string;
+  error?: string;
+  user_id?: number;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+};
+
+export const JOB_STATE: Record<string, { label: string; badge: string }> = {
+  queued: { label: 'Wartet', badge: '' },
+  running: { label: 'Läuft', badge: 'good' },
+  done: { label: 'Fertig', badge: 'good' },
+  failed: { label: 'Fehlgeschlagen', badge: 'bad' },
+  canceled: { label: 'Abgebrochen', badge: 'warn' },
+};
+
+export const jobDone = (j: Job) => j.state === 'done' || j.state === 'failed' || j.state === 'canceled';
+export const jobPct = (j: Job) => Math.max(0, Math.min(100, Math.round(j.progress)));
 
 export type RouterStatus = {
   model: string;
