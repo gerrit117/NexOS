@@ -29,9 +29,9 @@ ssh nexos-dev 'cd /nexdata/work/nexos && make deb'
 | `make test` | `go vet` und alle Go-Tests |
 | `make ui` | Oberfläche prüfen (`svelte-check`) und bauen |
 | `make bin` | Oberfläche bauen und in ein einzelnes Programm einbetten |
-| `make deb` | Tests, Programm und Debian-Paket `build/nexos-web_<version>_amd64.deb` |
+| `make deb` | Tests, Programm und drei Debian-Pakete in `build/`: `nexos-web`, `nexos-broker` und das Metapaket `nexos` (ADR 0006) |
 
-Installieren auf der VM: `sudo apt install ./build/nexos-web_0.1.0_amd64.deb`
+Installieren auf der VM: `sudo apt install ./build/nexos_0.2.0_all.deb ./build/nexos-web_0.2.0_amd64.deb ./build/nexos-broker_0.2.0_amd64.deb`
 
 ## Oberfläche im Browser prüfen
 
