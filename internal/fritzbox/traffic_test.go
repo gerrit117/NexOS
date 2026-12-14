@@ -29,6 +29,16 @@ func TestTraffic32Fallback(t *testing.T) {
 	}
 }
 
+// Fehlt die Aktion, muss jeder Aufruf den Fehler melden (nie nil, nil).
+func TestTrafficErrorEveryTime(t *testing.T) {
+	c := fakeRouter(t)
+	for i := 0; i < 3; i++ {
+		if tr, err := c.Traffic(context.Background()); err == nil || tr != nil {
+			t.Fatalf("aufruf %d: %+v %v", i, tr, err)
+		}
+	}
+}
+
 func TestPortMappings(t *testing.T) {
 	pm, err := fakeRouter(t, map[string]string{
 		svcIP + "#GetPortMappingNumberOfEntries": `<NewPortMappingNumberOfEntries>1</NewPortMappingNumberOfEntries>`,

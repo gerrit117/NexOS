@@ -188,6 +188,28 @@ func fritzMsg(err error) string {
 	}
 }
 
+// fritzLogEvery: gleiche Fehlermeldung höchstens alle 10 Minuten ins Log.
+const fritzLogEvery = 10 * time.Minute
+
+// logFritzOnce entprellt die Warnung: Das Dashboard fragt alle 30 s ab, und
+// ein dauerhaft fehlender Dienst würde sonst das Log füllen.
+func (s *Server) logFritzOnce(err error) {
+	msg := err.Error()
+	now := time.Now()
+	s.fritzLogMu.Lock()
+	last, seen := s.fritzLogAt[msg]
+	if !seen || now.Sub(last) >= fritzLogEvery {
+		if s.fritzLogAt == nil || len(s.fritzLogAt) > 50 {
+			s.fritzLogAt = map[string]time.Time{}
+		}
+		s.fritzLogAt[msg] = now
+		s.fritzLogMu.Unlock()
+		s.cfg.Logger.Warn("fritzbox abfrage", "err", err)
+		return
+	}
+	s.fritzLogMu.Unlock()
+}
+
 func (s *Server) fritzRead(w http.ResponseWriter, r *http.Request, f func(context.Context, router.Provider) (any, error)) {
 	c, err := s.fritzClient(r.Context())
 	if errors.Is(err, errNoFritzbox) {
@@ -201,7 +223,7 @@ func (s *Server) fritzRead(w http.ResponseWriter, r *http.Request, f func(contex
 	}
 	out, err := f(r.Context(), c)
 	if err != nil {
-		s.cfg.Logger.Warn("fritzbox abfrage", "err", err)
+		s.logFritzOnce(err)
 		writeError(w, http.StatusBadGateway, fritzMsg(err))
 		return
 	}

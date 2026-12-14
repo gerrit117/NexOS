@@ -44,16 +44,15 @@ type Config struct {
 }
 
 type Client struct {
-	cfg            Config
-	base           string
-	hc             *http.Client
-	mu             sync.Mutex
-	nc             int
-	dmu            sync.Mutex
-	ctl            map[string]string // serviceType -> controlURL aus tr64desc.xml
-	igdOK          bool              // igddesc.xml erfolgreich eingelesen
-	igdNext        time.Time         // frühester nächster Versuch für igddesc.xml
-	trafficErrOnce sync.Once         // Traffic-Fehler nur einmal protokollieren
+	cfg     Config
+	base    string
+	hc      *http.Client
+	mu      sync.Mutex
+	nc      int
+	dmu     sync.Mutex
+	ctl     map[string]string // serviceType -> controlURL aus tr64desc.xml
+	igdOK   bool              // igddesc.xml erfolgreich eingelesen
+	igdNext time.Time         // frühester nächster Versuch für igddesc.xml
 }
 
 func New(cfg Config) (*Client, error) {
