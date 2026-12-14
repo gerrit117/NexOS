@@ -294,7 +294,7 @@ func (r *Runner) finishCtx(id int64, ctx context.Context, ran bool, err error) {
 	case ran && err == nil:
 		r.finish(id, store.JobDone, "")
 	case r.ctx.Err() != nil:
-		r.finish(id, store.JobFailed, "durch herunterfahren unterbrochen")
+		r.finish(id, store.JobFailed, "Durch Herunterfahren unterbrochen")
 	case ctx.Err() != nil:
 		r.finish(id, store.JobCanceled, "abgebrochen")
 	default:
