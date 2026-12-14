@@ -49,6 +49,8 @@ type Server struct {
 	challenges *challenges
 	setupMu    sync.Mutex
 	fritz      fritzCache // ein Client für alle Anfragen
+	fritzLogMu sync.Mutex
+	fritzLogAt map[string]time.Time // Fehlermeldung -> letzte Protokollierung
 }
 
 func New(cfg Config) *Server {

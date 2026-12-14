@@ -183,3 +183,30 @@ func TestCloseRejectsAndMarks(t *testing.T) {
 	}
 	r.Close() // zweimal ist harmlos
 }
+
+// M5: CloseSubscribers schließt bestehende Kanäle; neue Abos sind sofort geschlossen.
+func TestCloseSubscribers(t *testing.T) {
+	r, _ := setup(t)
+	ch, unsub := r.Subscribe()
+	r.CloseSubscribers()
+	select {
+	case _, ok := <-ch:
+		if ok {
+			t.Fatal("kanal liefert noch ereignisse")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("kanal nicht geschlossen")
+	}
+	unsub() // darf nicht doppelt schließen (Panic)
+	late, unsub2 := r.Subscribe()
+	defer unsub2()
+	select {
+	case _, ok := <-late:
+		if ok {
+			t.Fatal("neues abo nach close liefert ereignisse")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("neues abo nicht geschlossen")
+	}
+	r.CloseSubscribers() // zweimal ist harmlos
+}

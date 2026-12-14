@@ -40,13 +40,15 @@ type Runner struct {
 	mu     sync.Mutex
 	emitMu sync.Mutex // Reihenfolge der Ereignisse bewahren
 	closed bool
-	funcs  map[string]Func
-	cancel map[int64]context.CancelFunc
-	subs   map[chan Event]struct{}
-	queue  chan int64
-	ctx    context.Context
-	stop   context.CancelFunc
-	wg     sync.WaitGroup
+	// subsClosed: keine neuen Abos mehr (Herunterfahren)
+	subsClosed bool
+	funcs      map[string]Func
+	cancel     map[int64]context.CancelFunc
+	subs       map[chan Event]struct{}
+	queue      chan int64
+	ctx        context.Context
+	stop       context.CancelFunc
+	wg         sync.WaitGroup
 }
 
 // New startet workers Worker (mindestens 1).
@@ -132,7 +134,11 @@ func (r *Runner) Cancel(ctx context.Context, id int64) error {
 func (r *Runner) Subscribe() (<-chan Event, func()) {
 	ch := make(chan Event, 32)
 	r.mu.Lock()
-	r.subs[ch] = struct{}{}
+	if r.subsClosed {
+		close(ch)
+	} else {
+		r.subs[ch] = struct{}{}
+	}
 	r.mu.Unlock()
 	return ch, func() {
 		r.mu.Lock()
@@ -141,6 +147,19 @@ func (r *Runner) Subscribe() (<-chan Event, func()) {
 			close(ch)
 		}
 		r.mu.Unlock()
+	}
+}
+
+// CloseSubscribers schließt alle Ereigniskanäle (Herunterfahren): offene
+// Ereignisströme enden, ohne andere laufende Anfragen abzubrechen.
+// Danach liefert Subscribe sofort einen geschlossenen Kanal.
+func (r *Runner) CloseSubscribers() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.subsClosed = true
+	for ch := range r.subs {
+		delete(r.subs, ch)
+		close(ch)
 	}
 }
 

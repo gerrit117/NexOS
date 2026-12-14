@@ -13,13 +13,10 @@ type (
 )
 
 // Traffic liest Raten und Zähler. 64-Bit-Zähler bevorzugt, sonst 32 Bit.
-// GetAddonInfos ist AVM-spezifisch; scheitert sie, wird das nur einmal protokolliert.
 func (c *Client) Traffic(ctx context.Context) (*Traffic, error) {
 	a, err := c.Call(ctx, svcCommon, "GetAddonInfos", nil)
 	if err != nil {
-		var report error
-		c.trafficErrOnce.Do(func() { report = err })
-		return nil, report
+		return nil, err
 	}
 	pick := func(k64, k32 string) int64 {
 		if v, ok := a[k64]; ok && v != "" {

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -112,7 +111,6 @@ func run(log *slog.Logger, listen, stateDir string) error {
 
 	httpSrv := &http.Server{
 		Addr:              listen,
-		BaseContext:       func(net.Listener) context.Context { return ctx }, // beendet offene SSE-Ströme beim Herunterfahren
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -120,6 +118,10 @@ func run(log *slog.Logger, listen, stateDir string) error {
 		IdleTimeout:       120 * time.Second,
 		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}},
 	}
+
+	// Beim Herunterfahren nur die Ereignisströme beenden; alle anderen Anfragen
+	// dürfen in Shutdown sauber zu Ende laufen.
+	httpSrv.RegisterOnShutdown(runner.CloseSubscribers)
 
 	go func() {
 		t := time.NewTicker(time.Hour)
@@ -150,7 +152,15 @@ func run(log *slog.Logger, listen, stateDir string) error {
 		log.Info("wird beendet")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return httpSrv.Shutdown(shutdownCtx)
+		err := httpSrv.Shutdown(shutdownCtx)
+		if err != nil {
+			// Zeit abgelaufen: Reste hart schließen, bevor die Datenbank zugeht.
+			log.Warn("herunterfahren erzwungen", "err", err)
+			_ = httpSrv.Close()
+		}
+		// Erst jetzt laufende Aufträge unterbrechen; die Datenbank schließt danach (defer).
+		runner.Close()
+		return err
 	}
 }
 

@@ -175,3 +175,29 @@ func TestJobsUnavailable(t *testing.T) {
 		t.Fatalf("%d", code)
 	}
 }
+
+// M5: Beim Herunterfahren endet ein offener Ereignisstrom von selbst.
+func TestJobEventsEndOnShutdown(t *testing.T) {
+	e, r, admin := jobsEnv(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", e.srv.URL+"/api/v1/jobs/events", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: admin})
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	done := make(chan error, 1)
+	go func() { _, err := io.Copy(io.Discard, res.Body); done <- err }()
+	r.CloseSubscribers()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("strom endete mit fehler: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("strom endet nicht nach CloseSubscribers")
+	}
+}
