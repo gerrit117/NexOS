@@ -148,8 +148,8 @@ test('Adresse der Plugin-Seite kollidiert nicht mit Kernseiten', () => {
 });
 
 // Regel e im Quelltext: nirgends HTML aus Daten einfügen oder Code aus Text ausführen.
-test('Quelltext von web/src enthält kein innerHTML, {@html, eval oder new Function', () => {
-  const bad = /innerHTML|outerHTML|insertAdjacentHTML|\{@html|\beval\s*\(|new\s+Function/;
+test('Quelltext von web/src und web/plugins enthält kein innerHTML, {@html, eval, new Function oder document.write', () => {
+  const bad = /innerHTML|outerHTML|insertAdjacentHTML|\{@html|\beval\s*\(|new\s+Function|document\s*\.\s*write/;
   const hits: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -159,5 +159,6 @@ test('Quelltext von web/src enthält kein innerHTML, {@html, eval oder new Funct
     }
   };
   walk(join(import.meta.dirname, '..', 'src'));
+  walk(join(import.meta.dirname, '..', 'plugins'));
   assert.deepEqual(hits, []);
 });
