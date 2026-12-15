@@ -4,7 +4,10 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 // Nur für Entwicklung/Vorschau: leitet /api an einen laufenden nexos-web weiter.
 // Das ausgelieferte Produkt nutzt das nicht, dort liefert nexos-web alles selbst aus.
 const apiTarget = process.env.NEXOS_API ?? 'https://127.0.0.1:8443';
-const proxy = { '/api': { target: apiTarget, secure: false } };
+const proxy = {
+  '/api': { target: apiTarget, secure: false },
+  '/plugins': { target: apiTarget, secure: false },
+};
 // Dieselbe Sicherheitsrichtlinie wie in internal/api/server.go, damit die Vorschau aussagekräftig ist.
 const headers = {
   'Content-Security-Policy':

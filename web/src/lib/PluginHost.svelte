@@ -1,0 +1,57 @@
+<script lang="ts">
+  import type { Me } from './api';
+  import { loadPlugin, pluginProps, PluginLoadError, type NavItem } from './plugins';
+
+  let { item, me }: { item: NavItem; me: Me } = $props();
+
+  let phase = $state<'loading' | 'ready' | 'error'>('loading');
+  let message = $state('');
+  let attempt = $state(0);
+  let host = $state<HTMLDivElement>();
+
+  // Lädt das Paket und setzt das Element ein. Beim Wechsel der Seite oder beim Verlassen wird es entfernt.
+  $effect(() => {
+    const it = item;
+    const at = attempt;
+    const h = host;
+    if (!h) return;
+    let cancelled = false;
+    phase = 'loading';
+    message = '';
+    loadPlugin(it, at)
+      .then(() => {
+        if (cancelled) return;
+        const el = document.createElement(it.element);
+        Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
+        h.replaceChildren(el);
+        phase = 'ready';
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        message = e instanceof PluginLoadError ? e.message : 'Die Seite konnte nicht angezeigt werden.';
+        phase = 'error';
+      });
+    return () => {
+      cancelled = true;
+      h.replaceChildren();
+    };
+  });
+</script>
+
+<div class="titlebar">
+  <div>
+    <h1>{item.title}</h1>
+  </div>
+</div>
+
+{#if phase === 'loading'}
+  <p class="muted" role="status">Lädt …</p>
+{:else if phase === 'error'}
+  <div class="alert alert-error" role="alert">
+    <p>Die Seite „{item.label}“ konnte nicht geladen werden.</p>
+    <p>{message}</p>
+  </div>
+  <div><button class="btn" type="button" onclick={() => attempt++}>Erneut versuchen</button></div>
+{/if}
+
+<div class="plugin-host" bind:this={host} hidden={phase !== 'ready'}></div>

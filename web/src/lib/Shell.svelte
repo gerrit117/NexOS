@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, can, PERM, type Me } from './api';
+  import { api, ApiError, can, PERM, type Me } from './api';
   import { notifications } from './notifications.svelte';
+  import PluginHost from './PluginHost.svelte';
+  import { parseNavigation, pluginRouteId, setNavigation, type NavItem } from './plugins';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
@@ -13,21 +15,32 @@
 
   let { me = $bindable(), onlogout }: { me: Me; onlogout: () => void } = $props();
 
+  type Route = { id: string; label: string; show: boolean; plugin?: NavItem };
+
+  // Einträge aktiver Plugins aus GET /api/v1/navigation. Ohne Plugins bleibt die Liste leer und das Menü wie bisher.
+  let pluginItems = $state<NavItem[]>([]);
+  let navLoaded = $state(false);
+
   const routes = $derived(
-    [
-      { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
-      { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
-      { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
-      { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
-      { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
-      { id: 'backups', label: 'Sicherung', show: me.isAdmin },
-      { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
-      { id: 'profile', label: 'Profil', show: true },
-    ].filter((r) => r.show),
+    (
+      [
+        { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
+        { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
+        { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
+        { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
+        { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
+        { id: 'backups', label: 'Sicherung', show: me.isAdmin },
+        ...pluginItems.map((p) => ({ id: pluginRouteId(p), label: p.label, show: true, plugin: p })),
+        { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
+        { id: 'profile', label: 'Profil', show: true },
+      ] as Route[]
+    ).filter((r) => r.show),
   );
 
   let hash = $state(location.hash.replace(/^#\/?/, ''));
   const current = $derived(routes.find((r) => r.id === hash) ?? routes[0]);
+  // Solange die Navigation noch lädt, wird eine Plugin-Adresse nicht durch die Übersicht ersetzt.
+  const pendingPlugin = $derived(!navLoaded && hash.startsWith('plugin/'));
 
   // Meldungen laufen ohne Recht gar nicht erst an: keine Abfrage, keine Verbindung.
   const canNotify = $derived(can(me, PERM.notifications));
@@ -44,7 +57,21 @@
     return `Meldungen: ${s.active} aktiv${crit}`;
   });
 
+  async function loadNavigation() {
+    try {
+      const items = parseNavigation(await api<unknown>('GET', '/navigation'));
+      setNavigation(items);
+      pluginItems = items;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onlogout();
+      // Sonst bleibt das Menü ohne Erweiterungen, wie bisher.
+    } finally {
+      navLoaded = true;
+    }
+  }
+
   onMount(() => {
+    loadNavigation();
     const onHash = () => (hash = location.hash.replace(/^#\/?/, ''));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
@@ -102,7 +129,9 @@
     </header>
 
     <main class="content">
-      {#if current.id === 'overview'}
+      {#if pendingPlugin}
+        <p class="muted" role="status">Lädt …</p>
+      {:else if current.id === 'overview'}
         <Dashboard {me} onunauthorized={onlogout} />
       {:else if current.id === 'jobs'}
         <Jobs {me} onunauthorized={onlogout} />
@@ -116,6 +145,10 @@
         <Backups {me} onunauthorized={onlogout} />
       {:else if current.id === 'settings'}
         <Settings {me} onunauthorized={onlogout} />
+      {:else if current.plugin}
+        {#key current.id}
+          <PluginHost item={current.plugin} {me} />
+        {/key}
       {:else}
         <Profile bind:me onunauthorized={onlogout} />
       {/if}
