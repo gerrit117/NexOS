@@ -58,6 +58,8 @@ Eingehängte Laufwerke innerhalb einer Quelle werden übersprungen (`--one-file-
 
 ## Wiederherstellung (eigener PR, noch offen)
 
+**Stand 15. Dezember 2026:** Der Test ist verschoben, bis der Nutzer die Installation durchführen kann. Auf dem Unraid-Server liegt dafür die VM `NexOS-Restore-Test` bereit: EFI (OVMF), Q35, 4 Kerne, 4 GB Arbeitsspeicher, 30 GB Platte (qcow2), Netzwerk `br0`, Debian-13-Installationsmedium eingelegt. Sie ist angelegt, aber noch nicht installiert und ausgeschaltet. Vorgesehener Ablauf: Debian minimal installieren, Schnappschuss „leer“ anlegen, NexOS-Pakete aus der APT-Quelle installieren, Archiv als Kopie bereitstellen (nicht direkt von der Entwicklungs-VM lesen), wiederherstellen und prüfen.
+
 1. Auf einer frischen, isolierten Test-VM Ziel und Sicherungsstand wählen und erst in einen geschützten Zwischenbereich wiederherstellen.
 2. Vorschau und Prüfung vor der Übernahme: Archiv lesbar, Schemaversion der Datenbank unterstützt, Systemschlüssel vorhanden, Pakete verfügbar.
 3. Dienste anhalten, Datenbank und Schlüssel **gemeinsam** übernehmen, alte Sitzungen verwerfen. Unterbrochene Aufträge nicht wiederholen (`RecoverJobs`).
