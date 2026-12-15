@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/gerrit117/nexos/internal/rbac"
@@ -210,7 +209,7 @@ const maxMessage = 300
 func clean(s string, max int) string {
 	out := make([]rune, 0, max)
 	for _, c := range s {
-		if unicode.IsControl(c) || c == utf8.RuneError {
+		if unsafeRune(c) || c == utf8.RuneError {
 			continue
 		}
 		if len(out) == max {

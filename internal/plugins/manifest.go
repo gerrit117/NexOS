@@ -154,13 +154,20 @@ func ParseManifest(data []byte, dirName, socketPrefix string) (*Manifest, error)
 	return &m, nil
 }
 
-// plainText: nicht leer, höchstens max Zeichen, keine Steuerzeichen.
+// unsafeRune: Steuerzeichen, unsichtbare Formatzeichen (Kategorie Cf, etwa Bidi-Umkehr
+// U+202E oder Nullbreite U+200B) sowie Zeilen- und Absatztrenner U+2028 und U+2029.
+func unsafeRune(c rune) bool {
+	return unicode.IsControl(c) || unicode.Is(unicode.Cf, c) || c == 0x2028 || c == 0x2029
+}
+
+// plainText: nicht leer, höchstens max Zeichen, keine Steuerzeichen und keine
+// unsichtbaren Formatzeichen.
 func plainText(s string, max int) bool {
 	if strings.TrimSpace(s) == "" || utf8.RuneCountInString(s) > max {
 		return false
 	}
 	for _, c := range s {
-		if unicode.IsControl(c) {
+		if unsafeRune(c) {
 			return false
 		}
 	}
