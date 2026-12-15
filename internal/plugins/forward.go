@@ -92,7 +92,9 @@ func (b *limitedBody) Close() error { return b.rc.Close() }
 //     werden nicht gepuffert und haben weder Größen- noch Zeitlimit; sie enden, sobald
 //     StillValid false meldet oder der Browser die Verbindung schließt.
 //   - Set-Cookie aus der Antwort wird verworfen: Ein Plugin darf keine Cookies setzen.
-//     Refresh wird ebenfalls verworfen ("0;url=..." würde fremde Adressen öffnen).
+//     Refresh wird ebenfalls verworfen ("0;url=..." würde fremde Adressen öffnen). Dasselbe
+//     gilt für Access-Control-*, Link, Content-Location, Clear-Site-Data,
+//     Strict-Transport-Security und Server-Timing (droppedResponseHeaders).
 //   - Location muss ein Pfad mit genau einem führenden "/" sein, ohne Host, Schema,
 //     Backslash, Steuerzeichen und Punktsegmente; Forward setzt Forwarding.Prefix davor.
 //     Alles andere (und mehrere oder leere Location-Header) beantwortet der Kern mit 502.
@@ -155,8 +157,7 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 		},
 		FlushInterval: -1,
 		ModifyResponse: func(resp *http.Response) error {
-			resp.Header.Del("Set-Cookie")
-			resp.Header.Del("Refresh")
+			dropResponseHeaders(resp.Header)
 			if vals := resp.Header.Values("Location"); len(vals) > 0 {
 				loc, ok := rewriteLocation(f.Prefix, vals[0])
 				if !ok || len(vals) > 1 {
@@ -217,6 +218,25 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 		ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelWarn),
 	}
 	rp.ServeHTTP(w, out)
+}
+
+// droppedResponseHeaders sind Antwort-Header, die der Kern nie weitergibt. Sperrliste, keine
+// Allowlist: Alles andere reicht er durch. Dazu kommt jeder Header mit dem Präfix
+// "Access-Control-": Ein Plugin darf keine Regeln für fremde Ursprünge (CORS) setzen.
+var droppedResponseHeaders = []string{
+	"Set-Cookie", "Refresh", "Link", "Content-Location", "Clear-Site-Data",
+	"Strict-Transport-Security", "Server-Timing",
+}
+
+func dropResponseHeaders(h http.Header) {
+	for _, k := range droppedResponseHeaders {
+		h.Del(k)
+	}
+	for k := range h {
+		if strings.HasPrefix(strings.ToLower(k), "access-control-") {
+			delete(h, k)
+		}
+	}
 }
 
 // rewriteLocation prüft die Location einer Plugin-Antwort und setzt das Präfix des Plugins davor.

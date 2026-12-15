@@ -64,7 +64,9 @@ Plugin namens `nav` würde mit einem solchen Pfad kollidieren.
   `Allow: POST` (auch ohne Anmeldung) und reicht sie nie an ein Plugin weiter.
 - Eine `Location` in der Antwort eines Plugins nimmt der Kern nur an, wenn sie ein Pfad mit genau
   einem führenden Schrägstrich ohne Punktsegmente ist. Er setzt das Präfix des Plugins davor.
-  Alles andere beantwortet er mit 502. `Refresh`-Header gibt er nie weiter.
+  Alles andere beantwortet er mit 502. Diese Antwort-Header gibt er nie weiter: `Set-Cookie`,
+  `Refresh`, `Access-Control-*`, `Link`, `Content-Location`, `Clear-Site-Data`,
+  `Strict-Transport-Security` und `Server-Timing` (Sperrliste, keine Allowlist).
 - Gleichzeitig offene Ereignisströme sind begrenzt: standardmäßig 8 je Plugin und 64 insgesamt.
   Darüber antwortet der Kern mit 429.
 - `GET /plugins/{name}/ui/{file...}` liefert Dateien des Oberflächenpakets eines aktiven Plugins,

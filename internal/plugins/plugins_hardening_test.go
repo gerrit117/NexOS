@@ -125,3 +125,41 @@ func TestScanAfterCloseDoesNothing(t *testing.T) {
 		t.Errorf("nach close sind %d plugins eingetragen, erwartet 0", n)
 	}
 }
+
+// Der Kern verwirft Antwort-Header, mit denen ein Plugin Browser, Cache oder Ursprung von
+// NexOS beeinflussen könnte. Das ist eine Sperrliste, keine Allowlist.
+func TestForwardDropsResponseHeaders(t *testing.T) {
+	for _, h := range []string{
+		"Set-Cookie", "Refresh",
+		"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Allow-Methods",
+		"Access-Control-Allow-Headers", "Access-Control-Expose-Headers", "Access-Control-Max-Age",
+		"Access-Control-Allow-Private-Network", "access-control-x-beliebig",
+		"Link", "Content-Location", "Clear-Site-Data", "Strict-Transport-Security", "Server-Timing",
+	} {
+		t.Run(h, func(t *testing.T) {
+			sock := startPlugin(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header()[h] = []string{"wert-vom-plugin"}
+				w.Header().Set("X-Vom-Plugin", "bleibt")
+				_, _ = io.WriteString(w, "ok")
+			}))
+			reg := newReg(t, Config{})
+			srv := front(t, reg, Plugin{Name: "beispiel", Socket: sock}, Forwarding{
+				UserID: 7, Username: "anna", Permissions: []string{"beispiel.read"}, Rest: "/", EscapedRest: "/",
+			})
+			res, err := http.Get(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("status %d, erwartet 200", res.StatusCode)
+			}
+			if v := res.Header.Values(h); len(v) != 0 {
+				t.Errorf("%s des plugins kam durch: %q", h, v)
+			}
+			if res.Header.Get("X-Vom-Plugin") != "bleibt" {
+				t.Errorf("harmloser header ging verloren: %v", res.Header)
+			}
+		})
+	}
+}
