@@ -147,3 +147,57 @@ Die Abnahme von Phase 3a in der ROADMAP ändert sich entsprechend: nicht „Test
 - Werden Eingaben in der virtuellen Shell aufgezeichnet?
 - Dürfen manuelle Plugins mit Manifest einen eigenen privilegierten Helfer mitbringen? Das ist gleichbedeutend mit root und braucht eine ausdrückliche Bestätigung.
 - Wer gibt die verlangten Rechte eines Plugins frei, und wo steht das im Rollenmodell?
+
+## Nachtrag 15. Dezember 2026: Docker als festes Plugin, Konten und Docker-Punkte
+
+Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Architektur aus den Punkten 1 bis 9 nicht ändert. Er legt fest, wie das erste Plugin ausgeliefert wird und wie Konten und Rechte zusammenspielen. Das Muster entspricht den Nachträgen in ADR 0001 und ADR 0004. Die Entscheidungen stammen vom Nutzer. Alles, was als Frage steht, ist **nicht entschieden**.
+
+### A. Docker als festes Plugin
+
+**Entschieden:**
+
+- Docker bleibt ein Plugin (`nexos-plugin-docker`, Punkt 6), ist aber **fester Bestandteil** von NexOS. Es wird mit ausgeliefert, kommt über ein eigenes APT-Paket und ist jederzeit per `apt` aktualisierbar.
+- Das Verhalten soll dem von Unraid entsprechen (Beschreibung des Nutzers, Unraid hier nicht geprüft): Docker lässt sich in der Oberfläche **abschalten, aber nicht entfernen**.
+- Das APT-Paket lässt sich theoretisch entfernen (ADR 0006, Punkt 1: NexOS steht `apt` nicht im Weg). Dann verschwindet Docker nicht aus der Oberfläche. Die Kategorie bzw. Unterseite Docker zeigt einen deklarierten Hinweis „nicht installiert“.
+
+**Stand der Umsetzung (Branch `feat/plugin-core-backend`, noch nicht in `main`):** Für ein Plugin ohne Manifest liefert `load` in `internal/plugins/registry.go` nichts zurück. Das Plugin erscheint dann nirgends, einen Hinweis „nicht installiert“ gibt es dort nicht. Ob die Seite „Erweiterungen“ das anders behandelt, ist nicht geprüft.
+
+**Offene Fragen (nicht entschieden):**
+
+1. **Gespeicherte `docker.*`-Rechte beim Deaktivieren: behalten oder entfernen?** Das Problem im Branch `feat/plugin-core-backend`: Ein aktives Plugin trägt seine Rechte in `rbac` ein (`SetPlugin`). Ein deaktiviertes, fehlerhaftes oder inkompatibles Plugin nimmt sie wieder heraus (`RemovePlugin`). Danach kennt `rbac.Known` die `docker.*`-Rechte nicht mehr. `PUT /api/v1/users/{id}/access` prüft die Rechteliste mit `validPerms` und lehnt unbekannte Rechte mit 400 („unbekanntes recht“) ab (`internal/api/server.go`). Folge: Ein Benutzer mit gespeicherten `docker.*`-Rechten lässt sich bei abgeschaltetem Docker nicht mehr speichern, wenn die Anfrage diese Rechte enthält. Das gilt auch, wenn nur ein anderes Recht geändert werden soll. Lässt man die Rechte aus der Anfrage weg, gehen sie womöglich verloren. Ob die Anfrage die gesamte Liste ersetzt, ob die Oberfläche die Liste vollständig sendet und was beim Lesen mit den gespeicherten Rechten eines inaktiven Plugins geschieht, ist **nicht geprüft**.
+2. **Herkunft statt fester Liste?** Die Liste `verified = {docker, proxy}` steht im Code von `nexos-web` (`internal/plugins/registry.go`). Laut Kommentar dort entscheidet bis zur Prüfung über das signierte Repository (ADR 0005) allein der Name. Soll die Herkunft stattdessen aus `dpkg` kommen? Das hängt an der offenen Frage zur `dpkg`-Datenbank (Punkt 2, ADR 0006 Punkt 4). Auch der Hinweis „nicht installiert“ braucht eine Quelle für den Namen, wenn kein Manifest da ist.
+3. **Versionsgrenzen zwischen `nexos-web` und den Plugin-Paketen.** Ohne `Depends` und `Breaks` über die Schnittstellenversion (`apiVersion`) steht ein Teil-Update, bei dem nur `nexos-web` oder nur das Plugin neuer ist, auf „inkompatibel“. Wie die Grenzen gesetzt werden (in ADR 0006 stehen Platzhalter `<X>` und `<Y>`), ist offen.
+4. **Paketskripte.** Nach dem Auspacken soll `nexos-web` ein SIGHUP bekommen (Manifest neu lesen, Punkt 2) und die Unit des Plugins neu starten. Welche Skripte dafür nötig sind und wie sie zu ADR 0006 passen (so wenige Maintainer-Skripte wie möglich, keine Hooks, die Installationen blockieren), ist offen.
+5. **Audit weitergeleiteter schreibender Anfragen.** `nexos-web` reicht Anfragen unter `/api/v1/plugins/<name>/…` weiter (Punkt 2). Wer protokolliert schreibende Anfragen: der Kern bei der Weiterleitung, das Plugin oder beide (wie bei Broker-Journal und Audit-Tabelle in ADR 0002)? Welche Angaben gehören in den Eintrag?
+6. **Wie wird Docker „mit ausgeliefert“?** ADR 0006 sagt, das Metapaket `nexos` enthalte nur den Kern, Erweiterungen kämen über `Recommends` oder `Suggests`. Ob Docker als fester Bestandteil eine Abhängigkeit des Metapakets wird, ist offen.
+7. **Name des Rechts.** Der Nutzer nennt `docker.admin`, die Punkte 3 und 6 oben `docker.expert`. Ist es dasselbe Recht, und welcher Name gilt?
+
+Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
+
+### B. Konten
+
+**Entschieden:**
+
+- **NexOS-Benutzer und Linux-Benutzer sind getrennt.** Es gibt keine PAM-Anmeldung: Die Anmeldung an der Weboberfläche prüft nie ein Linux-Passwort.
+- **Admin ist nicht root.** Das entspricht `SICHERHEIT.md` §3.4: Admin-Rechte in der Weboberfläche bedeuten keinen root-Zugang zu Linux.
+- **Gefährliche Aktionen** laufen über eigene Rechte wie `docker.admin`, über den Broker (bei Plugins über deren eigenen Helfer, Punkt 4) und mit Audit-Eintrag.
+- **Zuordnung zu Linux-Konten (später):** Eine optionale Zuordnung von NexOS-Benutzern zu Linux-Benutzern oder -Gruppen kommt später für Dateifreigaben (SMB, NFS). Sie ist ein Zuordnungsfeld, **kein Login**.
+- **Host-Terminal (später):** Die root-Shell im Browser bekommt ein eigenes Recht mit erneuter Passworteingabe und Audit.
+- **Signiertes Sitzungs-Token im Broker:** Die Prüfung bleibt die Ausbaustufe aus ADR 0002 (Punkt 4).
+- **Abgrenzung zu Unraid:** Dort ist der Web-Login das Linux-Konto `root`. In NexOS ist er das nicht.
+
+**Offene Frage (nicht entschieden):** Ist das Host-Terminal dieselbe Funktion wie die virtuelle Shell aus Punkt 8 mit dem Recht `system.shell.use`, oder eine eigene? Punkt 8 verlangt Passwort und Zwei-Faktor-Code. Der Nutzer nennt hier die erneute Passworteingabe.
+
+### C. Docker-Punkte
+
+**Entschieden:**
+
+- **Podman und Kiri sind verworfen.**
+- Die Checkbox „Privilegiert“ im Assistenten hängt am Recht `docker.admin`.
+- Compose-Dateien mit `privileged: true` werden gegen die Richtlinie geprüft. Es gilt dieselbe Richtlinie für zulässige Container wie im Assistenten (Punkt 6).
+
+## Folgen des Nachtrags
+
+- Auf der Seite „Erweiterungen“ braucht ein festes Plugin einen Zustand „nicht installiert“, der nicht aus dem Manifest kommt.
+- Ob die Rechte eines abgeschalteten Plugins gespeichert bleiben (Frage 1), muss vor dem Docker-Plugin entschieden sein, weil sonst das Speichern von Benutzern scheitert.
+- `SICHERHEIT.md` bekommt bei den Abschnitten zu Plugins und Docker auch die Regeln zu Konten (Abschnitt B). Das ist hier noch nicht umgesetzt.
