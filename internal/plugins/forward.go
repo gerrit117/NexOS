@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -19,12 +20,18 @@ const (
 	maxResponseBytes = 8 << 20
 	maxRequestBytes  = 8 << 20
 	streamRecheck    = 25 * time.Second
+	// Standardgrenzen für gleichzeitig offene Ereignisströme.
+	maxStreamsTotal     = 64
+	maxStreamsPerPlugin = 8
 )
 
 var (
 	errTimeout  = errors.New("zeitlimit überschritten")
 	errRevoked  = errors.New("sitzung oder recht beendet")
 	errTooLarge = errors.New("antwort zu groß")
+
+	errBadLocation    = errors.New("location des plugins liegt außerhalb seines namensraums")
+	errTooManyStreams = errors.New("zu viele offene ereignisströme")
 )
 
 // Forwarding beschreibt eine Weiterleitung. Der Aufrufer hat Sitzung, Recht und CSRF-Schutz
@@ -36,6 +43,9 @@ type Forwarding struct {
 	Permissions []string // nur Rechte im Namensraum des Plugins
 	Rest        string   // Pfad ohne Präfix, beginnt mit "/"
 	EscapedRest string   // dieselbe Angabe in der Schreibweise der Anfrage
+	// Prefix ist der Pfad des Plugins im Kern, z. B. "/api/v1/plugins/beispiel". Eine Location
+	// des Plugins darf nur ein Pfad im eigenen Namensraum sein; Forward setzt Prefix davor.
+	Prefix string
 	// StillValid wird bei Ereignisströmen regelmäßig gefragt; false beendet den Strom.
 	StillValid func() bool
 }
@@ -82,6 +92,12 @@ func (b *limitedBody) Close() error { return b.rc.Close() }
 //     werden nicht gepuffert und haben weder Größen- noch Zeitlimit; sie enden, sobald
 //     StillValid false meldet oder der Browser die Verbindung schließt.
 //   - Set-Cookie aus der Antwort wird verworfen: Ein Plugin darf keine Cookies setzen.
+//     Refresh wird ebenfalls verworfen ("0;url=..." würde fremde Adressen öffnen).
+//   - Location muss ein Pfad mit genau einem führenden "/" sein, ohne Host, Schema,
+//     Backslash, Steuerzeichen und Punktsegmente; Forward setzt Forwarding.Prefix davor.
+//     Alles andere (und mehrere oder leere Location-Header) beantwortet der Kern mit 502.
+//   - Gleichzeitig offene Ereignisströme sind je Plugin und insgesamt begrenzt
+//     (Standard 8 und 64); darüber antwortet der Kern mit 429.
 func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f Forwarding) {
 	if req.Header.Get("Upgrade") != "" {
 		writeErr(w, http.StatusBadRequest, "verbindungs-upgrades werden nicht weitergereicht")
@@ -100,6 +116,13 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 	socket := p.Socket
 	userID := strconv.FormatInt(f.UserID, 10)
 	perms := strings.Join(f.Permissions, ",")
+
+	held := false // dieser Aufruf hält einen Platz für einen Ereignisstrom
+	defer func() {
+		if held {
+			r.releaseStream(p.Name)
+		}
+	}()
 
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -133,12 +156,24 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 		FlushInterval: -1,
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
+			resp.Header.Del("Refresh")
+			if vals := resp.Header.Values("Location"); len(vals) > 0 {
+				loc, ok := rewriteLocation(f.Prefix, vals[0])
+				if !ok || len(vals) > 1 {
+					return errBadLocation
+				}
+				resp.Header.Set("Location", loc)
+			}
 			// Die Antwort läuft im Ursprung von NexOS. Was das Plugin an Sicherheitsheadern
 			// mitgibt, zählt nicht: Der Kern setzt sie selbst, damit eine Seite des Plugins
 			// keine Skripte ausführt.
 			resp.Header.Set("X-Content-Type-Options", "nosniff")
 			resp.Header.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 			if isStream(resp.Header.Get("Content-Type")) {
+				if !r.acquireStream(p.Name) {
+					return errTooManyStreams
+				}
+				held = true
 				timer.Stop()
 				// Der Schreib-Timeout des Servers (60 s) gilt für den offenen Strom nicht.
 				_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
@@ -164,6 +199,10 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 				writeErr(w, http.StatusGatewayTimeout, "das plugin hat nicht rechtzeitig geantwortet")
 			case errors.Is(cause, errRevoked):
 				writeErr(w, http.StatusUnauthorized, "sitzung oder berechtigung beendet")
+			case errors.Is(err, errBadLocation):
+				writeErr(w, http.StatusBadGateway, "die weiterleitung des plugins ist ungültig")
+			case errors.Is(err, errTooManyStreams):
+				writeErr(w, http.StatusTooManyRequests, "zu viele offene ereignisströme")
 			case errors.Is(err, errTooLarge):
 				writeErr(w, http.StatusBadGateway, "die antwort des plugins ist zu groß")
 			case errors.Is(err, context.Canceled):
@@ -178,6 +217,54 @@ func (r *Registry) Forward(w http.ResponseWriter, req *http.Request, p Plugin, f
 		ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelWarn),
 	}
 	rp.ServeHTTP(w, out)
+}
+
+// rewriteLocation prüft die Location einer Plugin-Antwort und setzt das Präfix des Plugins davor.
+// Erlaubt ist nur ein Pfad mit genau einem führenden "/": kein Schema, kein Host, keine
+// Benutzerangabe, kein Backslash (Browser lesen ihn als "/"), keine Steuerzeichen und keine
+// Punktsegmente, auch nicht kodiert. Ohne Präfix wird alles abgelehnt.
+func rewriteLocation(prefix, loc string) (string, bool) {
+	prefix = strings.TrimSuffix(prefix, "/")
+	if prefix == "" || !strings.HasPrefix(loc, "/") || strings.HasPrefix(loc, "//") || strings.Contains(loc, "\\") {
+		return "", false
+	}
+	for _, c := range loc {
+		if c < 0x20 || c == 0x7f {
+			return "", false
+		}
+	}
+	u, err := url.Parse(loc)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil {
+		return "", false
+	}
+	for _, seg := range strings.Split(u.Path, "/") {
+		if seg == "." || seg == ".." {
+			return "", false
+		}
+	}
+	return prefix + loc, true
+}
+
+// acquireStream reserviert einen Platz für einen Ereignisstrom; false, wenn die Grenze je Plugin
+// oder insgesamt erreicht ist.
+func (r *Registry) acquireStream(name string) bool {
+	r.streamMu.Lock()
+	defer r.streamMu.Unlock()
+	if r.streamTotal >= r.maxStreams || r.streams[name] >= r.maxPerPlugin {
+		return false
+	}
+	r.streamTotal++
+	r.streams[name]++
+	return true
+}
+
+func (r *Registry) releaseStream(name string) {
+	r.streamMu.Lock()
+	defer r.streamMu.Unlock()
+	r.streamTotal--
+	if r.streams[name]--; r.streams[name] <= 0 {
+		delete(r.streams, name)
+	}
 }
 
 // watch prüft bei Ereignisströmen regelmäßig Sitzung und Recht, wie der Auftragsstrom.

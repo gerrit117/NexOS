@@ -84,21 +84,29 @@ type Config struct {
 	Timeout      time.Duration // Zeitlimit je Weiterleitung; 0 = 30 s
 	MaxResponse  int64         // größte Antwort in Bytes; 0 = 8 MiB
 	Recheck      time.Duration // Prüfabstand bei Ereignisströmen; 0 = 25 s
+	// Obergrenzen für gleichzeitig offene Ereignisströme (text/event-stream).
+	MaxStreams          int // insgesamt; 0 = 64
+	MaxStreamsPerPlugin int // je Plugin; 0 = 8
 }
 
 // Registry kennt alle Plugins und deren Zustand. Sie ist für gleichzeitigen Zugriff sicher.
 type Registry struct {
-	dir     string
-	prefix  string
-	store   StateStore
-	log     *slog.Logger
-	timeout time.Duration
-	maxResp int64
-	recheck time.Duration
-	opMu    sync.Mutex // serialisiert Scan, Aktivieren und Deaktivieren
-	closed  bool       // nach Close; nur unter opMu gelesen und geschrieben
-	mu      sync.RWMutex
-	items   map[string]*Plugin
+	dir          string
+	prefix       string
+	store        StateStore
+	log          *slog.Logger
+	timeout      time.Duration
+	maxResp      int64
+	recheck      time.Duration
+	streamMu     sync.Mutex     // schützt die drei Felder darunter
+	streams      map[string]int // offene Ereignisströme je Plugin
+	streamTotal  int
+	maxStreams   int
+	maxPerPlugin int
+	opMu         sync.Mutex // serialisiert Scan, Aktivieren und Deaktivieren
+	closed       bool       // nach Close; nur unter opMu gelesen und geschrieben
+	mu           sync.RWMutex
+	items        map[string]*Plugin
 }
 
 func New(cfg Config) *Registry {
@@ -127,6 +135,14 @@ func New(cfg Config) *Registry {
 	}
 	if r.recheck <= 0 {
 		r.recheck = streamRecheck
+	}
+	r.streams = map[string]int{}
+	r.maxStreams, r.maxPerPlugin = cfg.MaxStreams, cfg.MaxStreamsPerPlugin
+	if r.maxStreams <= 0 {
+		r.maxStreams = maxStreamsTotal
+	}
+	if r.maxPerPlugin <= 0 {
+		r.maxPerPlugin = maxStreamsPerPlugin
 	}
 	return r
 }
