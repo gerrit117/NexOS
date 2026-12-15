@@ -43,6 +43,9 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# @chown ist Teil von @privileged. Ohne diese Zeile scheitert chown() auf dem eigenen Socket
+# (-socket-group nexos-web) mit EPERM, und der Dienst startet nicht (auf nexos-dev geprüft).
+SystemCallFilter=@chown
 SystemCallErrorNumber=EPERM
 UMask=0077
 
