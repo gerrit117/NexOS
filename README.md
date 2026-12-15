@@ -14,6 +14,7 @@ Selbst gehostete All-in-One-Serverplattform auf Linux-Basis.
 | `docs/infra/INFRA.md` | Testumgebung, Unraid-Host, VM, Stolpersteine |
 | `docs/SICHERHEIT.md` | Rechte- und Sicherheitsmodell |
 | `docs/ENTWICKLUNG.md` | Bauen, Testen, Paket erstellen |
+| `docs/API.md` | Schnittstellen des Plugin-Kerns und der Navigation |
 | `docs/adr/` | Feste Architekturentscheidungen |
 | `docs/nexos-abgleich.md` | Abgleich der beiden Ursprungspläne |
 | `docs/design-reference/` | Interaktive Designreferenz (HTML) |

@@ -157,6 +157,12 @@ var migrations = []string{
 	 CREATE INDEX IF NOT EXISTS notifications_resolved ON notifications(resolved_at);`,
 	// 7: Nur die Auswahl, niemals das Archivpasswort oder einen Zeitplan.
 	`CREATE TABLE backup_profiles (name TEXT PRIMARY KEY, selection TEXT NOT NULL);`,
+	// 8: Aktivierung der Plugins (ADR 0009). Kein Eintrag = Standard aus dem Code.
+	`CREATE TABLE plugin_state (
+		name       TEXT PRIMARY KEY,
+		enabled    INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	 );`,
 }
 
 func migrate(db *sql.DB) error {
