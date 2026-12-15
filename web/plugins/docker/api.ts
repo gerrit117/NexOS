@@ -1,9 +1,22 @@
 // Lesender Zugriff auf die Schnittstelle des Plugins. Es gibt bewusst nur GET.
 
 export class PluginApiError extends Error {
-  constructor(public status: number, message: string) {
+  status: number;
+  retryAfterMs?: number;
+  constructor(status: number, message: string, retryAfterMs?: number) {
     super(message);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+// Retry-After als Sekunden oder als HTTP-Datum. Ungültige Angaben ergeben undefined.
+export function parseRetryAfter(v: string | null, now = Date.now()): number | undefined {
+  if (!v) return undefined;
+  const t = v.trim();
+  if (/^\d+$/.test(t)) return Number(t) * 1000;
+  const d = Date.parse(t);
+  return Number.isNaN(d) ? undefined : Math.max(0, d - now);
 }
 
 function nice(msg: string): string {
@@ -37,7 +50,8 @@ export async function get<T>(apiBase: string, path: string, signal?: AbortSignal
         : typeof data?.error === 'string' && data.error
           ? data.error
           : `Fehler ${res.status}`;
-    throw new PluginApiError(res.status, nice(msg));
+    const retry = res.status === 429 ? parseRetryAfter(res.headers.get('Retry-After')) : undefined;
+    throw new PluginApiError(res.status, nice(msg), retry);
   }
   return data as T;
 }

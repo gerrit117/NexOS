@@ -1,6 +1,7 @@
 <script lang='ts'>
   import { get, PluginApiError } from './api';
   import { clampPercent, formatBytes, formatDate, formatPercent, maskEnv, portText, stateInfo } from './format';
+  import { browserPollerDeps, startPoller } from './poller';
   import type { ContainerInfo, Logs, Stats } from './types';
 
   let { apiBase, id, onback }: { apiBase: string; id: string; onback: () => void } = $props();
@@ -41,7 +42,8 @@
     return () => ac.abort();
   });
 
-  // Auslastung nur für laufende Container, alle 5 Sekunden. Beim Verlassen der Seite endet die Abfrage.
+  // Auslastung nur für laufende Container (S1): setTimeout-Kette ohne Überlappung, Zeitlimit je Anfrage,
+  // Pause bei verstecktem Tab, Ende bei 401/403, bei 429 Warten nach Retry-After. Siehe poller.ts.
   $effect(() => {
     const base = apiBase;
     const cid = id;
@@ -51,21 +53,19 @@
       statsError = '';
       return;
     }
-    const ac = new AbortController();
-    const run = async () => {
-      try {
-        stats = await get<Stats>(base, `/containers/${encodeURIComponent(cid)}/stats`, ac.signal);
+    return startPoller({
+      intervalMs: 5000,
+      timeoutMs: 4000,
+      deps: browserPollerDeps(),
+      request: async (signal) => {
+        stats = await get<Stats>(base, `/containers/${encodeURIComponent(cid)}/stats`, signal);
         statsError = '';
-      } catch (e) {
-        if (!ac.signal.aborted) statsError = msg(e, 'Die Auslastung konnte nicht geladen werden.');
-      }
-    };
-    run();
-    const timer = setInterval(run, 5000);
-    return () => {
-      ac.abort();
-      clearInterval(timer);
-    };
+      },
+      onerror: (e) => {
+        statsError = msg(e, 'Die Auslastung konnte nicht geladen werden.');
+      },
+      onstop: () => {},
+    });
   });
 
   $effect(() => {
