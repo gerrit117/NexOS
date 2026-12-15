@@ -14,14 +14,36 @@ import (
 // maxInspectFanout begrenzt, für wie viele Container die Neustartrichtlinie nachgeladen wird.
 const maxInspectFanout = 200
 
-var secretWords = []string{"PASSWORD", "SECRET", "TOKEN", "KEY", "PASS"}
+var secretWords = []string{
+	"PASSWORD", "SECRET", "TOKEN", "KEY", "PASS",
+	"CRED", "AUTH", "PRIVATE", "COOKIE", "SESSION", "SIGNATURE", "SALT", "CERT",
+}
 
 // urlHasCredentials erkennt URLs mit Zugangsdaten: scheme://nutzer:passwort@host (auch mit "/" im
 // Passwort) und scheme://token@host. Ein "@" erst im Pfad (https://host/pfad@x) zählt nicht.
+// Ohne Schema zählt benutzer:passwort@host ebenfalls, eine reine E-Mail-Adresse nicht.
 func urlHasCredentials(v string) bool {
 	_, rest, ok := strings.Cut(v, "://")
 	if !ok {
-		return false
+		at := strings.LastIndex(v, "@")
+		if at <= 0 {
+			return false
+		}
+		userinfo := v[:at]
+		if strings.ContainsAny(userinfo, " \t\r\n") {
+			return false
+		}
+		colon := strings.Index(userinfo, ":")
+		if colon <= 0 {
+			return false
+		}
+		// Schemata ohne Authority (mailto:anna@host) tragen kein Passwort.
+		switch strings.ToLower(userinfo[:colon]) {
+		case "mailto", "sip", "sips", "xmpp", "tel", "urn":
+			return false
+		}
+		slash := strings.Index(userinfo, "/")
+		return slash < 0 || colon < slash
 	}
 	at := strings.LastIndex(rest, "@")
 	if at <= 0 {
