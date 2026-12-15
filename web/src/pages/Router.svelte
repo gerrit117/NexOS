@@ -127,8 +127,14 @@
     <div class="panelhead"><h2>{configured ? 'Neu einrichten' : 'Einrichten'}</h2></div>
     <div class="panelbody">
       <p class="tiny muted">1. Adresse eingeben und Fingerabdruck abrufen</p>
-      <label>IP-Adresse <input bind:value={addr} oninput={resetProbe} placeholder="z. B. 192.168.178.1 oder fd00::1" autocomplete="off" /></label>
-      <label>Port <input type="number" min="1" max="65535" bind:value={port} oninput={resetProbe} /></label>
+      <div class="field">
+        <label for="rt-addr">IP-Adresse</label>
+        <input id="rt-addr" class="input" bind:value={addr} oninput={resetProbe} placeholder="z. B. 192.168.178.1 oder fd00::1" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="rt-port">Port</label>
+        <input id="rt-port" class="input" type="number" min="1" max="65535" bind:value={port} oninput={resetProbe} />
+      </div>
       <button class="btn" type="button" disabled={busy || !addr.trim()} onclick={doProbe}>Fingerabdruck abrufen</button>
 
       {#if probe}
@@ -140,12 +146,18 @@
           {/if}
           <dt>Gültig bis</dt><dd>{dateTime(new Date(probe.not_after * 1000).toISOString())}</dd>
         </dl>
-        <label><input type="checkbox" bind:checked={confirmed} /> Der Fingerabdruck stimmt mit dem meines Routers überein.</label>
+        <label class="check"><input type="checkbox" bind:checked={confirmed} /> Der Fingerabdruck stimmt mit dem meines Routers überein.</label>
 
         {#if confirmed}
           <p class="tiny muted">3. Zugangsdaten eintragen</p>
-          <label>Benutzer <input bind:value={username} autocomplete="off" /></label>
-          <label>Passwort <input type="password" bind:value={password} autocomplete="new-password" /></label>
+          <div class="field">
+            <label for="rt-user">Benutzer</label>
+            <input id="rt-user" class="input" bind:value={username} autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="rt-pass">Passwort</label>
+            <input id="rt-pass" class="input" type="password" bind:value={password} autocomplete="new-password" />
+          </div>
           <button class="btn" type="button" disabled={busy || !username.trim() || !password} onclick={save}>Prüfen und speichern</button>
           <p class="tiny muted">Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.</p>
         {/if}

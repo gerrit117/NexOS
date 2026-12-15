@@ -27,6 +27,11 @@ type Report func(progress int, msg string)
 // Func ist die Arbeit eines Auftrags. Sie muss ctx beachten (Abbruch).
 type Func func(ctx context.Context, report Report) error
 
+type task struct {
+	id  int64
+	run Func
+}
+
 // Event beschreibt eine Änderung an einem Auftrag.
 type Event struct {
 	Job store.Job `json:"job"`
@@ -49,7 +54,7 @@ type Runner struct {
 	funcs      map[string]Func
 	cancel     map[int64]context.CancelFunc
 	subs       map[chan Event]struct{}
-	queue      chan int64
+	queue      chan task
 	ctx        context.Context
 	stop       context.CancelFunc
 	wg         sync.WaitGroup
@@ -65,7 +70,7 @@ func New(st *store.Store, log *slog.Logger, workers int) *Runner {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	r := &Runner{st: st, log: log, funcs: map[string]Func{}, cancel: map[int64]context.CancelFunc{},
-		subs: map[chan Event]struct{}{}, queue: make(chan int64, 256), ctx: ctx, stop: stop}
+		subs: map[chan Event]struct{}{}, queue: make(chan task, 256), ctx: ctx, stop: stop}
 	for i := 0; i < workers; i++ {
 		r.wg.Add(1)
 		go r.worker()
@@ -84,13 +89,20 @@ func (r *Runner) Register(kind string, f Func) {
 // Bei ErrQueueFull wird die ID des (als failed angelegten) Auftrags mitgeliefert.
 func (r *Runner) Submit(ctx context.Context, kind string, userID int64) (int64, error) {
 	r.mu.Lock()
-	_, ok := r.funcs[kind]
+	f := r.funcs[kind]
+	r.mu.Unlock()
+	return r.SubmitFunc(ctx, kind, userID, f)
+}
+
+// SubmitFunc bindet die Arbeit an genau diesen Auftrag. Die Parameter bleiben im Speicher.
+func (r *Runner) SubmitFunc(ctx context.Context, kind string, userID int64, f Func) (int64, error) {
+	r.mu.Lock()
 	closed := r.closed
 	r.mu.Unlock()
 	if closed {
 		return 0, ErrClosed
 	}
-	if !ok {
+	if f == nil {
 		return 0, fmt.Errorf("%w: %s", ErrUnknownKind, kind)
 	}
 	id, err := r.st.CreateJob(ctx, kind, userID)
@@ -105,7 +117,7 @@ func (r *Runner) Submit(ctx context.Context, kind string, userID int64) (int64, 
 		return 0, ErrClosed
 	default:
 		select {
-		case r.queue <- id:
+		case r.queue <- task{id, f}:
 			r.mu.Unlock()
 		default:
 			r.mu.Unlock()
@@ -181,8 +193,8 @@ func (r *Runner) Close() {
 	r.wg.Wait()
 	for {
 		select {
-		case id := <-r.queue:
-			r.finish(id, store.JobFailed, "beim herunterfahren verworfen")
+		case t := <-r.queue:
+			r.finish(t.id, store.JobFailed, "beim herunterfahren verworfen")
 		default:
 			return
 		}
@@ -221,13 +233,13 @@ func (r *Runner) worker() {
 		select {
 		case <-r.ctx.Done():
 			return
-		case id := <-r.queue:
-			r.run(id)
+		case t := <-r.queue:
+			r.run(t.id, t.run)
 		}
 	}
 }
 
-func (r *Runner) run(id int64) {
+func (r *Runner) run(id int64, f Func) {
 	bg := context.Background()
 
 	// Erst abbrechbar machen, dann starten: ein Abbruch kann nicht mehr verloren gehen.
@@ -257,9 +269,6 @@ func (r *Runner) run(id int64) {
 		r.finishCtx(id, ctx, false, nil)
 		return
 	}
-	r.mu.Lock()
-	f := r.funcs[j.Kind]
-	r.mu.Unlock()
 	r.emit(id)
 
 	// Drosselung: schnelle Aufträge dürfen nicht für jede Meldung schreiben und senden.

@@ -7,6 +7,7 @@
   import Jobs from '../pages/Jobs.svelte';
   import Notifications from '../pages/Notifications.svelte';
   import Users from '../pages/Users.svelte';
+  import Backups from '../pages/Backups.svelte';
   import Profile from '../pages/Profile.svelte';
   import Settings from '../pages/Settings.svelte';
 
@@ -19,6 +20,7 @@
       { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
       { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
       { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
+      { id: 'backups', label: 'Sicherung', show: me.isAdmin },
       { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
       { id: 'profile', label: 'Profil', show: true },
     ].filter((r) => r.show),
@@ -73,7 +75,7 @@
 
   <div class="main">
     <header class="topbar">
-      <div class="breadcrumb">NexOS / <strong>{current.label}</strong></div>
+      <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
       <div class="actions">
         {#if canNotify}
           {@const s = notifications.summary}
@@ -110,6 +112,8 @@
         <Audit {me} onunauthorized={onlogout} />
       {:else if current.id === 'users'}
         <Users {me} onunauthorized={onlogout} />
+      {:else if current.id === 'backups'}
+        <Backups {me} onunauthorized={onlogout} />
       {:else if current.id === 'settings'}
         <Settings {me} onunauthorized={onlogout} />
       {:else}

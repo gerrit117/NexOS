@@ -20,6 +20,7 @@ import (
 
 	"github.com/gerrit117/nexos/internal/api"
 	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/backup"
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/notify"
@@ -107,8 +108,16 @@ func run(log *slog.Logger, listen, stateDir string) error {
 		ui = nil
 	}
 
+	stateAbs, err := filepath.Abs(stateDir)
+	if err != nil {
+		return err
+	}
+	backups := &backup.Service{State: stateAbs, Data: "/srv/nexos-data", Targets: "/var/lib/nexos-backups", Log: log}
+	backups.Cleanup() // Abbild nach hartem Abbruch (Absturz, Stromausfall) entfernen
+
 	srv := api.New(api.Config{
-		Store: st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
+		Backup: backups,
+		Store:  st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
 		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner, Notify: notifier,
 	})
 

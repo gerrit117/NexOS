@@ -1,4 +1,4 @@
-VERSION ?= 0.2.0
+VERSION ?= 0.2.1
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>
@@ -45,6 +45,7 @@ deb: test bin
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
 		"Depends: adduser, systemd" \
+		"Recommends: restic" \
 		"Section: admin" \
 		"Priority: optional" \
 		"Description: NexOS Weboberfläche und API" \
@@ -62,7 +63,7 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: nexos-web (>= $(VERSION)), systemd" \
+		"Depends: nexos-web (>= $(SPLIT)), systemd" \
 		"Replaces: nexos-web (<< $(SPLIT))" \
 		"Breaks: nexos-web (<< $(SPLIT))" \
 		"Section: admin" \

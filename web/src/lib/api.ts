@@ -166,6 +166,17 @@ export const JOB_STATE: Record<string, { label: string; badge: string }> = {
 export const jobDone = (j: Job) => j.state === 'done' || j.state === 'failed' || j.state === 'canceled';
 export const jobPct = (j: Job) => Math.max(0, Math.min(100, Math.round(j.progress)));
 
+// Sicherung: sources = "system", "tls", "packages" oder "data/<Ordner>"; exclude = "<Ordner>/<Muster>".
+export type BackupProfile = { name: string; sources: string[]; exclude: string[]; target: string };
+// free: freie Bytes, 0 = unbekannt; onSystemDisk: liegt auf dem Systemdatenträger;
+// marked: ein Admin hat das Ziel (Datei .nexos-target) für neue Archive freigegeben. Ein vorhandenes Archiv geht auch ohne.
+export type BackupTarget = { name: string; hasArchive: boolean; marked: boolean; free: number; onSystemDisk: boolean };
+export type BackupOptions = { data: string[]; targets: BackupTarget[]; available: boolean };
+// So kommt es vom Server: exclude (und sources) können null sein, die Seite macht beim Laden Listen daraus.
+export type BackupProfileWire = Omit<BackupProfile, 'sources' | 'exclude'> & { sources: string[] | null; exclude: string[] | null };
+export type BackupOverview = { profiles: BackupProfileWire[] | null; options: BackupOptions };
+export type BackupRun = { id: number };
+
 export type RouterStatus = {
   model: string;
   firmware: string;
