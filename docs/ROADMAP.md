@@ -51,6 +51,16 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | Noch offen in Phase 1 | Nichts mehr aus der Liste „Negativtests“ und „Benachrichtigungen“. Aus Phase 2b ist nichts mehr zur Abnahme offen |
 | Paketsignatur | bewusst in Phase 3 (signierte APT-Quelle), der Prototyp ist nur mit Prüfsumme versehen |
 
+## Richtungsentscheidungen (14.12.2026)
+
+- **apt statt Docker, wo es geht.** Dienste wie Valkey/Redis, SQL-Datenbanken, Whisper, Piper und cloudflared laufen nativ aus apt-Paketen; NexOS baut eine einheitliche Oberfläche darum. Updates kommen über apt.
+- **Rubrik NexAI** nutzt nur vorhandene Backend-Dienste (Whisper, Piper, Fish-Speech-Audio, Home-Assistant-Anbindung) mit eigener Oberfläche.
+- **Medien:** MediaManager und NexOS wachsen zusammen (Indexer-Integration ist vorhanden). Emby und Jellyfin bleiben vorerst Docker-Container.
+- **Cloud-Baustein** (Dateisync und Freigabe, kein Office-Ersatz, mit Paperless-ähnlicher Dokumentenablage): eigener Baustein mit getrennter Front- und Backend-Schicht. Nextcloud und Paperless-ngx haben nach unserer Recherche kein belegtes apt-Paket für Debian 13, daher keine direkte Einbindung.
+- **Plugin-System** kommt früh (Phase 3a), damit Funktionen nachgerüstet werden können.
+- **Testgerät:** Dell OptiPlex 7090. Kein Handinstallieren; wir warten auf ein fertiges ISO (Phase 9) und nehmen es als Ziel der ersten Beta.
+- Offen und nicht belegt: Emby-Details, Jellyfin-Lizenz, OIDC je App (Nextcloud, Paperless, Frigate), Jellyfin-SSO-Release für 12.x.
+
 ## Phasen
 
 | Phase | Inhalt | Abnahme |
@@ -60,6 +70,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **2** | Main-UI, Live-Monitoring, Benachrichtigungen | Cockpit zeigt echte Hostwerte, nicht Mockdaten |
 | **2b** | **FRITZ!Box über TR-064** | Hostliste, WAN-Status, Traffic und Portfreigaben lesend in der UI; Zugangsdaten verschlüsselt |
 | **3** | Paketierung, APT-Quelle, CI, Backup + getesteter Restore | Signiertes Testpaket installierbar; Restore auf frischer VM erfolgreich |
+| **3a** | **Plugin-/Erweiterungssystem** (`nexos-plugin-<name>`, ADR 0006): Manifest, Installation per apt, Rechte, Oberfläche-Einhängepunkte | Testplugin per apt installierbar, erscheint in der UI, lässt sich ohne Systemupdate aktualisieren und entfernen |
 | **4** | ZFS natif: Pools, Datasets, Snapshots, SMART, Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
@@ -67,9 +78,9 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **5c** | KVM/libvirt-Verwaltung | VM aus der NexOS-UI erstellen und starten |
 | **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
 | **6** | NexAI: Provider, Modelle, MCP, persistente Agenten | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
-| **7** | NexMedia: MediaManager-Fork + Jellyfin | Import, Anfrage, Genehmigung, Wiedergabe; genau ein Schreiber pro Datei |
+| **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
 | **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
-| **9** | Installer/ISO, Recovery-Medium, Security-Review | Neuinstallation und Recovery auf leerer Hardware |
+| **9** | Installer/ISO, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
 | **10** | Erste stabile Version | Abnahmekriterien bestanden, Patchprozess dokumentiert |
 
 ---
