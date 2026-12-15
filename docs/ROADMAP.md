@@ -59,9 +59,12 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 - **Cloud-Baustein** (Dateisync und Freigabe, kein Office-Ersatz, mit Paperless-ähnlicher Dokumentenablage): eigener Baustein mit getrennter Front- und Backend-Schicht. Nextcloud und Paperless-ngx haben nach unserer Recherche kein belegtes apt-Paket für Debian 13, daher keine direkte Einbindung.
 - **Plugin-System** kommt früh (Phase 3a), damit Funktionen nachgerüstet werden können.
 - **Testgerät:** Dell OptiPlex 7090. Kein Handinstallieren; wir warten auf ein fertiges ISO (Phase 9) und nehmen es als Ziel der ersten Beta.
+- Offen und nicht belegt: Emby-Details, Jellyfin-Lizenz, OIDC je App (Nextcloud, Paperless, Frigate), Jellyfin-SSO-Release für 12.x.
+
+## Richtungsentscheidungen (15.12.2026)
+
 - **KVM/QEMU (virtuelle Maschinen)** ist fester Bestandteil von NexOS (Nutzer, 15.12.2026). Entschieden ist nur das. Die Form (Plugin wie Docker oder Kern) ist offen, siehe „Phase 5c“ unten.
 - **Docker** bleibt ein Plugin, ist aber fester Bestandteil: wird mit ausgeliefert, kommt über ein eigenes APT-Paket und lässt sich in der Oberfläche abschalten, aber nicht entfernen (Nutzer, 15.12.2026; `docs/adr/0009-erweiterungen-und-plugin-schnittstelle.md`, Nachtrag).
-- Offen und nicht belegt: Emby-Details, Jellyfin-Lizenz, OIDC je App (Nextcloud, Paperless, Frigate), Jellyfin-SSO-Release für 12.x.
 
 ## Phasen
 

@@ -38,7 +38,7 @@ Pakete ohne Manifest ignoriert NexOS. Es sperrt sie nicht (ADR 0006, Punkt 1).
 
 ### 3. Rechte
 
-- Jedes Plugin deklariert seine Rechte im eigenen Namensraum (z. B. `docker.read`, `docker.manage`, `docker.expert`). Die Rechte erscheinen im Rollenmodell. Standard: nur Administratoren.
+- Jedes Plugin deklariert seine Rechte im eigenen Namensraum (z. B. `docker.read`, `docker.manage`, `docker.admin`). Die Rechte erscheinen im Rollenmodell. Standard: nur Administratoren.
 - Der Nutzer sieht vor dem Aktivieren, welche Rechte ein Plugin verlangt.
 - Ein Plugin kann **keine** Rechte des Kerns ändern und keine fremden Rechte vergeben.
 
@@ -73,7 +73,7 @@ Paket `nexos-plugin-docker`. Umsetzung in Schritten, jeder Schritt einzeln abneh
 
 - Standardmäßig **verboten:** `privileged`, zusätzliche Fähigkeiten, Host-PID- und Host-IPC-Modus, Mount des Docker-Sockets, Mount von `/`, `/etc`, `/root`, `/var/lib/nexos`, `/run/nexos`.
 - Mounts nur unter freigegebenen Wurzeln. Vorschlag: dieselben Datenordner, die NexOS schon für die Sicherung kennt, plus ein eigener Ordner für Anwendungsdaten.
-- Wer davon abweichen will, braucht das Recht `docker.expert`. Die Oberfläche warnt dann ausdrücklich, dass das Container-Root-Rechten auf dem Host nahekommt. Jede Abweichung wird protokolliert.
+- Wer davon abweichen will, braucht das Recht `docker.admin`. Die Oberfläche warnt dann ausdrücklich, dass das Container-Root-Rechten auf dem Host nahekommt. Jede Abweichung wird protokolliert.
 - Pull nur aus einer Liste erlaubter Registries. Standard: Docker Hub und `ghcr.io`. Weitere trägt der Nutzer selbst ein.
 
 **Image-Suche** (Netz nötig, deshalb nicht im Broker, der kein Netz hat): Sie läuft im unprivilegierten Plugin-Dienst. Der Pull selbst läuft über den Docker-Daemon. Die Schnittstellen der Dienste, die Suche in GitHub und Einschränkungen bei Anfragen sind **nicht geprüft**. Für GitHub ist offen, ob es eine öffentliche Suche nach Container-Images gibt. Das klärt ein Test auf `nexos-dev` vor Schritt 4.
@@ -170,9 +170,8 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 4. **Paketskripte.** Nach dem Auspacken soll `nexos-web` ein SIGHUP bekommen (Manifest neu lesen, Punkt 2) und die Unit des Plugins neu starten. Welche Skripte dafür nötig sind und wie sie zu ADR 0006 passen (so wenige Maintainer-Skripte wie möglich, keine Hooks, die Installationen blockieren), ist offen.
 5. **Audit weitergeleiteter schreibender Anfragen.** `nexos-web` reicht Anfragen unter `/api/v1/plugins/<name>/…` weiter (Punkt 2). Wer protokolliert schreibende Anfragen: der Kern bei der Weiterleitung, das Plugin oder beide (wie bei Broker-Journal und Audit-Tabelle in ADR 0002)? Welche Angaben gehören in den Eintrag?
 6. **Wie wird Docker „mit ausgeliefert“?** ADR 0006 sagt, das Metapaket `nexos` enthalte nur den Kern, Erweiterungen kämen über `Recommends` oder `Suggests`. Ob Docker als fester Bestandteil eine Abhängigkeit des Metapakets wird, ist offen.
-7. **Name des Rechts.** Der Nutzer nennt `docker.admin`, die Punkte 3 und 6 oben `docker.expert`. Ist es dasselbe Recht, und welcher Name gilt?
-
-Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
+7. **Wird `docker.admin` später feiner geteilt?** Der Name `docker.admin` ist entschieden (Abschnitt C). Offen ist nur, ob das Recht in Zukunft in mehrere Rechte zerlegt wird, zum Beispiel getrennt nach „privilegiert“ und nach Mounts außerhalb der freigegebenen Wurzeln (Punkt 6).
+8. Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
 
 ### B. Konten
 
