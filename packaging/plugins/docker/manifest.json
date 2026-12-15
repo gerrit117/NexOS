@@ -1,0 +1,15 @@
+{
+  "name": "docker",
+  "title": "Docker",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "permissions": [
+    { "id": "docker.read", "title": "Docker ansehen" }
+  ],
+  "socket": "/run/nexos/plugins/docker.sock",
+  "ui": {
+    "nav": [{ "label": "Docker", "path": "/docker" }],
+    "bundle": "ui/index.js",
+    "element": "nexos-plugin-docker"
+  }
+}
