@@ -73,13 +73,32 @@
     $host().dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { bubbles: true, composed: true }));
   }
 
+  // S4: Nach „Zurück“ kehrt der Fokus auf den Zeilen-Button des zuvor geöffneten Containers zurück.
+  let lastOpened = $state<string | null>(null);
+
   function open(c: Container) {
     selected = c.idFull || c.id;
+    lastOpened = selected;
   }
+
+  function back() {
+    selected = null;
+  }
+
+  $effect(() => {
+    if (selected !== null || lastOpened === null || phase !== 'ready') return;
+    const want = lastOpened;
+    const root = $host().shadowRoot;
+    const btn = Array.from(root?.querySelectorAll<HTMLButtonElement>('button[data-id]') ?? []).find((b) => b.dataset.id === want);
+    if (btn) {
+      btn.focus();
+      lastOpened = null;
+    }
+  });
 </script>
 
 {#if selected}
-  <ContainerDetail {apiBase} id={selected} onback={() => (selected = null)} onunauthorized={unauthorized} />
+  <ContainerDetail {apiBase} id={selected} onback={back} onunauthorized={unauthorized} />
 {:else}
   <div class='bar'>
     <div class='tabs' role='group' aria-label='Bereiche von Docker'>
@@ -201,7 +220,7 @@
           {#each containers as c (c.idFull || c.id)}
             {@const st = stateInfo(c.state)}
             <tr>
-              <td><button class='link' type='button' onclick={() => open(c)}>{c.name}</button></td>
+              <td><button class='link' type='button' data-id={c.idFull || c.id} onclick={() => open(c)}>{c.name}</button></td>
               <td class='mono'>{c.image}</td>
               <td><span class='badge {st.tone}'>{st.label}</span></td>
               <td>{c.status}</td>

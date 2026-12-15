@@ -25,6 +25,12 @@
   let logsError = $state('');
   let logsReload = $state(0);
 
+  // S4: Nach dem Öffnen liegt der Fokus auf „Zurück“.
+  let backButton = $state<HTMLButtonElement>();
+  $effect(() => {
+    backButton?.focus();
+  });
+
   const msg = (e: unknown, fallback: string) => {
     if (e instanceof PluginApiError && e.status === 401) onunauthorized();
     return e instanceof PluginApiError ? e.message : fallback;
@@ -103,7 +109,7 @@
 </script>
 
 <div class='bar start'>
-  <button class='btn' type='button' onclick={onback}>← Zurück zur Liste</button>
+  <button class='btn' type='button' bind:this={backButton} onclick={onback}>← Zurück zur Liste</button>
   <button class='btn' type='button' onclick={() => { reload++; logsReload++; }}>Aktualisieren</button>
 </div>
 
