@@ -59,11 +59,14 @@ Plugin namens `nav` würde mit einem solchen Pfad kollidieren.
   Sitzung und Recht; Admins dürfen immer, andere Benutzer brauchen mindestens ein Recht des
   Plugins. Ist das Plugin nicht aktiv, antwortet der Kern mit 503, bei fehlendem Recht mit 403,
   bei unbekanntem Plugin für Admins mit 404.
-- `enable` und `disable` sind unter `/api/v1/plugins/{name}/` für den Kern reserviert und werden
-  nie an ein Plugin weitergereicht.
+- `enable` und `disable` sind unter `/api/v1/plugins/{name}/` für den Kern reserviert, für alle
+  Methoden. Nur `POST` ist belegt; jede andere Methode beantwortet der Kern mit 405 und
+  `Allow: POST` (auch ohne Anmeldung) und reicht sie nie an ein Plugin weiter.
 - Eine `Location` in der Antwort eines Plugins nimmt der Kern nur an, wenn sie ein Pfad mit genau
   einem führenden Schrägstrich ohne Punktsegmente ist. Er setzt das Präfix des Plugins davor.
   Alles andere beantwortet er mit 502. `Refresh`-Header gibt er nie weiter.
 - Gleichzeitig offene Ereignisströme sind begrenzt: standardmäßig 8 je Plugin und 64 insgesamt.
   Darüber antwortet der Kern mit 429.
-- `GET /plugins/{name}/ui/{file...}` liefert Dateien des Oberflächenpakets eines aktiven Plugins.
+- `GET /plugins/{name}/ui/{file...}` liefert Dateien des Oberflächenpakets eines aktiven Plugins,
+  nur an Admins und Benutzer mit einem Recht des Plugins. Allen anderen antwortet der Kern mit 404,
+  genau wie bei einem unbekannten oder nicht aktiven Plugin.

@@ -115,6 +115,19 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/plugins/scan", s.perm(rbac.PluginsManage, s.handlePluginScan))
 	mux.Handle("POST /api/v1/plugins/{name}/enable", s.perm(rbac.PluginsManage, s.handlePluginEnable(true)))
 	mux.Handle("POST /api/v1/plugins/{name}/disable", s.perm(rbac.PluginsManage, s.handlePluginEnable(false)))
+	// enable und disable gehören dem Kern für alle Methoden: außer POST gilt 405 mit Allow: POST,
+	// nie die Weiterleitung. Muster ohne Methode wären mit den Weiterleitungen darunter
+	// mehrdeutig, deshalb je Methode eine Zeile (HEAD läuft über GET).
+	mux.Handle("GET /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("PUT /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("PATCH /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("DELETE /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("OPTIONS /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("GET /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("PUT /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("PATCH /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("DELETE /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("OPTIONS /api/v1/plugins/{name}/disable", reservedPOST())
 	mux.Handle("GET /api/v1/navigation", s.authed(s.handleNavigation))
 	mux.Handle("GET /plugins/{name}/ui/{file...}", s.authed(s.handlePluginUI))
 	mux.Handle("GET /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
@@ -136,6 +149,14 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/", s.static())
 	}
 	return securityHeaders(sameOrigin(mux))
+}
+
+// reservedPOST antwortet auf einem Pfad, der dem Kern gehört und nur POST kennt, mit 405.
+func reservedPOST() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "POST")
+		writeError(w, http.StatusMethodNotAllowed, "methode nicht erlaubt")
+	})
 }
 
 // ---------- Middleware ----------
