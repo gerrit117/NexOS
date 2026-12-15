@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,7 +16,8 @@ import (
 var ErrNotFound = errors.New("nicht gefunden")
 
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string // absoluter Pfad der Datenbankdatei
 }
 
 type User struct {
@@ -153,6 +155,8 @@ var migrations = []string{
 	 );
 	 CREATE UNIQUE INDEX IF NOT EXISTS notifications_active_key ON notifications(key) WHERE resolved_at = 0;
 	 CREATE INDEX IF NOT EXISTS notifications_resolved ON notifications(resolved_at);`,
+	// 7: Nur die Auswahl, niemals das Archivpasswort oder einen Zeitplan.
+	`CREATE TABLE backup_profiles (name TEXT PRIMARY KEY, selection TEXT NOT NULL);`,
 }
 
 func migrate(db *sql.DB) error {
@@ -196,7 +200,12 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, path: abs}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }

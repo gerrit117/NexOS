@@ -61,6 +61,20 @@ nicht existieren. Für einen erneuten manuellen Bau ist z. B. `make repo REPO=bu
    enthält nur `dists/` und `pool/`. Kein Pages-Deployment und keine Archivierung
    älterer Paketstände in diesem Schritt.
 
+## Sicherung einrichten und testen (ADR 0008)
+
+Die Seite „Sicherung“ sichert nur, was ein Admin ausdrücklich gewählt hat. Voraussetzung ist `restic` (das Paket `nexos-web` empfiehlt es, auf `nexos-dev` per `sudo apt install restic`).
+
+- **Ziele** sind Ordner unter `/var/lib/nexos-backups/`. `lokal` legt das Paket an. Ein weiteres Ziel richtet ein Admin als root ein, die Weboberfläche kann keins anlegen:
+  ```bash
+  sudo install -d -o nexos-web -g nexos-web -m 0700 /var/lib/nexos-backups/usb   # oder dort ein Laufwerk einhängen
+  sudo install -m 0600 -o nexos-web -g nexos-web /dev/null /var/lib/nexos-backups/usb/.nexos-target
+  ```
+  Die Datei `.nexos-target` gibt das Ziel für **neue** Archive frei. Bei einem Laufwerk erst einhängen, dann die Datei anlegen: Ein nicht eingehängtes Laufwerk ist sonst nur ein leerer Ordner auf der Systemplatte.
+- **Datenordner** liegen unter `/srv/nexos-data/<Ordner>` und müssen für den Benutzer `nexos-web` lesbar sein (der Dienst läuft ohne Rechte und sichert nur, was er lesen darf).
+- Das **Archivpasswort** wird nicht gespeichert und bei jedem Start eingegeben. Ohne das Passwort sind die Sicherungen nicht lesbar.
+- **Tests:** `go test ./internal/backup` prüft mit einer Restic-Attrappe. Die Tests mit echtem Restic laufen im selben Aufruf mit, wenn `/usr/bin/restic` vorhanden ist (Restic 0.18 aus Debian 13, dauert etwa 40 Sekunden), und überspringen sich sonst. Mit `-short` entfallen sie auch dann.
+
 ## Oberfläche im Browser prüfen
 
 Das selbstsignierte Zertifikat wird vom eingebauten Browser abgelehnt, und das bleibt auch so. Zur Prüfung dient die Vite-Vorschau, die dieselbe Sicherheitsrichtlinie sendet und `/api` an eine Testinstanz weiterleitet:

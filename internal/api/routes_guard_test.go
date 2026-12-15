@@ -49,6 +49,10 @@ var routeGuards = map[string]routeGuard{
 	"PUT /api/v1/fritzbox":                  {kindAdmin, ""},
 	"DELETE /api/v1/fritzbox":               {kindAdmin, ""},
 
+	"GET /api/v1/backups":                 {kindAdmin, ""},
+	"PUT /api/v1/backups/profile":         {kindAdmin, ""},
+	"DELETE /api/v1/backups/profile":      {kindAdmin, ""},
+	"POST /api/v1/backups/run":            {kindAdmin, ""},
 	"GET /api/v1/jobs":                    {kindPerm, rbac.JobsRead},
 	"GET /api/v1/jobs/events":             {kindPerm, rbac.JobsRead},
 	"GET /api/v1/jobs/{id}":               {kindPerm, rbac.JobsRead},

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/gerrit117/nexos/internal/auth"
+	"github.com/gerrit117/nexos/internal/backup"
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/notify"
@@ -32,6 +33,7 @@ import (
 const sessionCookie = "nexos_session"
 
 type Config struct {
+	Backup        *backup.Service
 	Store         *store.Store
 	SetupCodePath string
 	Web           fs.FS // darf nil sein (nur API)
@@ -95,6 +97,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/fritzbox/probe", s.admin(s.handleFritzboxProbe))
 	mux.Handle("PUT /api/v1/fritzbox", s.admin(s.handleFritzboxSet))
 	mux.Handle("DELETE /api/v1/fritzbox", s.admin(s.handleFritzboxDelete))
+	mux.Handle("GET /api/v1/backups", s.admin(s.handleBackups))
+	mux.Handle("PUT /api/v1/backups/profile", s.admin(s.handleBackupSave))
+	mux.Handle("DELETE /api/v1/backups/profile", s.admin(s.handleBackupDelete))
+	mux.Handle("POST /api/v1/backups/run", s.admin(s.handleBackupRun))
 	mux.Handle("GET /api/v1/jobs", s.perm(rbac.JobsRead, s.handleJobs))
 	mux.Handle("GET /api/v1/jobs/events", s.perm(rbac.JobsRead, s.handleJobEvents))
 	mux.Handle("GET /api/v1/jobs/{id}", s.perm(rbac.JobsRead, s.handleJob))

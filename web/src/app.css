@@ -246,3 +246,18 @@ details > summary { cursor: pointer; font-size: 12.5px; margin-top: 14px; color:
 .note-kv { grid-template-columns: 110px 1fr; }
 .notice-band { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 680px) { .note-kv { grid-template-columns: 1fr; } }
+
+/* Sicherung */
+.alert-warn { background: var(--nx-amberbg); color: var(--nx-amber); }
+.alert a { font-weight: 600; }
+.alert:focus-visible, .check input:focus-visible { outline: 2px solid var(--nx-accent); outline-offset: 2px; }
+.empty .btn { margin-top: 10px; }
+textarea.input { padding: 8px 12px; min-height: 72px; resize: vertical; font-family: var(--nx-mono); font-size: 12px; }
+.input[readonly] { background: var(--nx-side); }
+fieldset.group { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.group > legend { padding: 0; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+.group-body { display: flex; flex-direction: column; gap: 12px; }
+.subhead { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--nx-muted); }
+.src { display: flex; flex-direction: column; gap: 8px; }
+.nested { margin-left: 24px; }
+.row-actions { flex-wrap: wrap; }
