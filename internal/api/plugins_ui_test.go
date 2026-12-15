@@ -62,3 +62,56 @@ func TestPluginUIBundle(t *testing.T) {
 		}
 	}
 }
+
+// Das Bundle sehen nur Admins und Benutzer mit einem Recht im Namensraum des Plugins. Wer es
+// nicht sehen darf, bekommt dieselbe 404-Antwort wie bei einem unbekannten oder nicht
+// aktiven Plugin: Niemand erfährt, welche Plugins aktiv sind.
+func TestPluginUIVisibility(t *testing.T) {
+	e, admin := pluginEnv(t)
+	const bundle = "/plugins/beispiel/ui/index.js"
+	if code, _, _ := e.do("POST", "/api/v1/plugins/beispiel/enable", admin, map[string]any{}); code != http.StatusOK {
+		t.Fatalf("aktivieren: %d", code)
+	}
+	e.createUser(admin, "anna", "beispiel.read")
+	anna := e.login("anna", "passwort-fuer-anna")
+	e.createUser(admin, "bob", "plugins.read")
+	bob := e.login("bob", "passwort-fuer-bob")
+
+	if code, _, _ := getRaw(t, e, bundle, ""); code != http.StatusUnauthorized {
+		t.Errorf("anonym: erwartet 401, bekam %d", code)
+	}
+	codeNo, bodyNo, _ := getRaw(t, e, bundle, bob)
+	if codeNo != http.StatusNotFound {
+		t.Errorf("angemeldet ohne recht: erwartet 404, bekam %d %q", codeNo, bodyNo)
+	}
+	if strings.Contains(bodyNo, "export default") {
+		t.Errorf("angemeldet ohne recht: das bundle wurde ausgeliefert: %q", bodyNo)
+	}
+	if code, body, _ := getRaw(t, e, bundle, anna); code != http.StatusOK || !strings.Contains(body, "export default") {
+		t.Errorf("mit recht: erwartet 200 mit bundle, bekam %d %q", code, body)
+	}
+	if code, body, _ := getRaw(t, e, bundle, admin); code != http.StatusOK || !strings.Contains(body, "export default") {
+		t.Errorf("admin: erwartet 200 mit bundle, bekam %d %q", code, body)
+	}
+
+	// "gibt es nicht" und "ohne Recht" sind für Benutzer nicht zu unterscheiden.
+	codeGone, bodyGone, hdrGone := getRaw(t, e, "/plugins/gibtsnicht/ui/index.js", bob)
+	_, _, hdrNo := getRaw(t, e, bundle, bob)
+	if codeGone != http.StatusNotFound || bodyGone != bodyNo {
+		t.Errorf("unbekanntes plugin: %d %q, ohne recht: %d %q; erwartet gleiche antwort", codeGone, bodyGone, codeNo, bodyNo)
+	}
+	if hdrGone.Get("Content-Type") != hdrNo.Get("Content-Type") {
+		t.Errorf("content-type unterscheidet sich: %q und %q", hdrGone.Get("Content-Type"), hdrNo.Get("Content-Type"))
+	}
+
+	// deaktiviert: 404 für alle, auch für den Admin, mit demselben Text
+	if code, _, _ := e.do("POST", "/api/v1/plugins/beispiel/disable", admin, map[string]any{}); code != http.StatusOK {
+		t.Fatalf("deaktivieren: %d", code)
+	}
+	for name, c := range map[string]string{"admin": admin, "anna": anna, "bob": bob} {
+		code, body, _ := getRaw(t, e, bundle, c)
+		if code != http.StatusNotFound || body != bodyGone {
+			t.Errorf("deaktiviert (%s): erwartet 404 %q, bekam %d %q", name, bodyGone, code, body)
+		}
+	}
+}

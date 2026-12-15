@@ -10,15 +10,18 @@ import (
 )
 
 // handlePluginUI liefert das statische Bundle eines aktiven Plugins aus (ADR 0009, Punkt 6).
-// Nur angemeldete Benutzer bekommen es. os.Root hält jeden Zugriff im Ordner ui/: weder
+// Es bekommen nur Admins und Benutzer mit einem Recht im Namensraum des Plugins (wie bei
+// handleNavigation und handlePluginForward); allen anderen antwortet der Kern wie bei einem
+// unbekannten oder nicht aktiven Plugin mit 404. os.Root hält jeden Zugriff im Ordner ui/: weder
 // ".." noch ein Symlink führt hinaus. Punkt-Dateien und Ordner gibt es nicht.
-func (s *Server) handlePluginUI(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
+func (s *Server) handlePluginUI(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
 	reg := s.registry(w)
 	if reg == nil {
 		return
 	}
 	name := r.PathValue("name")
-	if _, ok := reg.Active(name); !ok {
+	p, ok := reg.Active(name)
+	if !ok || (!sub.IsAdmin && len(pluginPerms(sub, p)) == 0) {
 		writeError(w, http.StatusNotFound, "nicht gefunden")
 		return
 	}
