@@ -94,7 +94,7 @@
   const limit = (v: number | undefined, unit: (n: number) => string) => (!v || v <= 0 ? 'unbegrenzt' : unit(v));
 </script>
 
-<div class='bar'>
+<div class='bar start'>
   <button class='btn' type='button' onclick={onback}>← Zurück zur Liste</button>
   <button class='btn' type='button' onclick={() => { reload++; logsReload++; }}>Aktualisieren</button>
 </div>
@@ -110,7 +110,7 @@
 
 {#if detail && st}
   <section class='panel'>
-    <h2>{detail.name} <span class='badge {st.tone}'>{st.label}</span></h2>
+    <h2 class='detail-title'>{detail.name} <span class='badge {st.tone}'>{st.label}</span></h2>
     <dl class='kv'>
       <dt>Image</dt><dd>{detail.image}</dd>
       <dt>Kennung</dt><dd class='mono'>{detail.id}</dd>
@@ -247,37 +247,3 @@
   {/if}
 </section>
 
-<style>
-  :host { display: block; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-  .panel { background: var(--nx-panel, #fff); border: 1px solid var(--nx-line, #e2e7ec); border-radius: var(--nx-radius, 14px); padding: var(--nx-pad, 18px); margin-bottom: 14px; }
-  h2, h3 { margin: 0 0 10px; font-size: 1.05rem; }
-  h2 { font-size: 1.2rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .kv { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 18px; margin: 0; }
-  .kv dt { color: var(--nx-muted, #697584); }
-  .kv dd { margin: 0; overflow-wrap: anywhere; }
-  .mono { font-family: var(--nx-mono, ui-monospace, Menlo, monospace); font-size: 0.9em; }
-  .muted { color: var(--nx-muted, #697584); }
-  .small { font-size: 0.85em; margin: 8px 0 0; }
-  .list { margin: 0; padding-left: 18px; }
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 600; background: var(--nx-line, #e2e7ec); color: var(--nx-ink, #18222e); }
-  .badge.ok { background: var(--nx-soft, #e7f2eb); color: var(--nx-accent, #286854); }
-  .badge.warn { background: var(--nx-amberbg, #fff5e3); color: var(--nx-amber, #926117); }
-  .badge.bad { background: var(--nx-redbg, #fdecea); color: var(--nx-red, #b3261e); }
-  .meters { display: grid; gap: 14px; margin-bottom: 14px; }
-  .meter { height: 10px; border-radius: 99px; background: var(--nx-line, #e2e7ec); overflow: hidden; margin-top: 4px; }
-  .meter span { display: block; height: 100%; background: var(--nx-accent, #286854); }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--nx-line, #e2e7ec); vertical-align: top; }
-  th { color: var(--nx-muted, #697584); font-weight: 600; font-size: 0.85rem; }
-  .alert { background: var(--nx-redbg, #fdecea); color: var(--nx-red, #b3261e); border-radius: var(--nx-radius-sm, 8px); padding: 12px 14px; margin: 0 0 14px; }
-  .alert p { margin: 0 0 8px; }
-  .btn { min-height: var(--nx-tap, 44px); padding: 0 16px; border-radius: var(--nx-radius-sm, 8px); border: 1px solid var(--nx-line, #e2e7ec); background: var(--nx-panel, #fff); color: var(--nx-ink, #18222e); font: inherit; cursor: pointer; }
-  .btn:hover { border-color: var(--nx-accent, #286854); }
-  .btn:focus-visible, select:focus-visible, .log:focus-visible { outline: 2px solid var(--nx-accent, #286854); outline-offset: 2px; }
-  .tail { display: flex; align-items: center; gap: 8px; color: var(--nx-muted, #697584); }
-  select { min-height: 36px; border-radius: var(--nx-radius-sm, 8px); border: 1px solid var(--nx-line, #e2e7ec); background: var(--nx-panel, #fff); color: var(--nx-ink, #18222e); font: inherit; padding: 0 8px; }
-  .log { margin: 10px 0 0; max-height: 480px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--nx-bg, #f5f6f8); border: 1px solid var(--nx-line, #e2e7ec); border-radius: var(--nx-radius-sm, 8px); padding: 12px; font-family: var(--nx-mono, ui-monospace, Menlo, monospace); font-size: 0.85rem; }
-</style>

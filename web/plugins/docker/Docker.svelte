@@ -1,4 +1,8 @@
-<svelte:options customElement='nexos-plugin-docker' />
+<svelte:options customElement={{ tag: 'nexos-plugin-docker', extend: withStyles }} />
+
+<script lang='ts' module>
+  import { withStyles } from './shadowStyles';
+</script>
 
 <script lang='ts'>
   import { get, PluginApiError } from './api';
@@ -204,36 +208,3 @@
   {/if}
 {/snippet}
 
-<style>
-  :host { display: block; }
-  .bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tab { min-height: var(--nx-tap, 44px); padding: 0 16px; border-radius: var(--nx-radius-sm, 8px); border: 1px solid transparent; background: transparent; color: var(--nx-muted, #697584); font: inherit; cursor: pointer; }
-  .tab:hover { color: var(--nx-ink, #18222e); }
-  .tab.active { background: var(--nx-soft, #e7f2eb); color: var(--nx-accent, #286854); font-weight: 600; }
-  .panel { background: var(--nx-panel, #fff); border: 1px solid var(--nx-line, #e2e7ec); border-radius: var(--nx-radius, 14px); padding: var(--nx-pad, 18px); margin-bottom: 14px; }
-  h3 { margin: 0 0 10px; font-size: 1.05rem; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
-  .card { background: var(--nx-panel, #fff); border: 1px solid var(--nx-line, #e2e7ec); border-radius: var(--nx-radius, 14px); padding: var(--nx-pad, 18px); display: flex; flex-direction: column; gap: 2px; color: var(--nx-muted, #697584); }
-  .num { font-size: 1.8rem; font-weight: 700; color: var(--nx-ink, #18222e); }
-  .kv { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 18px; margin: 0; }
-  .kv dt { color: var(--nx-muted, #697584); }
-  .kv dd { margin: 0; overflow-wrap: anywhere; }
-  .mono { font-family: var(--nx-mono, ui-monospace, Menlo, monospace); font-size: 0.9em; }
-  .muted { color: var(--nx-muted, #697584); }
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 600; background: var(--nx-line, #e2e7ec); color: var(--nx-ink, #18222e); }
-  .badge.ok { background: var(--nx-soft, #e7f2eb); color: var(--nx-accent, #286854); }
-  .badge.warn { background: var(--nx-amberbg, #fff5e3); color: var(--nx-amber, #926117); }
-  .badge.bad { background: var(--nx-redbg, #fdecea); color: var(--nx-red, #b3261e); }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--nx-line, #e2e7ec); vertical-align: top; }
-  th { color: var(--nx-muted, #697584); font-weight: 600; font-size: 0.85rem; }
-  .link { background: none; border: 0; padding: 0; min-height: 28px; font: inherit; font-weight: 600; color: var(--nx-accent, #286854); cursor: pointer; text-align: left; }
-  .link:hover { text-decoration: underline; }
-  .alert { background: var(--nx-redbg, #fdecea); color: var(--nx-red, #b3261e); border-radius: var(--nx-radius-sm, 8px); padding: 12px 14px; margin: 0 0 14px; }
-  .alert p { margin: 0 0 8px; }
-  .btn { min-height: var(--nx-tap, 44px); padding: 0 16px; border-radius: var(--nx-radius-sm, 8px); border: 1px solid var(--nx-line, #e2e7ec); background: var(--nx-panel, #fff); color: var(--nx-ink, #18222e); font: inherit; cursor: pointer; }
-  .btn:hover { border-color: var(--nx-accent, #286854); }
-  .btn:focus-visible, .tab:focus-visible, .link:focus-visible { outline: 2px solid var(--nx-accent, #286854); outline-offset: 2px; }
-</style>
