@@ -48,6 +48,18 @@ func TestPluginUIBundle(t *testing.T) {
 		t.Errorf("sicherheitsheader fehlen: %v", hdr)
 	}
 
+	// H3: Die Oberfläche hängt beim erneuten Laden ?neu=N an (web/src/lib/plugins.ts). Die Query
+	// gehört nicht zum Dateinamen, die Antwort muss dieselbe sein wie ohne Query.
+	for _, q := range []string{"?neu=1", "?neu=2"} {
+		qcode, qbody, qhdr := getRaw(t, e, bundle+q, admin)
+		if qcode != http.StatusOK || qbody != body {
+			t.Errorf("bundle%s: erwartet 200 mit gleichem inhalt, bekam %d (%d bytes statt %d)", q, qcode, len(qbody), len(body))
+		}
+		if !strings.Contains(qhdr.Get("Content-Type"), "javascript") || !strings.Contains(qhdr.Get("Content-Security-Policy"), "default-src 'none'") {
+			t.Errorf("bundle%s: header: %v", q, qhdr)
+		}
+	}
+
 	for name, p := range map[string]string{
 		"traversal":      "/plugins/beispiel/ui/..%2fmanifest.json",
 		"symlink hinaus": "/plugins/beispiel/ui/leck.js",
