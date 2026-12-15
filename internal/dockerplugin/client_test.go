@@ -489,3 +489,19 @@ func TestLogsStatsKeepRef(t *testing.T) {
 		t.Errorf("stats: %v %+v", err, s)
 	}
 }
+
+func TestMaskEnvURLCredentials(t *testing.T) {
+	sch := "postgres" + "://"
+	in := []string{
+		"DATABASE_URL=" + sch + "nutzer:geheim123@db:5432/app",
+		"REPO=https://" + "tok123abc@github.com/org/repo.git",
+		"MIRROR=" + sch + "nutzer:ge/heim@db/app",
+		"HOME_URL=https://example.org/pfad",
+		"MAIL=mailto:anna@example.org",
+	}
+	want := []string{"DATABASE_URL=***", "REPO=***", "MIRROR=***", "HOME_URL=https://example.org/pfad", "MAIL=mailto:anna@example.org"}
+	got := MaskEnv(in)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}

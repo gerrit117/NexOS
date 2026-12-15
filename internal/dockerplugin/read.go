@@ -16,17 +16,41 @@ const maxInspectFanout = 200
 
 var secretWords = []string{"PASSWORD", "SECRET", "TOKEN", "KEY", "PASS"}
 
-// MaskEnv ersetzt den Wert von Umgebungsvariablen, deren Name auf ein Geheimnis hindeutet, durch "***".
+// urlHasCredentials erkennt URLs mit Zugangsdaten: scheme://nutzer:passwort@host (auch mit "/" im
+// Passwort) und scheme://token@host. Ein "@" erst im Pfad (https://host/pfad@x) zählt nicht.
+func urlHasCredentials(v string) bool {
+	_, rest, ok := strings.Cut(v, "://")
+	if !ok {
+		return false
+	}
+	at := strings.LastIndex(rest, "@")
+	if at <= 0 {
+		return false
+	}
+	userinfo := rest[:at]
+	if strings.ContainsAny(userinfo, " \t\r\n") {
+		return false
+	}
+	slash := strings.Index(userinfo, "/")
+	if slash < 0 {
+		return true
+	}
+	colon := strings.Index(userinfo, ":")
+	return colon > 0 && colon < slash
+}
+
+// MaskEnv ersetzt den Wert von Umgebungsvariablen durch "***", wenn der Name auf ein Geheimnis
+// hindeutet oder der Wert eine URL mit Zugangsdaten ist.
 func MaskEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, e := range env {
-		name, _, found := strings.Cut(e, "=")
+		name, value, found := strings.Cut(e, "=")
 		if !found {
 			out = append(out, e)
 			continue
 		}
 		upper := strings.ToUpper(name)
-		masked := false
+		masked := value != "" && urlHasCredentials(value)
 		for _, w := range secretWords {
 			if strings.Contains(upper, w) {
 				masked = true

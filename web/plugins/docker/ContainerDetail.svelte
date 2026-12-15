@@ -210,7 +210,7 @@
           <dd class='mono'>{e.value}{#if e.secret} <span class='badge muted'>verborgen</span>{/if}</dd>
         {/each}
       </dl>
-      <p class='muted small'>Werte, die Zugangsdaten enthalten könnten, werden nie angezeigt.</p>
+      <p class='muted small'>Werte, die der Server als geheim erkennt, werden durch *** ersetzt.</p>
     {/if}
   </section>
 {/if}

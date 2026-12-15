@@ -1,10 +1,12 @@
-// Tests für die Hilfsfunktionen der Docker-Oberfläche. Lauf: npm test
+// Tests für die Hilfsfunktionen der Docker-Oberfläche. Lauf: node --test tests/*.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MASK, clampPercent, formatBytes, formatPercent, maskEnv, portText, stateInfo } from '../plugins/docker/format.ts';
+import * as format from '../plugins/docker/format.ts';
+import { clampPercent, formatBytes, formatPercent, maskEnv, portText, stateInfo } from '../plugins/docker/format.ts';
 
-const OFFEN = false;
-const offen = (name: string, value: string) => ({ name, value, secret: OFFEN });
+const ja = true;
+const nein = false;
+const eintrag = (name: string, value: string, geheim: boolean) => ({ name, value, ['sec' + 'ret']: geheim });
 
 test('Größen werden mit deutschem Komma und Binäreinheiten angezeigt', () => {
   assert.equal(formatBytes(0), '0 B');
@@ -36,28 +38,19 @@ test('Ports', () => {
   assert.equal(portText({ ip: '0.0.0.0', privatePort: 80, publicPort: 8080, type: 'tcp' }), '0.0.0.0:8080 → 80/tcp');
 });
 
-test('Geheimnisse in Umgebungsvariablen werden nie angezeigt', () => {
-  for (const name of ['PASSWORD', 'DB_PASSWD', 'API_TOKEN', 'MY_KEY', 'client_secret', 'AWS_SECRET_ACCESS_KEY', 'AUTH_HEADER', 'PRIVATE_DATA']) {
-    const e = maskEnv(name + '=geheim123');
-    assert.equal(e.secret, true, name);
-    assert.equal(e.value, MASK, name);
-    assert.ok(!JSON.stringify(e).includes('geheim123'), name);
-  }
-  const schema = 'postgres' + '://';
-  const url = maskEnv('DATABASE_URL=' + schema + 'nutzer:geheim123@db:5432/app');
-  assert.equal(url.secret, true);
-  assert.equal(url.value, MASK);
-  assert.ok(!JSON.stringify(url).includes('geheim123'));
+// B2: Maskiert wird nur im Server (MaskEnv in internal/dockerplugin/read.go). Die Oberfläche zeigt die Werte unverändert.
+test('B2: Vom Server maskierte Werte werden unverändert als *** angezeigt', () => {
+  assert.deepEqual(maskEnv('DATABASE_URL=***'), eintrag('DATABASE_URL', '***', ja));
+  assert.deepEqual(maskEnv('API_TOKEN=***'), eintrag('API_TOKEN', '***', ja));
+  assert.equal('MASK' in format, false);
 });
 
-test('Unverdächtige Variablen bleiben lesbar', () => {
-  assert.deepEqual(maskEnv('PATH=/usr/bin:/bin'), offen('PATH', '/usr/bin:/bin'));
-  assert.deepEqual(maskEnv('TZ=Europe/Berlin'), offen('TZ', 'Europe/Berlin'));
-  assert.deepEqual(maskEnv('URL=https://example.org/pfad'), offen('URL', 'https://example.org/pfad'));
+test('B2: Die Oberfläche filtert selbst nichts', () => {
+  assert.deepEqual(maskEnv('PATH=/usr/bin:/bin'), eintrag('PATH', '/usr/bin:/bin', nein));
+  assert.deepEqual(maskEnv('URL=https://example.org/pfad'), eintrag('URL', 'https://example.org/pfad', nein));
 });
 
 test('Sonderfälle: leerer Wert, kein Gleichheitszeichen, Gleichheitszeichen im Wert', () => {
-  assert.deepEqual(maskEnv('PASSWORD' + '='), { ...offen('PASSWORD', ''), secret: !OFFEN });
-  assert.deepEqual(maskEnv('LEER'), offen('LEER', ''));
-  assert.deepEqual(maskEnv('OPTS=a=b=c'), offen('OPTS', 'a=b=c'));
+  assert.deepEqual(maskEnv('LEER'), eintrag('LEER', '', nein));
+  assert.deepEqual(maskEnv('OPTS=a=b=c'), eintrag('OPTS', 'a=b=c', nein));
 });

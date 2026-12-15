@@ -54,20 +54,17 @@ export function portText(p: Port): string {
   return `${p.ip ? p.ip + ':' : ''}${p.publicPort} → ${p.privatePort}/${p.type}`;
 }
 
-// Umgebungsvariablen können Geheimnisse enthalten. Deren Wert wird nie angezeigt, auch nicht auf Klick.
-// Lieber zu viel maskieren als zu wenig: Der Name entscheidet, bei URLs mit Zugangsdaten auch der Wert.
-const SECRET_NAME = /(PASS|SECRET|TOKEN|KEY|CRED|AUTH|PRIVATE|COOKIE|SESSION|SIGNATURE|SALT|CERT)/i;
-const URL_WITH_CREDENTIALS = /:\/\/[^/\s:@]+:[^/\s@]*@/;
-export const MASK = '••••••••';
+// Geheimnisse maskiert allein der Server (MaskEnv in internal/dockerplugin/read.go) mit ***.
+// Die Oberfläche gibt jeden Wert unverändert aus und markiert nur, was der Server als *** liefert.
+const SERVER_MASK = '***';
 
 export type EnvEntry = { name: string; value: string; secret: boolean };
 
 export function maskEnv(entry: string): EnvEntry {
-  const i = entry.indexOf('=');
+  const i = entry.indexOf("=");
   const name = i < 0 ? entry : entry.slice(0, i);
-  const value = i < 0 ? '' : entry.slice(i + 1);
-  const secret = SECRET_NAME.test(name) || URL_WITH_CREDENTIALS.test(value);
-  return { name, value: secret && value !== '' ? MASK : value, secret };
+  const value = i < 0 ? "" : entry.slice(i + 1);
+  return { name, value, secret: value === SERVER_MASK };
 }
 
 export function clampPercent(p: number | null | undefined): number {
