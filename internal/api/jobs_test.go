@@ -150,11 +150,19 @@ func TestJobEventsStream(t *testing.T) {
 		t.Fatalf("%d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
 
-	// Abo steht, sobald die Antwort da ist: jetzt erst den Auftrag anlegen
+	// Das Abo steht, sobald die Antwort da ist. Der Handler schickt danach aber noch den
+	// Startstand. Ein Auftrag, der dabei schon fertig ist, stünde dort gleich als done und
+	// "läuft" käme nie. Deshalb bleibt der Auftrag am Tor hängen, bis "läuft" im Strom
+	// angekommen ist; erst dann wird das Tor geöffnet.
+	opened := false
+	defer func() {
+		if !opened {
+			close(gate)
+		}
+	}()
 	if _, err := r.Submit(context.Background(), "ok", 0); err != nil {
 		t.Fatal(err)
 	}
-	close(gate)
 
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(res.Body)
@@ -168,6 +176,10 @@ func TestJobEventsStream(t *testing.T) {
 			t.Fatalf("ungültiges ereignis %q: %v", line, err)
 		}
 		seen[j.State] = true
+		if j.State == store.JobRunning && !opened {
+			opened = true
+			close(gate)
+		}
 	}
 	if !seen[store.JobRunning] || !seen[store.JobDone] {
 		t.Fatalf("ereignisse: %v (scan: %v)", seen, sc.Err())
