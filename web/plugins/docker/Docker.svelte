@@ -28,6 +28,9 @@
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let error = $state('');
   let reload = $state(0);
+  // H5: Schon geladene Bereiche zeigen beim Aktualisieren weiter ihren alten Inhalt.
+  let refreshing = $state(false);
+  const loaded = new Set<Tab>();
 
   let info = $state<DockerInfo | null>(null);
   let containers = $state<Container[]>([]);
@@ -40,7 +43,8 @@
     const base = apiBase;
     void reload;
     const ac = new AbortController();
-    phase = 'loading';
+    if (!loaded.has(t)) phase = 'loading';
+    else refreshing = true;
     error = '';
     (async () => {
       try {
@@ -57,9 +61,12 @@
         } else {
           volumes = (await get<DockerVolume[] | null>(base, '/volumes', ac.signal)) ?? [];
         }
+        loaded.add(t);
         phase = 'ready';
+        refreshing = false;
       } catch (e) {
         if (ac.signal.aborted) return;
+        refreshing = false;
         if (e instanceof PluginApiError && e.status === 401) unauthorized();
         error = e instanceof PluginApiError ? e.message : 'Die Daten konnten nicht geladen werden.';
         phase = 'error';
@@ -106,9 +113,10 @@
         <button class='tab' class:active={tab === t.id} type='button' aria-pressed={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
       {/each}
     </div>
-    <button class='btn' type='button' onclick={() => reload++}>Aktualisieren</button>
+    <button class='btn' type='button' disabled={refreshing} onclick={() => reload++}>{refreshing ? 'Aktualisiert …' : 'Aktualisieren'}</button>
   </div>
 
+  <div class='content' aria-busy={refreshing}>
   {#if phase === 'loading'}
     <p class='muted' role='status'>Lädt …</p>
   {:else if phase === 'error'}
@@ -124,7 +132,7 @@
       <div class='card'><span class='num'>{info.images}</span><span>Images</span></div>
     </section>
     <section class='panel'>
-      <h3>Docker auf diesem Server</h3>
+      <h2>Docker auf diesem Server</h2>
       <dl class='kv'>
         <dt>Name</dt><dd>{info.name}</dd>
         <dt>Version</dt><dd>{info.version}</dd>
@@ -134,8 +142,9 @@
       </dl>
     </section>
     <section class='panel'>
-      <h3>Container</h3>
-      {@render containerTable()}
+      <h2>Container</h2>
+      <p class='muted'>{info.containers.total} Container, davon {info.containers.running} laufend.</p>
+      <button class='btn' type='button' onclick={() => (tab = 'containers')}>Alle Container anzeigen</button>
     </section>
   {:else if tab === 'containers'}
     <section class='panel'>{@render containerTable()}</section>
@@ -207,6 +216,7 @@
       {/if}
     </section>
   {/if}
+  </div>
 {/if}
 
 {#snippet containerTable()}
