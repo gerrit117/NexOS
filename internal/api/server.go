@@ -24,6 +24,7 @@ import (
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/notify"
+	"github.com/gerrit117/nexos/internal/plugins"
 	"github.com/gerrit117/nexos/internal/rbac"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
@@ -46,6 +47,7 @@ type Config struct {
 	Jobs          *jobs.Runner         // nil = keine Hintergrundaufträge
 	SSEHeartbeat  time.Duration        // 0 = 25 s; Tests verkürzen ihn
 	Notify        *notify.Service      // nil = keine Benachrichtigungszentrale
+	Plugins       *plugins.Registry    // nil = keine Erweiterungen
 }
 
 type Server struct {
@@ -109,6 +111,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/notifications/summary", s.perm(rbac.NotificationsRead, s.handleNotificationSummary))
 	mux.Handle("GET /api/v1/notifications/events", s.perm(rbac.NotificationsRead, s.handleNotificationEvents))
 	mux.Handle("POST /api/v1/notifications/{id}/ack", s.perm(rbac.NotificationsManage, s.handleNotificationAck))
+	mux.Handle("GET /api/v1/plugins", s.perm(rbac.PluginsRead, s.handlePlugins))
+	mux.Handle("POST /api/v1/plugins/scan", s.perm(rbac.PluginsManage, s.handlePluginScan))
+	mux.Handle("POST /api/v1/plugins/{name}/enable", s.perm(rbac.PluginsManage, s.handlePluginEnable(true)))
+	mux.Handle("POST /api/v1/plugins/{name}/disable", s.perm(rbac.PluginsManage, s.handlePluginEnable(false)))
+	mux.Handle("GET /plugins/{name}/ui/{file...}", s.authed(s.handlePluginUI))
+	mux.Handle("GET /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("POST /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("PUT /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("PATCH /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("DELETE /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
 
 	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
@@ -422,7 +434,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, sub *rbac.Subj
 		return
 	}
 	perms := []string{}
-	for _, p := range rbac.All {
+	for _, p := range rbac.List() {
 		if sub.Can(p.ID) {
 			perms = append(perms, p.ID)
 		}
@@ -516,7 +528,7 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request, _ *rbac.Sub
 // ---------- Benutzerverwaltung (nur Admins) ----------
 
 func (s *Server) handlePermissions(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
-	writeJSON(w, http.StatusOK, map[string]any{"permissions": rbac.All})
+	writeJSON(w, http.StatusOK, map[string]any{"permissions": rbac.List()})
 }
 
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {

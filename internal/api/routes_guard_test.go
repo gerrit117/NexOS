@@ -62,6 +62,19 @@ var routeGuards = map[string]routeGuard{
 	"GET /api/v1/notifications/events":    {kindPerm, rbac.NotificationsRead},
 	"POST /api/v1/notifications/{id}/ack": {kindPerm, rbac.NotificationsManage},
 
+	"GET /api/v1/plugins":                 {kindPerm, rbac.PluginsRead},
+	"POST /api/v1/plugins/scan":           {kindPerm, rbac.PluginsManage},
+	"POST /api/v1/plugins/{name}/enable":  {kindPerm, rbac.PluginsManage},
+	"POST /api/v1/plugins/{name}/disable": {kindPerm, rbac.PluginsManage},
+	// Weiterleitung: Der Kern verlangt Anmeldung und mindestens ein Recht im Namensraum des
+	// Plugins. Welches, hängt vom Plugin ab; TestPluginForward prüft das einzeln.
+	"GET /plugins/{name}/ui/{file...}":        {kindAuthed, ""},
+	"GET /api/v1/plugins/{name}/{rest...}":    {kindAuthed, ""},
+	"POST /api/v1/plugins/{name}/{rest...}":   {kindAuthed, ""},
+	"PUT /api/v1/plugins/{name}/{rest...}":    {kindAuthed, ""},
+	"PATCH /api/v1/plugins/{name}/{rest...}":  {kindAuthed, ""},
+	"DELETE /api/v1/plugins/{name}/{rest...}": {kindAuthed, ""},
+
 	"GET /api/v1/permissions":           {kindAdmin, ""},
 	"GET /api/v1/users":                 {kindAdmin, ""},
 	"POST /api/v1/users":                {kindAdmin, ""},
@@ -72,12 +85,16 @@ var routeGuards = map[string]routeGuard{
 var allPermissions = []string{
 	rbac.SystemStatusRead, rbac.AuditRead, rbac.SystemServicesManage, rbac.FritzboxRead,
 	rbac.JobsRead, rbac.JobsManage, rbac.NotificationsRead, rbac.NotificationsManage,
+	rbac.PluginsRead, rbac.PluginsManage,
 }
 
 func splitRoute(key string) (method, path string) {
 	method, path, _ = strings.Cut(key, " ")
 	path = strings.ReplaceAll(path, "{id}", "1")
 	path = strings.ReplaceAll(path, "{mac}", "00:11:22:33:44:55")
+	path = strings.ReplaceAll(path, "{name}", "beispiel")
+	path = strings.ReplaceAll(path, "{rest...}", "x")
+	path = strings.ReplaceAll(path, "{file...}", "x.js")
 	return method, path
 }
 
