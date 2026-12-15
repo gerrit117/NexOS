@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Me } from './api';
-  import { loadPlugin, pluginProps, PluginLoadError, type NavItem } from './plugins';
+  import { loadPlugin, pluginProps, PluginLoadError, PLUGIN_UNAUTHORIZED_EVENT, type NavItem } from './plugins';
 
-  let { item, me }: { item: NavItem; me: Me } = $props();
+  let { item, me, onlogout }: { item: NavItem; me: Me; onlogout: () => void } = $props();
 
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let message = $state('');
@@ -16,6 +16,9 @@
     const h = host;
     if (!h) return;
     let cancelled = false;
+    // S2: Meldet das Element 401, endet die Sitzung im Kern wie bei jeder anderen Seite.
+    const onUnauthorized = () => onlogout();
+    h.addEventListener(PLUGIN_UNAUTHORIZED_EVENT, onUnauthorized);
     phase = 'loading';
     message = '';
     loadPlugin(it, at)
@@ -33,6 +36,7 @@
       });
     return () => {
       cancelled = true;
+      h.removeEventListener(PLUGIN_UNAUTHORIZED_EVENT, onUnauthorized);
       h.replaceChildren();
     };
   });

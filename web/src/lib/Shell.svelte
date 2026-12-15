@@ -147,7 +147,7 @@
         <Settings {me} onunauthorized={onlogout} />
       {:else if current.plugin}
         {#key current.id}
-          <PluginHost item={current.plugin} {me} />
+          <PluginHost item={current.plugin} {me} {onlogout} />
         {/key}
       {:else}
         <Profile bind:me onunauthorized={onlogout} />

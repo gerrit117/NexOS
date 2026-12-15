@@ -5,7 +5,7 @@
 </script>
 
 <script lang='ts'>
-  import { get, PluginApiError } from './api';
+  import { get, PluginApiError, UNAUTHORIZED_EVENT } from './api';
   import { formatBytes, formatDate, portText, stateInfo } from './format';
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
@@ -60,6 +60,7 @@
         phase = 'ready';
       } catch (e) {
         if (ac.signal.aborted) return;
+        if (e instanceof PluginApiError && e.status === 401) unauthorized();
         error = e instanceof PluginApiError ? e.message : 'Die Daten konnten nicht geladen werden.';
         phase = 'error';
       }
@@ -67,13 +68,18 @@
     return () => ac.abort();
   });
 
+  // S2: Bei 401 meldet das Element dem Kern die abgelaufene Sitzung (PluginHost.svelte ruft onlogout).
+  function unauthorized() {
+    $host().dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { bubbles: true, composed: true }));
+  }
+
   function open(c: Container) {
     selected = c.idFull || c.id;
   }
 </script>
 
 {#if selected}
-  <ContainerDetail {apiBase} id={selected} onback={() => (selected = null)} />
+  <ContainerDetail {apiBase} id={selected} onback={() => (selected = null)} onunauthorized={unauthorized} />
 {:else}
   <div class='bar'>
     <div class='tabs' role='group' aria-label='Bereiche von Docker'>

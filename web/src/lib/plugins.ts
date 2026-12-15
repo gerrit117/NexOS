@@ -30,6 +30,9 @@ const MAX_TEXT = 80;
 
 export class PluginLoadError extends Error {}
 
+/** Ereignis, mit dem ein Plugin-Element eine abgelaufene Sitzung (401) meldet. Der Host meldet dann ab. */
+export const PLUGIN_UNAUTHORIZED_EVENT = 'nexos-unauthorized';
+
 function text(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const t = [...v.trim()].slice(0, MAX_TEXT).join('');

@@ -10,6 +10,9 @@ export class PluginApiError extends Error {
   }
 }
 
+// Ereignis, das das Element bei 401 an seinem Host sendet (bubbles, composed). PluginHost.svelte meldet dann ab.
+export const UNAUTHORIZED_EVENT = 'nexos-unauthorized';
+
 // Retry-After als Sekunden oder als HTTP-Datum. Ungültige Angaben ergeben undefined.
 export function parseRetryAfter(v: string | null, now = Date.now()): number | undefined {
   if (!v) return undefined;
@@ -47,7 +50,9 @@ export async function get<T>(apiBase: string, path: string, signal?: AbortSignal
     const msg =
       res.status === 401
         ? 'Die Sitzung ist abgelaufen. Bitte neu anmelden.'
-        : typeof data?.error === 'string' && data.error
+        : res.status === 429
+          ? 'Zu viele Anfragen. Die Werte werden gleich erneut geladen.'
+          : typeof data?.error === 'string' && data.error
           ? data.error
           : `Fehler ${res.status}`;
     const retry = res.status === 429 ? parseRetryAfter(res.headers.get('Retry-After')) : undefined;

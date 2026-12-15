@@ -4,7 +4,12 @@
   import { browserPollerDeps, startPoller } from './poller';
   import type { ContainerInfo, Logs, Stats } from './types';
 
-  let { apiBase, id, onback }: { apiBase: string; id: string; onback: () => void } = $props();
+  let {
+    apiBase,
+    id,
+    onback,
+    onunauthorized = () => {},
+  }: { apiBase: string; id: string; onback: () => void; onunauthorized?: () => void } = $props();
 
   let detail = $state<ContainerInfo | null>(null);
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
@@ -20,7 +25,10 @@
   let logsError = $state('');
   let logsReload = $state(0);
 
-  const msg = (e: unknown, fallback: string) => (e instanceof PluginApiError ? e.message : fallback);
+  const msg = (e: unknown, fallback: string) => {
+    if (e instanceof PluginApiError && e.status === 401) onunauthorized();
+    return e instanceof PluginApiError ? e.message : fallback;
+  };
 
   $effect(() => {
     const base = apiBase;
