@@ -75,7 +75,7 @@
 
   <div class="main">
     <header class="topbar">
-      <div class="breadcrumb">NexOS / <strong>{current.label}</strong></div>
+      <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
       <div class="actions">
         {#if canNotify}
           {@const s = notifications.summary}
