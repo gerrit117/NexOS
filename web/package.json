@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "NEXOS_MOCK=1 vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },

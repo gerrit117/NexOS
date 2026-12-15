@@ -93,6 +93,8 @@ export const PERM = {
   jobsManage: 'jobs.manage',
   notifications: 'notifications.read',
   notificationsManage: 'notifications.manage',
+  plugins: 'plugins.read',
+  pluginsManage: 'plugins.manage',
 } as const;
 
 export type NotificationSeverity = 'info' | 'warning' | 'critical';
