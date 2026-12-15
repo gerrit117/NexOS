@@ -68,6 +68,7 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/plugins/{name}/disable": {kindPerm, rbac.PluginsManage},
 	// Weiterleitung: Der Kern verlangt Anmeldung und mindestens ein Recht im Namensraum des
 	// Plugins. Welches, hängt vom Plugin ab; TestPluginForward prüft das einzeln.
+	"GET /api/v1/navigation":                  {kindAuthed, ""},
 	"GET /plugins/{name}/ui/{file...}":        {kindAuthed, ""},
 	"GET /api/v1/plugins/{name}/{rest...}":    {kindAuthed, ""},
 	"POST /api/v1/plugins/{name}/{rest...}":   {kindAuthed, ""},

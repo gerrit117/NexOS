@@ -115,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/plugins/scan", s.perm(rbac.PluginsManage, s.handlePluginScan))
 	mux.Handle("POST /api/v1/plugins/{name}/enable", s.perm(rbac.PluginsManage, s.handlePluginEnable(true)))
 	mux.Handle("POST /api/v1/plugins/{name}/disable", s.perm(rbac.PluginsManage, s.handlePluginEnable(false)))
+	mux.Handle("GET /api/v1/navigation", s.authed(s.handleNavigation))
 	mux.Handle("GET /plugins/{name}/ui/{file...}", s.authed(s.handlePluginUI))
 	mux.Handle("GET /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
 	mux.Handle("POST /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))

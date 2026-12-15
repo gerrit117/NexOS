@@ -86,6 +86,40 @@ func pluginPerms(sub *rbac.Subject, p plugins.Plugin) []string {
 	return out
 }
 
+// navEntry ist ein Navigationseintrag eines aktiven Plugins in GET /api/v1/navigation.
+type navEntry struct {
+	Plugin  string `json:"plugin"`
+	Title   string `json:"title"`
+	Label   string `json:"label"`
+	Path    string `json:"path"`
+	Bundle  string `json:"bundle"`
+	Element string `json:"element"`
+}
+
+// handleNavigation nennt die Navigationseinträge der aktiven Plugins, die der Benutzer sehen darf:
+// mindestens ein Recht im Plugin, Admins sehen alle. Deaktivierte, fehlerhafte und entfernte
+// Plugins erscheinen nie.
+func (s *Server) handleNavigation(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	items := []navEntry{}
+	if s.cfg.Plugins != nil {
+		for _, p := range s.cfg.Plugins.List() {
+			if p.State != plugins.StateActive || p.UI == nil {
+				continue
+			}
+			if !sub.IsAdmin && len(pluginPerms(sub, p)) == 0 {
+				continue
+			}
+			for _, n := range p.UI.Nav {
+				items = append(items, navEntry{
+					Plugin: p.Name, Title: p.Title, Label: n.Label, Path: n.Path,
+					Bundle: "/plugins/" + p.Name + "/" + p.UI.Bundle, Element: p.UI.Element,
+				})
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
 // handlePluginForward reicht eine Anfrage an ein aktives Plugin durch. Sitzung und CSRF-Schutz
 // sind schon geprüft. Verlangt wird mindestens ein Recht im Namensraum des Plugins; die
 // feine Prüfung macht das Plugin anhand der durchgereichten Rechte.
@@ -137,6 +171,7 @@ func (s *Server) handlePluginForward(w http.ResponseWriter, r *http.Request, sub
 		Username:    sub.Username,
 		Permissions: perms,
 		Rest:        "/" + r.PathValue("rest"),
+		Prefix:      pluginPrefix + name,
 		EscapedRest: esc,
 		StillValid: func() bool {
 			cur, err := s.subject(r)
