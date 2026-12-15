@@ -1,0 +1,74 @@
+# API: Plugins und Navigation
+
+Diese Seite beschreibt die Schnittstellen des Plugin-Kerns (ADR 0009, Phase 3a-1). Es gibt keine
+OpenAPI-Datei im Projekt; diese Seite ist die Beschreibung, bis eine solche Datei eingeführt wird.
+Alle Pfade verlangen eine Anmeldung (Sitzungs-Cookie). Ohne Sitzung antwortet der Kern mit 401.
+
+## GET /api/v1/navigation
+
+Listet die Navigationseinträge der aktiven Plugins, die der angemeldete Benutzer sehen darf. Die
+Oberfläche baut daraus das Menü und lädt das Oberflächenpaket des Plugins nach.
+
+**Sichtbarkeit**
+
+- Es erscheinen nur Plugins im Zustand „aktiv“, die im Manifest einen `ui`-Block deklarieren.
+  Deaktivierte, fehlerhafte und entfernte Plugins erscheinen nie.
+- Admins sehen alle Einträge. Andere Benutzer sehen ein Plugin nur, wenn sie mindestens ein Recht
+  dieses Plugins haben. Das ist dieselbe Regel wie bei der Weiterleitung unter
+  `/api/v1/plugins/{name}/…`.
+- Ein gespeichertes Recht eines deaktivierten oder entfernten Plugins zählt nicht.
+
+**Antwort 200**
+
+```json
+{
+  "items": [
+    {
+      "plugin": "beispiel",
+      "title": "Beispiel",
+      "label": "Beispiel",
+      "path": "/beispiel",
+      "bundle": "/plugins/beispiel/ui/index.js",
+      "element": "beispiel-seite"
+    }
+  ]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `plugin` | Name des Plugins (Ordnername, eindeutig) |
+| `title` | Anzeigename des Plugins aus dem Manifest |
+| `label` | Beschriftung des Menüeintrags (`ui.nav[].label`) |
+| `path` | Pfad der Seite in der Oberfläche (`ui.nav[].path`) |
+| `bundle` | Pfad des Oberflächenpakets, abrufbar über `GET /plugins/{name}/ui/{file...}` |
+| `element` | Name des Custom Elements, das die Seite darstellt (`ui.element`) |
+
+`items` ist immer ein Array, bei keinem sichtbaren Plugin leer (`[]`). Hat ein Plugin mehrere
+`nav`-Einträge, erscheint jeder als eigener Eintrag.
+
+**Fehler:** 401 ohne gültige Sitzung.
+
+**Pfadwahl:** Der Pfad liegt bewusst unter `/api/v1/navigation` und nicht unter
+`/api/v1/plugins/nav`. Unter `/api/v1/plugins/{name}/…` leitet der Kern an Plugins weiter; ein
+Plugin namens `nav` würde mit einem solchen Pfad kollidieren.
+
+## Weitergeleitete Pfade
+
+- `/api/v1/plugins/{name}/…` leitet die Anfrage an das aktive Plugin durch. Der Kern prüft vorher
+  Sitzung und Recht; Admins dürfen immer, andere Benutzer brauchen mindestens ein Recht des
+  Plugins. Ist das Plugin nicht aktiv, antwortet der Kern mit 503, bei fehlendem Recht mit 403,
+  bei unbekanntem Plugin für Admins mit 404.
+- `enable` und `disable` sind unter `/api/v1/plugins/{name}/` für den Kern reserviert, für alle
+  Methoden. Nur `POST` ist belegt; jede andere Methode beantwortet der Kern mit 405 und
+  `Allow: POST` (auch ohne Anmeldung) und reicht sie nie an ein Plugin weiter.
+- Eine `Location` in der Antwort eines Plugins nimmt der Kern nur an, wenn sie ein Pfad mit genau
+  einem führenden Schrägstrich ohne Punktsegmente ist. Er setzt das Präfix des Plugins davor.
+  Alles andere beantwortet er mit 502. Diese Antwort-Header gibt er nie weiter: `Set-Cookie`,
+  `Refresh`, `Access-Control-*`, `Link`, `Content-Location`, `Clear-Site-Data`,
+  `Strict-Transport-Security` und `Server-Timing` (Sperrliste, keine Allowlist).
+- Gleichzeitig offene Ereignisströme sind begrenzt: standardmäßig 8 je Plugin und 64 insgesamt.
+  Darüber antwortet der Kern mit 429.
+- `GET /plugins/{name}/ui/{file...}` liefert Dateien des Oberflächenpakets eines aktiven Plugins,
+  nur an Admins und Benutzer mit einem Recht des Plugins. Allen anderen antwortet der Kern mit 404,
+  genau wie bei einem unbekannten oder nicht aktiven Plugin.
