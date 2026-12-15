@@ -71,10 +71,13 @@ Der Speicherort von Docker (Images, Container, Volumes) ist eine eigene Einstell
 | Punkt | Befund |
 |---|---|
 | Dateisystem | Btrfs im Profil `single`: ein einzelner NVMe-Datenträger, keine Redundanz |
+| Rolle | Schneller Datenträger für alles, was Geschwindigkeit braucht: VM-Platten, Datenbanken und alles rund um Docker. Beim Entwickler ist er zugleich der Boot- und Systemdatenträger |
 | Inhalt | VM-Platten (darunter die Entwicklungs-VM von NexOS) und die Docker-Image-Datei |
 | Folge | Fällt dieser Datenträger aus, sind VMs und Docker-Daten weg. Die Regel „erst sichern, dann umbauen“ gilt für diesen Pool genauso wie für `daten` |
 
-Der Pool `daten` ist unverändert: zwei `raidz1`-Gruppen zu je 4 Platten, ZFS 2.4.4, `ashift=12`, `autotrim=on`, letzter Scrub am 28. November 2026 (43,0 MB repariert, keine Fehler). Zu prüfen bleibt, ob die Platte `sdh` schon ersetzt wurde.
+Für NexOS folgt daraus die **Empfehlung**, den schnellen NVMe-Datenträger als System- und Installationsdatenträger zu nutzen und Datenbanken und Docker dorthin zu legen. Wie ein Nutzer seine Datenträger aufteilt, bleibt ihm überlassen.
+
+Der Pool `daten` ist unverändert: zwei `raidz1`-Gruppen zu je 4 Platten, ZFS 2.4.4, `ashift=12`, `autotrim=on`, letzter Scrub am 28. November 2026 (43,0 MB repariert, keine Fehler). Die ausfallende Platte `sdh` ist am 15. Dezember 2026 noch eingebaut und läuft. Der Ersatz folgt.
 
 ## Verworfene Alternativen
 
@@ -94,4 +97,4 @@ Der Pool `daten` ist unverändert: zwei `raidz1`-Gruppen zu je 4 Platten, ZFS 2.
 - Soll NexOS die ZFS-Merkmale beim Import anzeigen (aktiviert, aktiv, nicht aktiviert)?
 - Welche Mindestprüfungen verlangt der Migrationsassistent in Stufe 2?
 - Welches Dateisystem schlägt der Installer für den Systemdatenträger vor? Die Wahl ist frei (ext4, XFS, Btrfs, ZFS), aber ein Vorschlag als Standard fehlt noch.
-- Ist die ausfallende Platte `sdh` im Pool `daten` inzwischen ersetzt, und ist danach ein Scrub sauber durchgelaufen? Das ist Voraussetzung für jede Migration.
+- Die ausfallende Platte `sdh` im Pool `daten` ist noch eingebaut und läuft. Erst nach dem Ersatz und einem sauberen Scrub darf eine Migration beginnen.
