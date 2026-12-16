@@ -53,7 +53,7 @@ ADR 0002 hält den Broker klein und mit fester Aktionsliste. Er soll durch Plugi
 
 ### 5. Oberfläche
 
-- Einhängepunkte: Navigationseintrag, eigene Seite, Kachel auf der Übersicht.
+- Einhängepunkte: Navigationseintrag, eigene Seite, Kachel auf der Übersicht. Dazu kommt ein Abschnitt in „Einstellungen“ (Nachtrag 16. Dezember 2026).
 - Das Plugin liefert ein statisches Bundle. `nexos-web` liefert es unter `/plugins/<name>/ui/` aus, mit strenger Content-Security-Policy.
 - **Grenze:** Läuft das Bundle im selben Ursprung wie die Oberfläche, hat sein Code im Browser dieselben Möglichkeiten wie die Oberfläche (Sitzung, API). Das ist bei offiziell signierten Plugins vertretbar. Bei manuellen Plugins nicht. Dort wäre ein `iframe` mit `sandbox` die Alternative. Entscheidung offen.
 
@@ -200,3 +200,39 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 - Auf der Seite „Erweiterungen“ braucht ein festes Plugin einen Zustand „nicht installiert“, der nicht aus dem Manifest kommt.
 - Ob die Rechte eines abgeschalteten Plugins gespeichert bleiben (Frage 1), muss vor dem Docker-Plugin entschieden sein, weil sonst das Speichern von Benutzern scheitert.
 - `SICHERHEIT.md` bekommt bei den Abschnitten zu Plugins und Docker auch die Regeln zu Konten (Abschnitt B). Das ist hier noch nicht umgesetzt.
+
+## Nachtrag 16. Dezember 2026: Einstellungen als Einhängepunkt
+
+Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er Punkt 5 um einen Einhängepunkt ergänzt und die übrige Architektur nicht ändert. Die Entscheidungen stammen vom Nutzer. Alles, was als Vorschlag oder Frage steht, ist **nicht entschieden**.
+
+### Anlass
+
+„Einstellungen“ (`web/src/pages/Settings.svelte`) zeigt bisher nur die Seite Router. Das Manifest kennt nur `ui.nav`, `ui.bundle` und `ui.element` (`internal/plugins/manifest.go`). Einen Einhängepunkt, über den ein Plugin seine Einstellungen in „Einstellungen“ zeigen kann, gibt es nicht. Deshalb gab es dort keinen Bereich für Docker.
+
+### Entschieden
+
+- **Betrieb und Einstellungen sind getrennt.**
+- Den laufenden Betrieb eines Plugins zeigt ein **eigener Menüpunkt**. Bei Docker sind das Container, Images, Netzwerke, Volumes und Protokolle (Punkt 6, Schritt 1).
+- **„Einstellungen“ ist der Ort für alle Einstellungen:** die des Kerns und die jedes Plugins. Ein Plugin legt in seinem Menüpunkt keine eigene Einstellungsseite an.
+
+### Vorschlag zur Umsetzung (nicht entschieden)
+
+1. **Manifest:** neues optionales Feld `ui.settings` mit `label` (Text, höchstens 40 Zeichen, dieselbe Prüfung wie bei `ui.nav`). Höchstens ein Abschnitt je Plugin. Bundle und Element bleiben dieselben wie für den Menüpunkt.
+2. **Sichtbarkeit** wie bei der Navigation: nur aktive Plugins, nur Admins oder Benutzer mit mindestens einem Recht im Plugin.
+3. **Auslieferung:** `GET /api/v1/navigation` bekommt neben `items` eine zweite Liste `settings`. Eine ältere Oberfläche liest nur `items` und übergeht die neue Liste.
+4. **Oberfläche:** „Einstellungen“ bekommt Abschnitte. Zuerst die des Kerns (heute: Router), danach je Plugin ein Abschnitt, sortiert nach dem Namen des Plugins. Adresse: `#/settings/<plugin>`.
+5. **Element:** Es erfährt zusätzlich, welche Ansicht es zeigen soll (Betrieb oder Einstellungen). Sonst gelten dieselben Regeln wie in Punkt 5 und im Lader (`web/src/lib/plugins.ts`): Bundle nur aus der Navigation, kein Token, Titel und Beschriftungen nur als Text.
+6. **Docker in Stufe 1:** Der Abschnitt zeigt nur den Zustand: Dienst, Version der Docker-Engine, Socket und Version des Plugins. Einstellbare Werte kommen frühestens mit Schritt 2.
+
+### Offene Fragen (nicht entschieden)
+
+1. **Rechte:** Reicht zum Lesen eines Abschnitts ein Recht im Plugin? Braucht das Ändern `docker.admin` oder ein eigenes Recht wie `docker.settings`?
+2. **Was gehört nach „Einstellungen“?** Folgerung aus der Entscheidung, nicht geprüft: Die Liste erlaubter Registries und die freigegebenen Wurzeln für Mounts (Punkt 6) gehören dorthin und nicht in den Menüpunkt Docker.
+3. **Abgeschaltetes oder nicht installiertes festes Plugin:** Nachtrag 15. Dezember 2026, Abschnitt A verlangt für Docker einen Hinweis „nicht installiert“. Ob der Abschnitt in „Einstellungen“ diesen Hinweis ebenfalls zeigt oder ganz entfällt, ist offen.
+4. Die Kachel auf der Übersicht (Punkt 5) bleibt davon unberührt und ist noch nicht umgesetzt.
+
+### Folgen
+
+- Das Manifest lehnt unbekannte Felder ab. Ein Manifest mit `ui.settings` steht in einem `nexos-web` ohne dieses Feld auf „fehler“. Das Docker-Paket braucht deshalb eine Untergrenze für `nexos-web` oder eine neue `apiVersion`. Damit wird Frage 3 aus dem Nachtrag vom 15. Dezember 2026 (Versionsgrenzen) vor der Auslieferung nötig.
+- `docs/API.md` beschreibt die Liste `settings` erst nach der Umsetzung.
+- Frage 1 aus dem Nachtrag vom 15. Dezember 2026 (Rechte eines abgeschalteten Plugins) bleibt offen und wird hier nicht entschieden.
