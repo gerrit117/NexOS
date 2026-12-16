@@ -1,0 +1,24 @@
+#!/bin/sh
+# Vorläufig: Welche Paketskripte Plugins brauchen, ist offen (ADR 0009, Nachtrag 15. Dezember 2026, Frage 4).
+# Nach ADR 0006 blockiert dieses Skript keine Installation: Startet der Dienst nicht, bleibt das Paket installiert.
+set -e
+
+if [ "$1" = "configure" ]; then
+	if ! getent passwd nexos-plugin-docker >/dev/null; then
+		adduser --system --group --no-create-home --home /nonexistent \
+			--shell /usr/sbin/nologin nexos-plugin-docker >/dev/null
+	fi
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		systemctl enable nexos-plugin-docker.service >/dev/null 2>&1 || true
+		if ! systemctl restart nexos-plugin-docker.service; then
+			echo "nexos-plugin-docker: Dienst startet nicht, siehe journalctl -u nexos-plugin-docker" >&2
+		fi
+		# nexos-web liest die Plugin-Ordner bei SIGHUP neu ein (cmd/nexos-web/main.go).
+		if systemctl is-active --quiet nexos-web.service; then
+			systemctl kill --signal=HUP --kill-whom=main nexos-web.service || true
+		fi
+	fi
+fi
+
+exit 0

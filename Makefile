@@ -7,6 +7,7 @@ SPLIT   := 0.2.0
 WEB     := $(BUILD)/nexos-web_$(VERSION)_$(ARCH)
 BROKER  := $(BUILD)/nexos-broker_$(VERSION)_$(ARCH)
 META    := $(BUILD)/nexos_$(VERSION)_all
+DOCKER  := $(BUILD)/nexos-plugin-docker_$(VERSION)_$(ARCH)
 
 # Repository (ADR 0005). Der Suite-Name ist dort noch offen, "trixie" ist vorläufig.
 SUITE   ?= trixie
@@ -17,7 +18,7 @@ REPO    := $(BUILD)/repo
 all: deb
 
 ui:
-	cd web && npm ci --no-fund --no-audit && npm run check && npm run build
+	cd web && npm ci --no-fund --no-audit && npm run check && npm run build && npm run build:docker
 
 test:
 	go vet ./...
@@ -31,9 +32,12 @@ bin: ui
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath \
 		-ldflags "-s -w -X main.version=$(VERSION)" \
 		-o $(BUILD)/nexos-broker ./cmd/nexos-broker
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath \
+		-ldflags "-s -w -X main.version=$(VERSION)" \
+		-o $(BUILD)/nexos-plugin-docker ./cmd/nexos-plugin-docker
 
 deb: test bin
-	rm -rf $(WEB) $(BROKER) $(META)
+	rm -rf $(WEB) $(BROKER) $(META) $(DOCKER)
 	# --- nexos-web ---
 	install -D -m 0755 $(BUILD)/nexos-web $(WEB)/usr/bin/nexos-web
 	install -D -m 0644 packaging/systemd/nexos-web.service $(WEB)/usr/lib/systemd/system/nexos-web.service
@@ -72,6 +76,26 @@ deb: test bin
 		" Führt eine feste Liste von Systemaktionen für nexos-web aus." \
 		> $(BROKER)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(BROKER) $(BROKER).deb
+	# --- nexos-plugin-docker (festes Plugin, ADR 0009, Nachtrag 15. Dezember 2026, A) ---
+	# Vorläufig: Versionsgrenzen (Frage 3) sowie Metapaket und Repository (Frage 6) sind offen.
+	install -D -m 0755 $(BUILD)/nexos-plugin-docker $(DOCKER)/usr/bin/nexos-plugin-docker
+	install -D -m 0644 packaging/plugins/docker/nexos-plugin-docker.service $(DOCKER)/usr/lib/systemd/system/nexos-plugin-docker.service
+	install -D -m 0644 packaging/plugins/docker/manifest.json $(DOCKER)/usr/share/nexos/plugins/docker/manifest.json
+	install -D -m 0644 packaging/plugins/docker/ui/index.js $(DOCKER)/usr/share/nexos/plugins/docker/ui/index.js
+	install -d $(DOCKER)/DEBIAN
+	install -m 0755 packaging/deb/nexos-plugin-docker/postinst packaging/deb/nexos-plugin-docker/prerm packaging/deb/nexos-plugin-docker/postrm $(DOCKER)/DEBIAN/
+	printf '%s\n' \
+		"Package: nexos-plugin-docker" \
+		"Version: $(VERSION)" \
+		"Architecture: $(ARCH)" \
+		"Maintainer: $(MAINT)" \
+		"Depends: adduser, systemd, nexos-web (>= $(VERSION))" \
+		"Section: admin" \
+		"Priority: optional" \
+		"Description: NexOS Docker-Plugin (nur lesend)" \
+		" Zeigt Container, Images, Netzwerke, Volumes und Protokolle in der NexOS-Oberfläche." \
+		> $(DOCKER)/DEBIAN/control
+	dpkg-deb --root-owner-group --build $(DOCKER) $(DOCKER).deb
 	# --- nexos (Metapaket, nur der Kern) ---
 	install -d $(META)/DEBIAN
 	printf '%s\n' \
@@ -86,7 +110,7 @@ deb: test bin
 		" Zieht den NexOS-Kern nach: Weboberfläche und privilegierten Helfer." \
 		> $(META)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(META) $(META).deb
-	cd $(BUILD) && for f in nexos-web_$(VERSION)_$(ARCH).deb nexos-broker_$(VERSION)_$(ARCH).deb nexos_$(VERSION)_all.deb; do sha256sum $$f > $$f.sha256; done
+	cd $(BUILD) && for f in nexos-web_$(VERSION)_$(ARCH).deb nexos-broker_$(VERSION)_$(ARCH).deb nexos_$(VERSION)_all.deb nexos-plugin-docker_$(VERSION)_$(ARCH).deb; do sha256sum $$f > $$f.sha256; done
 
 # Baut ein signiertes APT-Repository aus den Paketen. Der Schlüssel kommt von außen:
 #   make repo SIGN_KEY=<Fingerabdruck>   (GNUPGHOME zeigt auf den Schlüsselbund)
