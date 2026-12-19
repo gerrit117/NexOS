@@ -96,11 +96,21 @@ type navEntry struct {
 	Element string `json:"element"`
 }
 
-// handleNavigation nennt die Navigationseinträge der aktiven Plugins, die der Benutzer sehen darf:
-// mindestens ein Recht im Plugin, Admins sehen alle. Deaktivierte, fehlerhafte und entfernte
-// Plugins erscheinen nie.
+// settingsEntry ist der Abschnitt eines aktiven Plugins in „Einstellungen“ (ADR 0009, Nachtrag 16. Dezember 2026).
+type settingsEntry struct {
+	Plugin  string `json:"plugin"`
+	Title   string `json:"title"`
+	Label   string `json:"label"`
+	Bundle  string `json:"bundle"`
+	Element string `json:"element"`
+}
+
+// handleNavigation nennt die Navigationseinträge (items) und die Abschnitte in „Einstellungen“
+// (settings) der aktiven Plugins, die der Benutzer sehen darf: mindestens ein Recht im Plugin,
+// Admins sehen alle. Deaktivierte, fehlerhafte und entfernte Plugins erscheinen nie.
 func (s *Server) handleNavigation(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
 	items := []navEntry{}
+	settings := []settingsEntry{}
 	if s.cfg.Plugins != nil {
 		for _, p := range s.cfg.Plugins.List() {
 			if p.State != plugins.StateActive || p.UI == nil {
@@ -115,9 +125,15 @@ func (s *Server) handleNavigation(w http.ResponseWriter, r *http.Request, sub *r
 					Bundle: "/plugins/" + p.Name + "/" + p.UI.Bundle, Element: p.UI.Element,
 				})
 			}
+			if p.UI.Settings != nil {
+				settings = append(settings, settingsEntry{
+					Plugin: p.Name, Title: p.Title, Label: p.UI.Settings.Label,
+					Bundle: "/plugins/" + p.Name + "/" + p.UI.Bundle, Element: p.UI.Element,
+				})
+			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "settings": settings})
 }
 
 // handlePluginForward reicht eine Anfrage an ein aktives Plugin durch. Sitzung und CSRF-Schutz

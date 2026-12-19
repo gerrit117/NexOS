@@ -57,12 +57,19 @@ type NavItem struct {
 	Path  string `json:"path"`
 }
 
+// SettingsSection ist der Abschnitt eines Plugins in „Einstellungen“ (ADR 0009, Nachtrag 16. Dezember 2026).
+// Es gibt höchstens einen je Plugin. Bundle und Element sind dieselben wie für den Menüpunkt.
+type SettingsSection struct {
+	Label string `json:"label"`
+}
+
 // UI beschreibt die Einhängepunkte der Oberfläche. Bundle ist relativ zum Plugin-Ordner
 // (z. B. "ui/index.js") und wird unter /plugins/<name>/<bundle> ausgeliefert.
 type UI struct {
-	Nav     []NavItem `json:"nav"`
-	Bundle  string    `json:"bundle"`
-	Element string    `json:"element"`
+	Nav      []NavItem        `json:"nav"`
+	Settings *SettingsSection `json:"settings,omitempty"`
+	Bundle   string           `json:"bundle"`
+	Element  string           `json:"element"`
 }
 
 // Manifest ist der Inhalt von manifest.json. Unbekannte Felder werden abgelehnt;
@@ -241,6 +248,9 @@ func (u *UI) validate() error {
 		if !navPathRe.MatchString(n.Path) || path.Clean(n.Path) != n.Path {
 			return fmt.Errorf("navigationspfad %q ist ungültig", n.Path)
 		}
+	}
+	if u.Settings != nil && !plainText(u.Settings.Label, 40) {
+		return errors.New("einstellungen: beschriftung fehlt oder ist länger als 40 zeichen")
 	}
 	if !bundleRe.MatchString(u.Bundle) || path.Clean(u.Bundle) != u.Bundle {
 		return fmt.Errorf("bundle %q ist ungültig (erwartet: ui/<datei>.js)", u.Bundle)

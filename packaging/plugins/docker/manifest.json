@@ -9,6 +9,7 @@
   "socket": "/run/nexos/plugins/docker.sock",
   "ui": {
     "nav": [{ "label": "Docker", "path": "/docker" }],
+    "settings": { "label": "Docker" },
     "bundle": "ui/index.js",
     "element": "nexos-plugin-docker"
   }

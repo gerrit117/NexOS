@@ -69,6 +69,10 @@ func (p *Plugin) clone() Plugin {
 	if p.UI != nil {
 		u := *p.UI
 		u.Nav = append([]NavItem{}, p.UI.Nav...)
+		if p.UI.Settings != nil {
+			s := *p.UI.Settings
+			u.Settings = &s
+		}
 		c.UI = &u
 	}
 	return c
@@ -274,6 +278,10 @@ func (r *Registry) load(name string, states map[string]bool) *Plugin {
 	if m.UI != nil {
 		u := *m.UI
 		u.Nav = append([]NavItem{}, m.UI.Nav...)
+		if m.UI.Settings != nil {
+			s := *m.UI.Settings
+			u.Settings = &s
+		}
 		p.UI = &u
 	}
 	return p
