@@ -272,3 +272,11 @@ Ab dockerui9 verwaltet der Assistent Container mit dem Label nexos.managed. Das 
 Ein Ersatz wird vor dem Stopp unter einem temporären Namen erstellt. Der alte Container bleibt mit deaktiviertem Neustart erhalten. Der Broker versucht bei einem fehlgeschlagenen Wechsel, das Original wiederherzustellen. Ein erfolgreicher Start prüft keine Anwendungsbereitschaft. Schreibschichten bleiben getrennt, eingebundene Daten werden gemeinsam verwendet. Automatische Bereinigung und Datensicherung sind offen.
 
 Der Ordnerwähler liest relative Unterverzeichnisse innerhalb von Appdata. Docker legt neue Quellen erst beim Erstellen an. Kontoabhängige Vorlagen speichern ausschließlich Konfiguration und Variablennamen. Updates vergleichen auf Anfrage den Digest des gewählten Tags und verwenden nach Bestätigung denselben Ersatzablauf. Der lokale Katalog liefert vier bearbeitbare Startkonfigurationen. Webdienst und Broker müssen zum Paketstand dockerui9 passen.
+
+## Nachtrag – Aktionen und frühere Containerstände ab dockerui10
+
+Die lesende Plugin-API liefert nur die Verwaltungskennzeichen und die WebUI-Portauswahl für die Liste. Der Kern reicht berechtigten Nutzern eine Funktion für Aktionen durch. Die Schreibschnittstelle des Kerns und der Broker prüfen unabhängig davon die Berechtigungen. Die Containeraktionen teilen sich die Sperre mit der Dienststeuerung und der Installation. ID, Name und Status müssen übereinstimmen. Das Entfernen setzt einen gestoppten Container und die ausdrückliche Bestätigung seines Namens voraus.
+
+Das Sicherungsformat nx-backup-<ID-Präfix>-<Regel>-<Name> bewahrt die Zuordnung und Neustartregel auch nach einem Neustart von NexOS. Die Kennzeichen n, a, u und f stehen für no, always, unless-stopped und on-failure. Die Wiederherstellung archiviert eine vorhandene verwaltete Instanz und übernimmt ihren Laufzustand. Beim alten Format ohne Zuordnung wird nur ein freier Name zugelassen. Ein fehlgeschlagener Wechsel löst einen Wiederherstellungsversuch aus. Es gibt weiterhin keine getrennte Kopie von Volume-Inhalten.
+
+App-Symbole sind lokal im Plugin integriert. WebUI-Links werden ausschließlich aus veröffentlichten TCP-Ports und dem NexOS-Host erzeugt. Die Auswahl ist im Installationsplan und in Vorlagen verfügbar.
