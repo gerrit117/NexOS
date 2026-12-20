@@ -248,3 +248,11 @@ Für Administratoren und Benutzer mit `docker.read` gilt bei installiertem Plugi
 - Bei gestoppter Engine bleibt Docker sichtbar und die Statusabfrage meldet die fehlende Erreichbarkeit.
 - Bei deaktiviertem, fehlerhaftem oder inkompatiblem Plugin liefert der Kern einen Hinweis für beide Einträge. Plugin-Code und Plugin-API bleiben gesperrt.
 - Wenn das Paket entfernt wurde, fehlen nach dem erneuten Einlesen des Plugin-Verzeichnisses beide Einträge. Auch wenn nur die Engine entfernt wird, verschwinden beide Einträge. Der Kern prüft das Plugin-Manifest und die üblichen Engine-Pfade `/usr/bin/dockerd` und `/usr/sbin/dockerd`. Sonderinstallationen außerhalb dieser Pfade werden nicht erkannt. Das Löschen des Manifests wirkt wie eine Deinstallation des Plugins.
+
+## Nachtrag 20. Dezember 2026 – Docker zentral abschalten
+
+Unter Einstellungen → Docker steuert der Dienstschalter die Engine und den zugehörigen Socket. Das Plugin bleibt aktiv und zeigt den Zustand weiter an. Ein eigener Schalter regelt den Autostart der beiden systemd-Units. Stopp und Neustart brauchen eine Bestätigung mit der Zahl laufender und pausierter Container. Ändert sich eine Zahl, muss der Benutzer erneut bestätigen.
+
+Die Dienststeuerung gehört zum Kern. Der vorhandene Broker akzeptiert ausschließlich feste Aktionen für diese beiden Units. Das Docker-Plugin behält seine lesende Schnittstelle. Für die Steuerung verlangt der Webdienst sowohl `docker.read` als auch `docker.admin`. Der Broker prüft das Verwaltungsrecht nochmals. Änderungen erscheinen im NexOS-Protokoll. Das ist die Entscheidung für die Docker-Dienststeuerung. Andere Plugin-Einstellungen können eigene Rechte erfordern.
+
+Ab Testbuild dockerui6 erfordert das Docker-Paket mindestens nexos-web 0.2.2~dockerui5 und nexos-broker 0.2.2~dockerui6. Die Autostartsteuerung verwendet die nativen systemd-Units. Ein Abschalten des Autostarts beendet keine laufenden Container.
