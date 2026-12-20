@@ -25,6 +25,7 @@ const (
 // Den Headern X-Nexos-* wird nur vertraut, weil Listen nur Verbindungen
 // von AllowedUID durchlässt (SO_PEERCRED, wie in ADR 0002).
 type Server struct {
+	Version    string
 	Docker     *Client
 	AllowedUID uint32
 	Logf       func(format string, args ...any)
@@ -164,6 +165,19 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	case path == "/status":
+		// Auch bei ausgefallener Engine bleibt das Plugin selbst erreichbar.
+		info, err := s.Docker.Info(ctx)
+		version := ""
+		if err == nil {
+			version = info.Version
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"reachable":     err == nil,
+			"engineVersion": version,
+			"pluginVersion": s.Version,
+			"socket":        s.Docker.socketPath(),
+		})
 	case path == "/info":
 		s.reply(w, r)(s.Docker.Info(ctx))
 	case path == "/containers":

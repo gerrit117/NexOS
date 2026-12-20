@@ -3,7 +3,7 @@
   import { api, ApiError, can, PERM, type Me } from './api';
   import { notifications } from './notifications.svelte';
   import PluginHost from './PluginHost.svelte';
-  import { parseNavigation, pluginRouteId, setNavigation, type NavItem } from './plugins';
+  import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
@@ -19,6 +19,7 @@
 
   // Einträge aktiver Plugins aus GET /api/v1/navigation. Ohne Plugins bleibt die Liste leer und das Menü wie bisher.
   let pluginItems = $state<NavItem[]>([]);
+  let sections = $state<NavItem[]>([]);
   let navLoaded = $state(false);
 
   const routes = $derived(
@@ -31,16 +32,17 @@
         { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
         { id: 'backups', label: 'Sicherung', show: me.isAdmin },
         ...pluginItems.map((p) => ({ id: pluginRouteId(p), label: p.label, show: true, plugin: p })),
-        { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
+        { id: 'settings', label: 'Einstellungen', show: me.isAdmin || sections.length > 0 },
         { id: 'profile', label: 'Profil', show: true },
       ] as Route[]
     ).filter((r) => r.show),
   );
 
   let hash = $state(location.hash.replace(/^#\/?/, ''));
-  const current = $derived(routes.find((r) => r.id === hash) ?? routes[0]);
+  const routeId = $derived(hash.startsWith('settings/') ? 'settings' : hash);
+  const current = $derived(routes.find((r) => r.id === routeId) ?? routes[0]);
   // Solange die Navigation noch lädt, wird eine Plugin-Adresse nicht durch die Übersicht ersetzt.
-  const pendingPlugin = $derived(!navLoaded && hash.startsWith('plugin/'));
+  const pendingPlugin = $derived(!navLoaded && (hash.startsWith('plugin/') || routeId === 'settings'));
 
   // Meldungen laufen ohne Recht gar nicht erst an: keine Abfrage, keine Verbindung.
   const canNotify = $derived(can(me, PERM.notifications));
@@ -59,9 +61,10 @@
 
   async function loadNavigation() {
     try {
-      const items = parseNavigation(await api<unknown>('GET', '/navigation'));
-      setNavigation(items);
-      pluginItems = items;
+      const data = await api<unknown>('GET', '/navigation');
+      pluginItems = parseNavigation(data);
+      sections = parseSettings(data);
+      setNavigation([...pluginItems, ...sections]);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onlogout();
       // Sonst bleibt das Menü ohne Erweiterungen, wie bisher.
@@ -144,7 +147,7 @@
       {:else if current.id === 'backups'}
         <Backups {me} onunauthorized={onlogout} />
       {:else if current.id === 'settings'}
-        <Settings {me} onunauthorized={onlogout} />
+        <Settings {me} {sections} section={hash.startsWith('settings/') ? hash.slice('settings/'.length) : ''} onunauthorized={onlogout} />
       {:else if current.plugin}
         {#key current.id}
           <PluginHost item={current.plugin} {me} {onlogout} />

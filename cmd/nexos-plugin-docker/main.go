@@ -75,7 +75,7 @@ func run() error {
 		}
 	}
 
-	srv := &dockerplugin.Server{Docker: &dockerplugin.Client{Socket: *dockerSock}, AllowedUID: uid}
+	srv := &dockerplugin.Server{Docker: &dockerplugin.Client{Socket: *dockerSock}, AllowedUID: uid, Version: version}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log.Printf("nexos-plugin-docker %s lauscht auf %s (erlaubte uid %d)", version, *socket, uid)

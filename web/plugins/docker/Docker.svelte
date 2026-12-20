@@ -10,9 +10,15 @@
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
 
-  // Der Kern setzt apiBase, username und permissions. Hier wird nur apiBase gebraucht: Das Plugin
+  // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { apiBase = '/api/v1/plugins/docker' }: { apiBase?: string } = $props();
+  let { apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    apiBase?: string;
+    view?: 'operation' | 'settings';
+  } = $props();
+
+  type Status = { reachable: boolean; engineVersion: string; pluginVersion: string; socket: string };
+  let status = $state<Status | null>(null);
 
   type Tab = 'overview' | 'containers' | 'images' | 'networks' | 'volumes';
   const tabs: { id: Tab; label: string }[] = [
@@ -30,7 +36,7 @@
   let reload = $state(0);
   // H5: Schon geladene Bereiche zeigen beim Aktualisieren weiter ihren alten Inhalt.
   let refreshing = $state(false);
-  const loaded = new Set<Tab>();
+  const loaded = new Set<Tab | 'settings'>();
 
   let info = $state<DockerInfo | null>(null);
   let containers = $state<Container[]>([]);
@@ -39,7 +45,7 @@
   let volumes = $state<DockerVolume[]>([]);
 
   $effect(() => {
-    const t = tab;
+    const t = view === 'settings' ? 'settings' : tab;
     const base = apiBase;
     void reload;
     const ac = new AbortController();
@@ -48,7 +54,9 @@
     error = '';
     (async () => {
       try {
-        if (t === 'overview') {
+        if (t === 'settings') {
+          status = await get<Status>(base, '/status', ac.signal);
+        } else if (t === 'overview') {
           const [i, c] = await Promise.all([get<DockerInfo>(base, '/info', ac.signal), get<Container[] | null>(base, '/containers', ac.signal)]);
           info = i;
           containers = c ?? [];
@@ -104,7 +112,31 @@
   });
 </script>
 
-{#if selected}
+{#if view === 'settings'}
+  <section class="panel" aria-busy={refreshing} aria-label="Docker-Status">
+    <div class="bar">
+      <h2>Docker-Engine</h2>
+      <button class="btn" type="button" disabled={refreshing || phase === 'loading'} onclick={() => reload++}>
+        {refreshing ? 'Aktualisiert …' : phase === 'error' ? 'Erneut versuchen' : 'Aktualisieren'}
+      </button>
+    </div>
+    {#if phase === 'loading'}
+      <p class="muted" role="status">Status wird geladen …</p>
+    {:else if phase === 'error'}
+      <p class="alert" role="alert">{error}</p>
+    {:else if status}
+      <dl class="kv">
+        <dt>Dienst</dt>
+        <dd role="status"><span class="badge" class:ok={status.reachable} class:warn={!status.reachable}>
+          {status.reachable ? 'Erreichbar' : 'Nicht erreichbar'}
+        </span></dd>
+        <dt>Engine-Version</dt><dd>{status.engineVersion || 'Unbekannt'}</dd>
+        <dt>Docker-Socket</dt><dd class="mono">{status.socket}</dd>
+        <dt>Plugin-Version</dt><dd>{status.pluginVersion || 'Unbekannt'}</dd>
+      </dl>
+    {/if}
+  </section>
+{:else if selected}
   <ContainerDetail {apiBase} id={selected} onback={back} onunauthorized={unauthorized} />
 {:else}
   <div class='bar'>

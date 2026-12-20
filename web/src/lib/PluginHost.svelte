@@ -2,7 +2,7 @@
   import type { Me } from './api';
   import { loadPlugin, pluginProps, PluginLoadError, PLUGIN_UNAUTHORIZED_EVENT, type NavItem } from './plugins';
 
-  let { item, me, onlogout }: { item: NavItem; me: Me; onlogout: () => void } = $props();
+  let { item, me, onlogout, settings = false }: { settings?: boolean; item: NavItem; me: Me; onlogout: () => void } = $props();
 
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let message = $state('');
@@ -13,6 +13,7 @@
   $effect(() => {
     const it = item;
     const at = attempt;
+    const isSettings = settings;
     const h = host;
     if (!h) return;
     let cancelled = false;
@@ -26,6 +27,7 @@
         if (cancelled) return;
         const el = document.createElement(it.element);
         Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
+        if (isSettings) Object.assign(el, { view: 'settings' });
         h.replaceChildren(el);
         phase = 'ready';
       })

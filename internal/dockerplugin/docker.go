@@ -96,12 +96,16 @@ type Client struct {
 	hc   *http.Client
 }
 
+func (c *Client) socketPath() string {
+	if c.Socket == "" {
+		return DefaultDockerSocket
+	}
+	return c.Socket
+}
+
 func (c *Client) client() *http.Client {
 	c.once.Do(func() {
-		sock := c.Socket
-		if sock == "" {
-			sock = DefaultDockerSocket
-		}
+		sock := c.socketPath()
 		c.hc = &http.Client{
 			Transport: &http.Transport{
 				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {

@@ -302,3 +302,33 @@ func TestPeerUIDFilter(t *testing.T) {
 		}
 	})
 }
+
+func TestDockerStatus(t *testing.T) {
+	s, _ := newTestServer(t)
+	s.Version = "1.2.3"
+	for _, tc := range []struct {
+		method, path, perm string
+		want               int
+	}{
+		{"GET", "/status", "", 403},
+		{"POST", "/status", PermRead, 405},
+		{"GET", "/status?x=1", PermRead, 400},
+	} {
+		if rec := do(s, tc.method, tc.path, tc.perm); rec.Code != tc.want {
+			t.Errorf("%v: %d", tc, rec.Code)
+		}
+	}
+	check := func(reachable bool, version string) {
+		t.Helper()
+		rec := do(s, "GET", "/status", PermRead)
+		var data map[string]any
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &data) != nil ||
+			data["reachable"] != reachable || data["engineVersion"] != version ||
+			data["pluginVersion"] != s.Version || data["socket"] != s.Docker.Socket || len(data) != 4 {
+			t.Fatalf("status: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	check(true, "27.0.1")
+	s.Docker = &Client{Socket: filepath.Join(t.TempDir(), "missing.sock")}
+	check(false, "")
+}

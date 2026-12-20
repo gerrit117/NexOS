@@ -29,7 +29,16 @@ Oberfläche baut daraus das Menü und lädt das Oberflächenpaket des Plugins na
       "label": "Beispiel",
       "path": "/beispiel",
       "bundle": "/plugins/beispiel/ui/index.js",
-      "element": "beispiel-seite"
+      "element": "nexos-plugin-beispiel"
+    }
+  ],
+  "settings": [
+    {
+      "plugin": "beispiel",
+      "title": "Beispiel",
+      "label": "Beispiel",
+      "bundle": "/plugins/beispiel/ui/index.js",
+      "element": "nexos-plugin-beispiel"
     }
   ]
 }
@@ -39,13 +48,19 @@ Oberfläche baut daraus das Menü und lädt das Oberflächenpaket des Plugins na
 |---|---|
 | `plugin` | Name des Plugins (Ordnername, eindeutig) |
 | `title` | Anzeigename des Plugins aus dem Manifest |
-| `label` | Beschriftung des Menüeintrags (`ui.nav[].label`) |
-| `path` | Pfad der Seite in der Oberfläche (`ui.nav[].path`) |
+| `label` | Beschriftung des Menüeintrags (`ui.nav[].label`) oder Abschnitts (`ui.settings.label`) |
+| `path` | Nur bei `items`, Pfad der Seite in der Oberfläche (`ui.nav[].path`) |
 | `bundle` | Pfad des Oberflächenpakets, abrufbar über `GET /plugins/{name}/ui/{file...}` |
 | `element` | Name des Custom Elements, das die Seite darstellt (`ui.element`) |
 
 `items` ist immer ein Array, bei keinem sichtbaren Plugin leer (`[]`). Hat ein Plugin mehrere
 `nav`-Einträge, erscheint jeder als eigener Eintrag.
+
+`settings` enthält höchstens einen Abschnitt je sichtbarem Plugin mit `ui.settings`.
+Fehlt das Feld bei älteren Servern, behandelt die Oberfläche es als leere Liste.
+Unter `#/settings/<plugin>` lädt der Kern dasselbe Element wie im Menü und setzt zusätzlich
+`view` auf `settings`. Ohne diese Eigenschaft zeigt das Element den Betrieb.
+Die Router-Anbindung bleibt Administratoren vorbehalten.
 
 **Fehler:** 401 ohne gültige Sitzung.
 
@@ -72,3 +87,24 @@ Plugin namens `nav` würde mit einem solchen Pfad kollidieren.
 - `GET /plugins/{name}/ui/{file...}` liefert Dateien des Oberflächenpakets eines aktiven Plugins,
   nur an Admins und Benutzer mit einem Recht des Plugins. Allen anderen antwortet der Kern mit 404,
   genau wie bei einem unbekannten oder nicht aktiven Plugin.
+
+## GET /api/v1/plugins/docker/status
+
+Nur mit `docker.read`. Der Dienst prüft die Docker-Engine über die bestehende
+Leseabfrage `/info`. Es werden keine Containerdaten an die Oberfläche übertragen.
+
+```json
+{
+  "reachable": true,
+  "engineVersion": "27.0.1",
+  "socket": "/var/run/docker.sock",
+  "pluginVersion": "0.2.2~dockerui3"
+}
+```
+
+`socket` bezeichnet den konfigurierten Engine-Socket. `pluginVersion` stammt aus
+dem laufenden Plugin. Scheitert die Abfrage der Engine, antwortet das erreichbare
+Plugin weiterhin mit 200, `reachable: false` und leerer `engineVersion`.
+Das sagt nichts über die Ursache oder den Zustand der systemd-Unit aus.
+Ohne Sitzung gilt 401, bei fehlendem Leserecht im Plugin 403. Die Sichtbarkeitsregeln
+des Kerns greifen bereits vor der Weiterleitung.

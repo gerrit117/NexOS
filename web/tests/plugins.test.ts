@@ -8,6 +8,7 @@ import {
   PluginLoadError,
   loadPlugin,
   parseNavigation,
+  parseSettings,
   pluginProps,
   pluginRouteId,
   setNavigation,
@@ -161,4 +162,20 @@ test('Quelltext von web/src und web/plugins enthält kein innerHTML, {@html, eva
   walk(join(import.meta.dirname, '..', 'src'));
   walk(join(import.meta.dirname, '..', 'plugins'));
   assert.deepEqual(hits, []);
+});
+
+test('Einstellungen sind optional, geprüft, eindeutig und nach Plugin sortiert', async () => {
+  assert.deepEqual(parseSettings({ items: [good] }), []);
+  assert.deepEqual(parseSettings({ settings: {} }), []);
+  const a = { plugin: 'abc', bundle: '/plugins/abc/ui/index.js', element: 'nexos-plugin-abc' };
+  const items = parseSettings({ settings: [
+    null, { ...good, bundle: 'https://example.org/ui.js' }, { ...good, element: 'nexos-plugin-other' },
+    { ...good, path: '/ignored' }, good, a,
+  ] });
+  assert.deepEqual(items.map(i => i.plugin), ['abc', 'docker']);
+  assert.equal(items[1].path, '/settings');
+  setNavigation(items);
+  const { d } = deps();
+  await loadPlugin(items[0], 0, d);
+  await assert.rejects(loadPlugin({ ...items[0], element: 'nexos-plugin-abc-other' }, 0, d), PluginLoadError);
 });

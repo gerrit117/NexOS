@@ -6,7 +6,7 @@
 //      die Form /plugins/<name>/ui/<datei>.js hat: keine andere Herkunft, kein „..“, keine Abfrage.
 //  (b) Der Elementname muss ^nexos-plugin-[a-z0-9-]+$ erfüllen. Zusätzlich muss er mit dem Namen des
 //      Plugins beginnen, damit ein Plugin nicht den Elementnamen eines anderen belegen kann.
-//  (c) Das Element bekommt nur apiBase, username und permissions (pluginProps). Kein Token.
+//  (c) Das Element bekommt apiBase, username, permissions und optional view (pluginProps). Kein Token.
 //  (d) Fehler werden als PluginLoadError mit deutscher Meldung gemeldet; die Oberfläche bietet „Erneut versuchen“.
 //  (e) Titel und Beschriftung sind Text. Dieses Modul gibt sie nur als String zurück, die Oberfläche
 //      gibt sie als Text aus (nie als HTML).
@@ -74,6 +74,14 @@ export function parseNavigation(data: unknown): NavItem[] {
   return out;
 }
 
+/** Einstellungen nutzen dieselben Prüfungen. Der Pfad wird vom Kern festgelegt. */
+export function parseSettings(data: unknown): NavItem[] {
+  const settings = (data as { settings?: unknown } | null)?.settings;
+  if (!Array.isArray(settings)) return [];
+  const items = settings.map((entry) => ({ ...entry, path: '/settings' }));
+  return parseNavigation({ items }).sort((a, b) => a.plugin.localeCompare(b.plugin));
+}
+
 /** Kennung der Seite im Adressteil (#/plugin/<name><pfad>). Fester Präfix, damit sie nie mit einer Kernseite kollidiert. */
 export const pluginRouteId = (it: NavItem) => `plugin/${it.plugin}${it.path}`;
 
@@ -107,7 +115,7 @@ const browserDeps: LoaderDeps = {
  */
 export async function loadPlugin(item: NavItem, attempt = 0, deps: LoaderDeps = browserDeps): Promise<void> {
   const it = validNavItem(item);
-  if (!it || allowed.get(it.bundle)?.plugin !== it.plugin) {
+  if (!it || allowed.get(it.bundle)?.element !== it.element) {
     throw new PluginLoadError('Das Oberflächenpaket stammt nicht aus der Navigation und wird nicht geladen.');
   }
   if (!deps.isDefined(it.element)) {
