@@ -264,3 +264,11 @@ Auf Wunsch wird der Installationsassistent vor der weiteren Containerverwaltung 
 Nach Bestätigung prüft der Broker die Parameter für die festen Aktionen `docker.pull` und `docker.create`. Er vergleicht den Manifest- oder Indexdigest aus der Vorschau mit den lokalen Repository-Digests und erstellt den Container über die unveränderliche Referenz. Das Plugin behält seinen lesenden Zugriff. Ab dockerui8 benötigen Webdienst und Broker für diesen Ablauf mindestens Version 0.2.2~dockerui8.
 
 Ports bleiben ohne Host-Port unveröffentlicht. Die Vorgabe für Bindungen ist die lokale IPv4-Adresse. Ordnerfreigaben sind auf direkte Unterordner von `/nexdata/appdata/` beschränkt. Weitere Optionen sind benannte Volumes, CPU- und Speicherlimits, Neustartverhalten und Bridge oder kein Netzwerk. Freie Docker-Argumente, privilegierte Container und private Registries sind nicht Teil dieses Schritts.
+
+## Nachtrag 20. Dezember 2026 – Bearbeiten, Ordner, Vorlagen, Updates und App-Katalog
+
+Ab dockerui9 verwaltet der Assistent Container mit dem Label nexos.managed. Das Plugin bleibt lesend. Der Broker prüft die vollständige ID, den Namen und die Image-Referenz und übernimmt bestehende Variablenwerte intern. Der Browser erhält nur die Namen und eine Kennzeichnung zur Wiederverwendung. Bei älteren Instanzen wird der Tag aus lokalen Image-Tags ermittelt, soweit verfügbar. Fremde Container und nicht darstellbare Mounts werden nicht übernommen.
+
+Ein Ersatz wird vor dem Stopp unter einem temporären Namen erstellt. Der alte Container bleibt mit deaktiviertem Neustart erhalten. Der Broker versucht bei einem fehlgeschlagenen Wechsel, das Original wiederherzustellen. Ein erfolgreicher Start prüft keine Anwendungsbereitschaft. Schreibschichten bleiben getrennt, eingebundene Daten werden gemeinsam verwendet. Automatische Bereinigung und Datensicherung sind offen.
+
+Der Ordnerwähler liest relative Unterverzeichnisse innerhalb von Appdata. Docker legt neue Quellen erst beim Erstellen an. Kontoabhängige Vorlagen speichern ausschließlich Konfiguration und Variablennamen. Updates vergleichen auf Anfrage den Digest des gewählten Tags und verwenden nach Bestätigung denselben Ersatzablauf. Der lokale Katalog liefert vier bearbeitbare Startkonfigurationen. Webdienst und Broker müssen zum Paketstand dockerui9 passen.
