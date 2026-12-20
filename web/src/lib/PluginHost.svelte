@@ -9,6 +9,15 @@
     try{return await api(id===undefined?'GET':'POST','/system/docker/updates',id===undefined?undefined:{id})}
     catch(e){if(e instanceof ApiError && e.status===401)onlogout();throw e}
   }
+  async function layout(data?:unknown){
+    try{return await api(data?'PUT':'GET','/system/docker/layout',data)}
+    catch(e){if(e instanceof ApiError&&e.status===401)onlogout();throw e}
+  }
+  async function networkAction(data:unknown){
+    if(!manage||settings)throw new Error('Zugriff verweigert.');
+    try{await api('POST','/system/docker/network',data)}
+    catch(e){if(e instanceof ApiError&&e.status===401)onlogout();throw e}
+  }
   let editID=$state('');
   async function containerAction(command:{action:string;id:string}){
     if (!manage || settings) throw new Error('Zugriff verweigert.');
@@ -47,7 +56,8 @@
         if (cancelled) return;
         const el = document.createElement(it.element);
         Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
-        if (allow) Object.assign(el,{containerAction,updateCheck});
+        if(it.plugin==='docker'&&!isSettings)Object.assign(el,{layout});
+        if (allow) Object.assign(el,{containerAction,updateCheck,networkAction,manageList:()=>wizard='manage'});
         if (isSettings) Object.assign(el, { view: 'settings' });
         h.replaceChildren(el);
         phase = 'ready';
@@ -75,7 +85,7 @@
   {#if manage && !settings}
     <div class="actions">
       <button class="btn" onclick={() => wizard = 'catalog'}>App-Katalog</button>
-      <button class="btn" onclick={() => wizard = 'manage'}>Container & Updates</button>
+
       <button class="btn btn-primary" onclick={() => wizard = 'new'}>+ Container hinzufügen</button>
     </div>
   {/if}

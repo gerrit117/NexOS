@@ -243,3 +243,9 @@ Der Webdienst liest verwaltete Container über das Docker-Plugin. Sicherungen un
 Die Meldungszentrale gleicht neue und erledigte Hinweise im normalen 30-Sekunden-Takt ab. Fehler in der Abfrage setzen eine zuvor erkannte neuere Version nicht zurück. Die Ergebnisliste und der Zeitplan überstehen einen Neustart. Das Entfernen oder Ersetzen eines Containers bereinigt dessen alten Prüfstand.
 
 Vorlagen des App-Katalogs stehen in [internal/api/catalog](../internal/api/catalog/README.md).
+
+## Docker-Ansicht und Netzwerke ab dockerui13
+
+GET und PUT /api/v1/system/docker/layout erfordern docker.read und das aktive Plugin. Die Ansicht gehört zum angemeldeten Benutzer. Die Antwort enthält revision, folders und cards. PUT übermittelt die vollständige Ansicht mit der zuletzt gelesenen Revision. Eine veraltete Revision ergibt 409. Ein Ordner enthält name, icon und closed. Die Karten sind nach technischem Docker-Namen indiziert und enthalten alias, icon, folder und tags. Ein leerer Ordnername an einer Karte bedeutet keine Zuordnung. Zulässig sind 128 Ordner, 2000 persönliche Karten und zwölf Tags je Karte. Symbole sind Text, keine URLs oder HTML.
+
+GET /api/v1/plugins/docker/networks kennzeichnet von NexOS verwaltete lokale Bridge-Netze mit managed. POST /api/v1/system/docker/network erfordert docker.admin und docker.read. Für create ist name mit dem Präfix nx- erforderlich. Für remove sind zusätzlich id (vollständig) und confirm (exakter Netzwerkname) erforderlich. Der Broker prüft Treiber, Geltungsbereich, Kennzeichen, ID und Belegung erneut. Fremde Netze bleiben schreibgeschützt. Im Installationsplan ist network entweder bridge, none oder der Name einer von NexOS angelegten Bridge. Die Wahl eines Netzes erzeugt keine Portbindung.

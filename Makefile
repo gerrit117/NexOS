@@ -1,7 +1,7 @@
-VERSION ?= 0.2.2~dockerui12
-# Update-Prüfung mit lesenden Image-Metadaten.
-DOCKER_MIN_WEB := 0.2.2~dockerui12
-DOCKER_MIN_BROKER := 0.2.2~dockerui12
+VERSION ?= 0.2.2~dockerui13
+# Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
+DOCKER_MIN_WEB := 0.2.2~dockerui13
+DOCKER_MIN_BROKER := 0.2.2~dockerui13
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>

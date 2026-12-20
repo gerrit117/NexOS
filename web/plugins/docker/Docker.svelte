@@ -12,13 +12,123 @@
 
   // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+  let { layout,networkAction,manageList,containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    layout?:(data?:Layout)=>Promise<Layout>;
+    networkAction?:(data:Record<string,string>)=>Promise<void>;
+    manageList?:()=>void;
     updateCheck?: (id?:string)=>Promise<UpdateStatus>;
     containerAction?: (command:Record<string,string>)=>Promise<void>;
     apiBase?: string;
     view?: 'operation' | 'settings';
   } = $props();
 
+  type Folder={name:string;icon:string;closed:boolean};
+  type Card={alias:string;icon:string;folder:string;tags:string[]};
+  type Layout={revision:number;folders:Folder[];cards:Record<string,Card>};
+  const suggestions=[['Medien','🎬'],['Datenbanken','🗄️'],['Netzwerk','🌐'],['Smart Home','🏠'],['Sicherung','💾'],['Entwicklung','🛠️'],['Monitoring','📈'],['Cloud','☁️']];
+  const icons=[...suggestions.map(v=>v[1]),'📁','🎧','📷','💬','🔒','🎮','⚡','📚'];
+  let board=$state<Layout>({revision:0,folders:[],cards:{}});
+  let ready=$state(false),saving=$state(false),layoutError=$state('');
+  let query=$state(''),filter=$state(''),tag=$state('');
+  let editor=$state(''),key=$state(''),label=$state(''),icon=$state(''),folder=$state(''),tags=$state(''),invalid=$state('');
+  let netName=$state(''),removeNet=$state<DockerNetwork>(),confirmNet=$state('');
+  let members=$state<string[]>([]),memberSearch=$state('');
+  const folded=$derived(board.folders.length>0&&board.folders.every(f=>f.closed));
+  function foldAll(){
+    const d=copyBoard();
+    for(const f of d.folders)f.closed=!folded;
+    void saveBoard(d);
+  }
+  let more=$state(false),expanded=$state('');
+  $effect(()=>{
+    const load=layout;
+    if(!load||view==='settings')return;
+    let active=true;
+    load().then(d=>{if(active){board=d;ready=true}}).catch(()=>{if(active)layoutError='Persönliche Ansicht nicht verfügbar. Bitte Seite neu laden.'});
+    return ()=>{active=false};
+  });
+  function card(name:string):Card{
+    return Object.hasOwn(board.cards,name)?board.cards[name]:{alias:'',icon:'',tags:[],folder:''};
+  }
+  const apps=$derived(containers.filter(c=>!c.backup));
+  const allTags=$derived([...new Set(apps.flatMap(c=>card(c.name).tags))].sort());
+  const searching=$derived(!!(query.trim()||filter||tag));
+  const groups=$derived.by(()=>{
+    const buckets=new Map<string,Container[]>();
+    for(const c of apps){
+      const a=card(c.name);
+      if(filter==='updates'&&!available(updates?.results[c.idFull]))continue;
+      if(filter==='running'&&c.state!=='running'||filter==='other'&&c.state==='running')continue;
+      if(tag&&!a.tags.includes(tag))continue;
+      if(![c.name,c.image,a.alias,a.folder,...a.tags].join(' ').toLowerCase().includes(query.trim().toLowerCase()))continue;
+      if(!buckets.has(a.folder))buckets.set(a.folder,[]);
+      buckets.get(a.folder)!.push(c);
+    }
+    return [...board.folders,{name:'',icon:'',closed:false}].map(f=>{
+      const list=buckets.get(f.name)??[];
+      list.sort((a,b)=>(card(a.name).alias||a.name).localeCompare(card(b.name).alias||b.name,'de',{numeric:true}));
+      return {...f,list,count:list.filter(c=>available(updates?.results[c.idFull])).length};
+    }).filter(g=>g.list.length||(!searching&&g.name));
+  });
+  function editView(mode:string,name=''){
+    const a=card(name),f=board.folders.find(v=>v.name===name);
+    key=name;editor=mode;invalid='';memberSearch='';
+    members=name&&mode==='folder'?apps.filter(c=>card(c.name).folder===name).map(c=>c.name):[];
+    label=mode==='card'?a.alias:name;
+    icon=mode==='card'?a.icon:f?.icon??'';
+    tags=a.tags.join(', ');folder=a.folder;
+  }
+  function copyBoard():Layout{return structuredClone($state.snapshot(board))}
+  async function saveBoard(d:Layout){
+    if(!layout||saving)return;
+    saving=true;
+    try{
+      board=await layout(d);editor='';layoutError='';
+      if(tag&&!allTags.includes(tag))tag='';
+    }catch(e){
+      const msg=e instanceof Error?e.message:'Speichern fehlgeschlagen.';
+      if(editor)invalid=msg;else layoutError=msg;
+    }finally{saving=false}
+  }
+  function saveEditor(remove=false){
+    const d=copyBoard(),name=label.trim();
+    if(editor==='folder'){
+      if(!remove&&(!name||d.folders.some(f=>f.name!==key&&f.name.toLowerCase()===name.toLowerCase()))){invalid='Bitte einen freien Ordnernamen wählen.';return}
+      const i=d.folders.findIndex(f=>f.name===key);
+      if(i<0)d.folders.push({name,icon:icon.trim(),closed:false});
+      else{
+        if(remove)d.folders.splice(i,1);
+        else d.folders[i]={...d.folders[i],name,icon:icon.trim()};
+        for(const a of Object.values(d.cards))if(a.folder===key)a.folder=remove?'':name;
+      }
+      if(!remove)for(const c of apps){
+        const prev=card(c.name);
+        if(members.includes(c.name))d.cards[c.name]={...prev,folder:name};
+        else if(key&&prev.folder===key)d.cards[c.name].folder='';
+      }
+    }else{
+      const items=[...new Set(tags.split(',').map(t=>t.trim()).filter(Boolean))];
+      if(items.length>12||items.some(t=>t.length>32)){invalid='Maximal zwölf Tags mit je 32 Zeichen.';return}
+      if(remove||!(name||icon.trim()||folder||items.length))delete d.cards[key];
+      else d.cards[key]={alias:name,folder,icon:icon.trim(),tags:items};
+    }
+    void saveBoard(d);
+  }
+  function fold(name:string){
+    const d=copyBoard(),f=d.folders.find(v=>v.name===name);
+    if(f){f.closed=!f.closed;void saveBoard(d)}
+  }
+  async function changeNetwork(n?:DockerNetwork){
+    if(!networkAction||working)return;
+    working=true;failure=notice='';
+    const name=n?.name??'nx-'+netName.trim();
+    try{
+      await networkAction(n?{action:'remove',name,id:n.idFull,confirm:confirmNet}:{action:'create',name});
+      notice=name+(n?' entfernt.':' erstellt.');netName=confirmNet='';removeNet=undefined;reload++;
+    }catch(e){failure=e instanceof Error?e.message:'Netzwerk konnte nicht geändert werden.'}
+    finally{working=false}
+  }
+  function modal(node:HTMLDialogElement){node.showModal()}
   type UpdateResult={checked:number;installed:string;latest:string;error?:string;image:string};
   type UpdateStatus={installing?:string;failed?:Record<string,boolean>;results:Record<string,UpdateResult>;last:number;busy:boolean;only:string;error?:string};
   let updates=$state<UpdateStatus>();
@@ -51,7 +161,7 @@
   }
   $effect(()=>{
     void reload;
-    if(updateCheck && (tab==='overview'||tab==='containers') && !selected){
+    if(updateCheck && tab==='containers' && !selected){
       void readUpdates();
       return ()=>{generation++;clearTimeout(timer)};
     }
@@ -60,9 +170,9 @@
   type Status = { reachable: boolean; engineVersion: string; pluginVersion: string; socket: string };
   let status = $state<Status | null>(null);
 
-  type Tab = 'backups' | 'overview' | 'containers' | 'images' | 'networks' | 'volumes';
+  type Tab = 'backups' | 'containers' | 'images' | 'networks' | 'volumes';
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'overview', label: 'Übersicht' },
+
     { id: 'containers', label: 'Container' },
     { id: 'backups', label: 'Sicherungen' },
     { id: 'images', label: 'Images' },
@@ -70,7 +180,7 @@
     { id: 'volumes', label: 'Volumes' },
   ];
 
-  let tab = $state<Tab>('overview');
+  let tab = $state<Tab>('containers');
   let selected = $state<string | null>(null);
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let error = $state('');
@@ -129,10 +239,7 @@
       try {
         if (t === 'settings') {
           status = await get<Status>(base, '/status', ac.signal);
-        } else if (t === 'overview') {
-          const [i, c] = await Promise.all([get<DockerInfo>(base, '/info', ac.signal), get<Container[] | null>(base, '/containers', ac.signal)]);
-          info = i;
-          containers = c ?? [];
+          info=status.reachable?await get<DockerInfo>(base,'/info',ac.signal).catch(()=>null):null;
         } else if (t === 'containers' || t === 'backups') {
           containers = (await get<Container[] | null>(base, '/containers', ac.signal)) ?? [];
         } else if (t === 'images') {
@@ -164,6 +271,9 @@
   // S4: Nach „Zurück“ kehrt der Fokus auf den Zeilen-Button des zuvor geöffneten Containers zurück.
   let lastOpened = $state<string | null>(null);
 
+  function changeTab(next:Tab){
+    more=false;pending=undefined;notice=failure='';removeNet=undefined;confirmNet='';tab=next;
+  }
   function open(c: Container) {
     selected = c.idFull || c.id;
     lastOpened = selected;
@@ -209,34 +319,7 @@
       </dl>
     {/if}
   </section>
-{:else if selected}
-  <ContainerDetail {apiBase} id={selected} onback={back} onunauthorized={unauthorized} />
-{:else}
-  <div class='bar'>
-    <div class='tabs' role='group' aria-label='Bereiche von Docker'>
-      {#each tabs as t (t.id)}
-        <button class='tab' class:active={tab === t.id} type='button' aria-pressed={tab === t.id} disabled={working} onclick={() => {pending=undefined;notice=failure='';tab=t.id}}>{t.label}</button>
-      {/each}
-    </div>
-    <button class='btn' type='button' disabled={refreshing||working} onclick={() => {pending=undefined;failure=notice='';reload++}}>{refreshing ? 'Aktualisiert …' : 'Aktualisieren'}</button>
-  </div>
-
-  <div class='content' aria-busy={refreshing}>
-  {#if phase === 'loading'}
-    <p class='muted' role='status'>Lädt …</p>
-  {:else if phase === 'error'}
-    <div class='alert' role='alert'>
-      <p>{error}</p>
-      <button class='btn' type='button' onclick={() => reload++}>Erneut versuchen</button>
-    </div>
-  {:else if tab === 'overview' && info}
-    <section class='cards' aria-label='Zusammenfassung'>
-      <div class='card'><span class='num'>{info.containers.running}</span><span>laufen</span></div>
-      <div class='card'><span class='num'>{info.containers.paused}</span><span>pausiert</span></div>
-      <div class='card'><span class='num'>{info.containers.stopped}</span><span>beendet</span></div>
-      <div class='card'><span class='num'>{info.images}</span><span>Images</span></div>
-    </section>
-    {#if updateCheck}{@render checks(true)}{/if}
+{#if info}
     <section class='panel'>
       <h2>Docker auf diesem Server</h2>
       <dl class='kv'>
@@ -247,21 +330,44 @@
         <dt>Container gesamt</dt><dd>{info.containers.total}</dd>
       </dl>
     </section>
-    <section class='panel'>
-      <h2>Container</h2>
-      <p class='muted'>{info.containers.total} Container, davon {info.containers.running} laufend.</p>
-      <button class='btn' type='button' onclick={() => (tab = 'containers')}>Alle Container anzeigen</button>
-    </section>
+  {/if}
+{:else if selected}
+  <ContainerDetail {apiBase} id={selected} onback={back} onunauthorized={unauthorized} />
+{:else}
+  <div class='bar'>
+    <div class='tabs' role='group' aria-label='Bereiche von Docker'>
+      <button class="tab" class:active={tab==='containers'} disabled={working} onclick={()=>changeTab('containers')}>Container</button>
+      <button class="tab" aria-expanded={more} class:active={tab!=='containers'} onclick={()=>more=!more}>{tab==='containers'?'Weitere':tabs.find(t=>t.id===tab)?.label} ▾</button>
+      {#if more}
+        <div class="submenu">
+          {#each tabs.slice(1) as t}<button class="tab" disabled={working} onclick={()=>changeTab(t.id)}>{t.label}</button>{/each}
+          {#if manageList}<button class="tab" onclick={()=>manageList?.()}>Container & Updates</button>{/if}
+        </div>
+      {/if}
+    </div>
+    <button class='btn' type='button' disabled={refreshing||working} onclick={() => {pending=undefined;failure=notice='';reload++}}>{refreshing ? 'Lädt …' : 'Neu laden'}</button>
+  </div>
+
+  <div class='content' aria-busy={refreshing}>
+  {#if phase === 'loading'}
+    <p class='muted' role='status'>Lädt …</p>
+  {:else if phase === 'error'}
+    <div class='alert' role='alert'>
+      <p>{error}</p>
+      <button class='btn' type='button' onclick={() => reload++}>Erneut versuchen</button>
+    </div>
   {:else if tab === 'containers' || tab === 'backups'}
-    {#if tab==='containers'&&updateCheck}{@render checks(false)}{/if}
+
     {#if failure}<p class="alert" role="alert">{failure}</p>{/if}
     {#if notice}<p class="badge ok" role="status">{notice}</p>{/if}
     {#if tab==='backups'}
       <section class="panel"><h2>Frühere Containerstände</h2>
         <p class="muted">Die Sicherung enthält den alten Container. Eingebundene Ordner und Volumes werden gemeinsam genutzt. Änderungen an diesen Daten lassen sich hier nicht rückgängig machen.</p>
       </section>
+      {@render containerTable(containers.filter(c=>c.backup))}
+    {:else}
+      {@render dashboard()}
     {/if}
-    {@render containerTable()}
   {:else if tab === 'images'}
     <section class='panel'>
       {#if images.length === 0}
@@ -286,6 +392,23 @@
     </section>
   {:else if tab === 'networks'}
     <section class='panel'>
+      {#if networkAction}
+        <h2>Eigenes Bridge-Netzwerk</h2>
+        <p class="muted">Container im selben Netz erreichen sich über ihren Docker-Namen. Neue Ports werden dadurch nicht veröffentlicht.</p>
+        <form class="controls" onsubmit={e=>{e.preventDefault();void changeNetwork()}}>
+          <label>nx-<input aria-label="Netzwerkname" required maxlength="44" placeholder="medien" pattern={'[a-z0-9][a-z0-9_\\-]{0,43}'} bind:value={netName}/></label>
+          <button class="btn" disabled={working||!netName.trim()}>Netzwerk erstellen</button>
+        </form>
+        {#if removeNet}
+          <div class="confirm">
+            <label>Zum Entfernen {removeNet.name} eingeben<input bind:value={confirmNet}/></label>
+            <button class="btn" disabled={working} onclick={()=>removeNet=undefined}>Abbrechen</button>
+            <button class="btn danger" disabled={working||confirmNet!==removeNet.name} onclick={()=>changeNetwork(removeNet)}>Entfernen bestätigen</button>
+          </div>
+        {/if}
+        {#if failure}<p class="alert" role="alert">{failure}</p>{/if}
+        {#if notice}<p role="status">{notice}</p>{/if}
+      {/if}
       {#if networks.length === 0}
         <p class='muted'>Keine Netzwerke vorhanden.</p>
       {:else}
@@ -296,7 +419,7 @@
               {#each networks as n (n.idFull || n.id)}
                 <tr>
                   <td>{n.name}<div class='mono muted'>{n.id}</div></td>
-                  <td>{n.driver}</td>
+                  <td>{n.driver}{#if n.managed&&networkAction}<button class="btn danger" disabled={working||!!n.containers?.length} onclick={()=>{removeNet=n;confirmNet=''}}>Entfernen</button>{/if}</td>
                   <td class='mono'>{#each n.subnets ?? [] as s}<div>{s.subnet}{#if s.gateway} <span class='muted'>(Gateway {s.gateway})</span>{/if}</div>{:else}–{/each}</td>
                   <td>{#each n.containers ?? [] as c}<div>{c.name}</div>{:else}<span class='muted'>keine</span>{/each}</td>
                 </tr>
@@ -333,17 +456,19 @@
   </div>
 {/if}
 
-{#snippet containerTable()}
-  {#each containers.filter(c=>!!c.backup===(tab==='backups')) as c (c.idFull || c.id)}
+{#snippet containerTable(rows:Container[])}
+  {#each rows as c (c.idFull || c.id)}
+    {@const a=card(c.name)}
     {@const st=stateInfo(c.state)}
     {@const stopped=c.state==='exited'||c.state==='created'}
     {@const web=c.state==='running'&&!c.backup?webTarget(c.ports,c.webUI,location.hostname):undefined}
     {@const kind=appKind(c.image)}
     {@const app=c.image.split('@')[0].split('/').pop()?.split(':')[0]}
-    <section class="panel app-row" aria-label={c.name}>
+    <section class="panel app-row" class:tile={!c.backup} aria-label={c.name}>
       <div class="row">
         <div class="identity">
           <span class="symbol" aria-hidden="true">
+            {#if a.icon&&!c.backup}{a.icon}{:else}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
               {#if c.backup}<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/>
               {:else if app==='nginx'}<path d="M12 2 21 7v10l-9 5-9-5V7zM8.5 16V8l7 8V8"/>
@@ -354,27 +479,53 @@
               {:else if kind==='database'}<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>
               {:else if kind==='media'}<circle cx="12" cy="12" r="10"/><path d="M10 7v10l7-5z"/>
               {:else}<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>{/if}
-            </svg>
+            </svg>{/if}
           </span>
           <div>
-            <button class="link" type="button" disabled={working} data-id={c.idFull || c.id} onclick={() => open(c)}>{c.original||c.name}</button>
-            <div class="mono muted" title={c.image}>{c.image.split('@')[0]}{c.image.includes('@')?' · '+c.image.split('@')[1].slice(7,19):''}</div>
+            <button class="link" type="button" disabled={working} data-id={c.idFull || c.id} onclick={() => open(c)}>{c.original||a.alias||c.name}</button>
+            <div class="muted subtitle" title={c.image}>{a.alias?c.name:updates?.results[c.idFull]?.image?.replace('library/','')||c.image.split('@')[0].replace('docker.io/library/','')}</div>
           </div>
         </div>
-        <div><span class="badge {st.tone}">{st.label}</span> <span class="muted">{c.status}</span></div>
+        <span class="badge {st.tone}" title={c.status}>{st.label}</span>
       </div>
+      {#if !c.backup&&a.tags.length}<div class="tagline">{#each a.tags as t}<button onclick={()=>tag=tag===t?'':t} aria-pressed={tag===t}>#{t}</button>{/each}</div>{/if}
       {#if c.backup}
         <p class="small mono">{c.name} · Container erstellt {formatDate(c.created)}</p>
         <p class="small muted">{c.original?'Ursprüngliche Neustartregel · '+c.originalPolicy:'Ältere Sicherung ohne ursprünglichen Namen und Neustartregel.'}</p>
         {#each c.mounts??[] as mount}<div class="small mono">{mount.name||mount.source} → {mount.destination}</div>{/each}
       {:else}
-        <div class="controls">
-          {#each c.ports??[] as p}<span class="mono muted">{portText(p)}</span>{:else}<span class="muted">Keine Ports</span>{/each}
-          {#if web?.local}<span class="badge" title={web.url}>WebUI · nur auf dem Server</span>
-          {:else if web}<a class="btn launch" href={web.url} target="_blank" rel="noopener noreferrer">WebUI öffnen ↗</a>{/if}
+        <div class="foot">
+          {#if web?.local}<span class="muted small" title={web.url}>WebUI · lokal</span>
+          {:else if web}<a class="launch" href={web.url} target="_blank" rel="noopener noreferrer">WebUI öffnen ↗</a>{/if}
+          {#if updateCheck&&c.managed}
+            {@const r=updates?.results[c.idFull]}
+            {#if updates?.installing===c.idFull}<span class="badge">Update läuft …</span>
+            {:else if updates?.busy&&(!updates.only||updates.only===c.idFull)}<span class="badge">Prüfung läuft …</span>
+            {:else if updates?.failed?.[c.idFull]}<span class="badge bad">Update fehlgeschlagen</span>
+            {:else if r?.error}<span class="badge bad">Prüfung fehlgeschlagen</span>
+            {:else if available(r)}<button class="badge warn" disabled={working||!!updates?.installing} onclick={()=>perform(c,'update')}>Update verfügbar</button>
+            {:else if r}<span class="muted small" title={stamp(r.checked)}>✓ Aktuell</span>{/if}
+          {/if}
+        </div>
+        <div class="tools">
+          {#if ready}<button class="plain" disabled={saving} aria-label={'Anpassen '+c.name} onclick={()=>editView('card',c.name)}>Anpassen</button>{/if}
+          {#if updateCheck&&c.managed}<button class="plain" disabled={working||checking||updates?.busy||updates?.installing===c.idFull} aria-label={'Updates prüfen für '+c.name} onclick={()=>readUpdates(c.idFull)}>Updates prüfen</button>{/if}
+          <button class="plain" aria-label={'Aktionen '+c.name} aria-expanded={expanded===c.idFull} disabled={working} onclick={()=>{pending=undefined;expanded=expanded===c.idFull?'':c.idFull}}>Aktionen {expanded===c.idFull?'▴':'▾'}</button>
         </div>
       {/if}
-      {#if updateCheck && c.managed && !c.backup}<div class="controls">{@render result(c)}</div>{/if}
+      {#if c.backup||expanded===c.idFull}
+        {#if !c.backup}
+          <div class="extra muted">
+            <div>{c.status}</div>
+            {#each c.ports??[] as p}<div class="mono">{portText(p)}</div>{:else}Keine Ports{/each}
+            {#each c.networks??[] as n}<div>{n.name} · {n.ip||'–'}</div>{/each}
+            {#if updateCheck&&c.managed}
+              {@const r=updates?.results[c.idFull]}
+              <div>{r?.error||(r?'Geprüft · '+stamp(r.checked):'Noch nicht geprüft')}</div>
+              {#if available(r)}<button class="btn" disabled={working||updates?.busy||!!updates?.installing} onclick={()=>perform(c,'update')}>Update vorbereiten</button>{/if}
+            {/if}
+          </div>
+        {/if}
       {#if containerAction && c.managed && c.idFull}
         <div class="controls">
           {#if c.backup && stopped}
@@ -413,49 +564,92 @@
           </div>
         </div>
       {/if}
+      {/if}
     </section>
   {:else}
     <p class="muted">{tab==='backups'?'Noch keine Sicherungen vorhanden.':'Keine Container vorhanden.'}</p>
   {/each}
 {/snippet}
 
-{#snippet checks(showRows:boolean)}
-  <section class="panel" aria-label="Image-Updates">
-    <div class="row">
-      <div>
-        <h2>Image-Updates {#if pendingUpdates}<span class="badge warn">{pendingUpdates} verfügbar</span>{/if}</h2>
-        <span class="muted small">{updates?.last?'Letzte Gesamtprüfung · '+stamp(updates.last):'Noch keine Gesamtprüfung'}</span>
-      </div>
-      <button class="btn" disabled={working||checking||updates?.busy||!eligible.length} onclick={()=>readUpdates('')}>
-        {updates?.busy&&!updates.only?'Prüfung läuft …':'Alle Updates prüfen'}
-      </button>
+{#snippet dashboard()}
+  <div class="toolbar">
+    <input type="search" aria-label="Container suchen" placeholder="Name, Image oder Tag suchen" bind:value={query}/>
+    <select aria-label="Status filtern" bind:value={filter}>
+      <option value="">Alle ({apps.length})</option>
+      <option value="running">Laufend ({apps.filter(c=>c.state==='running').length})</option>
+      <option value="other">Inaktiv</option>
+      <option value="updates">Updates ({pendingUpdates})</option>
+    </select>
+    {#if allTags.length}<select aria-label="Tag filtern" bind:value={tag}><option value="">Alle Tags</option>{#each allTags as t}<option value={t}>{t}</option>{/each}</select>{/if}
+    {#if ready}<button class="btn" disabled={saving} onclick={()=>editView('folder')}>+ Ordner</button>{/if}
+    {#if updateCheck}<button class="btn" disabled={working||checking||updates?.busy||!eligible.length} onclick={()=>readUpdates('')}>{updates?.busy&&!updates.only?'Prüfung läuft …':'Alle Updates prüfen'}</button>{/if}
+  </div>
+  {#if updateCheck}
+    <div class="summary muted">
+      {#if pendingUpdates}<button class="badge warn" onclick={()=>{filter='updates';query=tag=''}}>{pendingUpdates} {pendingUpdates===1?'Container-Update':'Container-Updates'}</button>{/if}
+      {updates?.last?'Letzte Gesamtprüfung · '+stamp(updates.last):'Noch keine Gesamtprüfung'}
     </div>
-    {#if updateError||updates?.error}<p class="alert" role="alert">{updateError||updates?.error}</p>{/if}
-    {#if !eligible.length}<p class="muted">Keine von NexOS verwalteten Container vorhanden.</p>
-    {:else if showRows}
-      {#each eligible as c (c.idFull)}
-        <div class="row check-row"><strong>{c.name}</strong><div class="controls">{@render result(c)}</div></div>
-      {/each}
-    {/if}
-  </section>
-{/snippet}
-
-{#snippet result(c:Container)}
-  {@const r=updates?.results[c.idFull]}
-  {@const busy=updates?.busy&&(!updates.only||updates.only===c.idFull)}
-  {@const installing=updates?.installing===c.idFull}
-  {#if installing}<span class="badge" role="status">Update läuft …</span>
-  {:else if busy}<span class="badge" role="status">Prüfung läuft …</span>
-  {:else if updates?.failed?.[c.idFull]}<span class="badge bad">Update fehlgeschlagen · siehe Aufträge</span>
-  {:else if !r}<span class="badge">Noch nicht geprüft</span>
-  {:else}
-    {#if r.error}<span class="badge bad">Prüfung fehlgeschlagen</span><span class="muted">{r.error}</span>{/if}
-    {#if available(r)}<span class="badge warn">{r.error?'Zuletzt Update verfügbar':'Update verfügbar'}</span>
-    {:else if !r.error}<span class="badge ok">Aktuell</span>{/if}
-    <span class="muted small">{stamp(r.checked)}</span>
   {/if}
-  <button class="btn" disabled={installing||working||checking||updates?.busy} aria-label={'Updates prüfen für '+c.name} onclick={()=>readUpdates(c.idFull)}>Updates prüfen</button>
-  {#if available(r)&&!busy&&!installing}
-    <button class="btn launch" disabled={working||checking||updates?.busy} onclick={()=>perform(c,'update')}>Update vorbereiten</button>
+  {#if layoutError||updateError||updates?.error}<p class="alert" role="alert">{layoutError||updateError||updates?.error}</p>{/if}
+  {#if board.folders.length>1&&!searching}<button class="plain" disabled={saving} onclick={foldAll}>{folded?'Alle aufklappen':'Alle zuklappen'}</button>{/if}
+  {#each groups as g (g.name)}
+    {#if g.name}
+      <div class="groupbar">
+        <button class="groupname" disabled={saving||searching} aria-expanded={!g.closed||searching} onclick={()=>fold(g.name)}>
+          <span aria-hidden="true">{g.closed&&!searching?'▸':'▾'} {g.icon||'📁'}</span>
+          {g.name} <span class="muted">{g.list.length}</span>
+          {#if g.count}<span class="badge warn">{g.count} {g.count===1?'Update':'Updates'}</span>{/if}
+        </button>
+        <button class="plain" disabled={saving} aria-label={'Ordner bearbeiten '+g.name} onclick={()=>editView('folder',g.name)}>Bearbeiten</button>
+      </div>
+    {:else if board.folders.length}<h2 class="groupbar">Ohne Ordner <span class="muted">{g.list.length}</span></h2>{/if}
+    {#if !g.closed||searching}
+      {#if g.list.length}<div class="tiles">{@render containerTable(g.list)}</div>
+      {:else}<p class="muted">Noch leer. Über „Anpassen“ kannst du Container hier einordnen.</p>{/if}
+    {/if}
+  {:else}
+    <section class="panel">{#if searching}Keine passenden Container. <button class="btn" onclick={()=>query=tag=filter=''}>Filter löschen</button>{:else}Keine Container vorhanden.{/if}</section>
+  {/each}
+  {#if editor}
+    <dialog use:modal aria-labelledby="edit-title" oncancel={e=>{if(saving)e.preventDefault();else editor=''}}>
+      <form onsubmit={e=>{e.preventDefault();saveEditor()}}>
+        <h2 id="edit-title">{editor==='card'?'Anzeige anpassen':key?'Ordner bearbeiten':'Ordner erstellen'}</h2>
+        {#if editor==='folder'}
+          <label>Ordnername<input maxlength="48" required bind:value={label}/></label>
+          {#if !key}<div class="picks">{#each suggestions as s}
+            <button type="button" class="btn" onclick={()=>{label=s[0];icon=s[1]}}>{s[1]} {s[0]}</button>
+          {/each}</div>{/if}
+        {:else}
+          <p class="muted">Docker-Name · {key}</p>
+          <label>Anzeigename<input maxlength="64" placeholder={key} bind:value={label}/></label>
+          <label>Ordner<select bind:value={folder}><option value="">Ohne Ordner</option>{#each board.folders as f}<option value={f.name}>{f.icon} {f.name}</option>{/each}</select></label>
+          <label>Tags, mit Komma trennen<input bind:value={tags} placeholder="Privat, LAN, Test"/></label>
+          <div class="picks">{#each allTags.slice(0,12) as t}<button type="button" class="btn" onclick={()=>tags=tags?tags+', '+t:t}>{t}</button>{/each}</div>
+        {/if}
+        <label>Symbol<input maxlength="8" placeholder="Automatisch" bind:value={icon}/></label>
+        <div class="picks">{#each icons as i}<button type="button" class="btn" aria-pressed={icon===i} onclick={()=>icon=icon===i?'':i}>{i}</button>{/each}</div>
+        {#if editor==='folder'&&apps.length}
+          <fieldset>
+            <legend>Container im Ordner ({members.length})</legend>
+            {#if apps.length>8}<input type="search" aria-label="Auswahl durchsuchen" placeholder="Auswahl durchsuchen" bind:value={memberSearch}/>{/if}
+            <div class="members">
+              {#each apps.filter(c=>[c.name,card(c.name).alias].join(' ').toLowerCase().includes(memberSearch.trim().toLowerCase())) as c (c.name)}
+                {@const a=card(c.name)}
+                <label><input type="checkbox" value={c.name} bind:group={members}/>
+                  <span>{a.alias||c.name}{#if a.alias} · {c.name}{/if}{#if a.folder&&a.folder!==key}<small class="muted"> aus {a.folder} verschieben</small>{/if}</span>
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {/if}
+        {#if invalid}<p class="alert" role="alert">{invalid}</p>{/if}
+        {#if key&&editor==='folder'}<p class="muted">Beim Auflösen bleiben alle Container unter „Ohne Ordner“ erhalten.</p>{/if}
+        <div class="controls">
+          {#if key}<button type="button" class="btn danger" disabled={saving} onclick={()=>saveEditor(true)}>{editor==='card'?'Zurücksetzen':'Ordner auflösen'}</button>{/if}
+          <button type="button" class="btn" disabled={saving} onclick={()=>editor=''}>Abbrechen</button>
+          <button class="btn primary" disabled={saving}>Speichern</button>
+        </div>
+      </form>
+    </dialog>
   {/if}
 {/snippet}

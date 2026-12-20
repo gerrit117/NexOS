@@ -8,12 +8,14 @@ const root = join(import.meta.dirname, '..', 'plugins', 'docker');
 const list = readFileSync(join(root, 'Docker.svelte'), 'utf8');
 const css = readFileSync(join(root, 'styles.css'), 'utf8');
 
-test('H4: Die Liste nutzt h2, und die Übersicht wiederholt die Containertabelle nicht', () => {
-  assert.doesNotMatch(list, /<h3>/);
-  assert.match(list, /<h2>Docker auf diesem Server<\/h2>/);
-  const overview = list.slice(list.indexOf("tab === 'overview' && info"), list.indexOf("{:else if tab === 'containers' || tab === 'backups'}"));
-  assert.doesNotMatch(overview, /containerTable\(\)/);
-  assert.match(overview, /tab = 'containers'/);
+test('H4: Container starten als Kartenansicht, Serverdaten gehören zu den Einstellungen', () => {
+  const settings = list.slice(list.indexOf("{#if view === 'settings'}"), list.indexOf("{:else if selected}"));
+  assert.match(settings, /<h2>Docker auf diesem Server<\/h2>/);
+  assert.doesNotMatch(list.slice(list.indexOf("{:else if selected}")), /Docker auf diesem Server/);
+  assert.ok(list.includes("$state<Tab>('containers')"));
+  assert.ok(list.includes('class="tiles"'));
+  assert.ok(list.includes('class="submenu"'));
+  assert.doesNotMatch(list, /tab === 'overview'/);
 });
 
 test('H5: Beim Aktualisieren bleibt der alte Inhalt sichtbar', () => {

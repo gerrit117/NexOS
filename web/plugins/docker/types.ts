@@ -81,6 +81,7 @@ export type DockerImage = {
 };
 
 export type DockerNetwork = {
+  managed?: boolean;
   name: string;
   id: string;
   idFull: string;

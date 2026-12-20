@@ -15,7 +15,8 @@ writes = []
 api = {'/system/docker': service, '/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
        '/setup/status': {}, '/me': me, '/navigation': nav,
        '/plugins/docker/status': status, '/plugins/docker/containers': [],
-       '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0)}
+       '/system/docker/layout':dict(revision=0,folders=[],cards={}),
+       '/plugins/docker/info': dict(name='nexos-dev',version='27.0.1',rootDir='/var/lib/docker',storageDriver='overlayfs',containers=dict(total=0, running=0, paused=0, stopped=0), images=0)}
 calls = []
 errors = []
 code = 200
@@ -58,7 +59,8 @@ with sync_playwright() as pw:
     page.route('**/*', respond)
     page.goto('http://nexos.test/#/settings/docker')
     page.get_by_text('Erreichbar', exact=True).wait_for()
-    assert [k for k in calls if k.startswith('/plugins/')] == ['/plugins/docker/status'], calls
+    page.get_by_text('Docker auf diesem Server').wait_for()
+    assert [k for k in calls if k.startswith('/plugins/')] == ['/plugins/docker/status','/plugins/docker/info'], calls
     out = Path('docs/screenshots/docker-ui')
     out.mkdir(parents=True, exist_ok=True)
     for width, name in [(1320,'breit'), (375,'schmal')]:
@@ -104,7 +106,8 @@ with sync_playwright() as pw:
     page.locator('a[href="#/settings"]').last.click()
     page.get_by_role('heading', name='Router', exact=True).wait_for()
     page.locator('a[href="#/plugin/docker/docker"]').click()
-    page.get_by_text('Docker auf diesem Server').wait_for()
+    page.get_by_label('Container suchen').wait_for()
+    assert not page.get_by_text('Docker auf diesem Server').count()
     me.update(isAdmin=False)
     calls.clear()
     page.goto('about:blank')

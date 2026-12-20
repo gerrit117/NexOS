@@ -239,6 +239,7 @@ type Subnet struct {
 }
 
 type Network struct {
+	Managed    bool         `json:"managed,omitempty"`
 	Name       string       `json:"name"`
 	ID         string       `json:"id"`
 	IDFull     string       `json:"idFull"`
@@ -648,10 +649,13 @@ func (c *Client) Images(ctx context.Context) ([]Image, error) {
 
 func (c *Client) Networks(ctx context.Context) ([]Network, error) {
 	var raw []struct {
-		Name   string
-		ID     string `json:"Id"`
-		Driver string
-		IPAM   struct {
+		Name     string
+		ID       string `json:"Id"`
+		Driver   string
+		Labels   map[string]string
+		Scope    string
+		Internal bool
+		IPAM     struct {
 			Config []struct {
 				Subnet  string
 				Gateway string
@@ -667,7 +671,7 @@ func (c *Client) Networks(ctx context.Context) ([]Network, error) {
 	}
 	out := make([]Network, 0, len(raw))
 	for _, r := range raw {
-		n := Network{Name: r.Name, ID: shortID(r.ID), IDFull: r.ID, Driver: r.Driver, Subnets: []Subnet{}, Containers: []NetworkRef{}}
+		n := Network{Managed: r.Driver == "bridge" && r.Scope == "local" && !r.Internal && r.Labels["nexos.network"] == "true" && strings.HasPrefix(r.Name, "nx-"), Name: r.Name, ID: shortID(r.ID), IDFull: r.ID, Driver: r.Driver, Subnets: []Subnet{}, Containers: []NetworkRef{}}
 		for _, cfg := range r.IPAM.Config {
 			n.Subnets = append(n.Subnets, Subnet{Subnet: cfg.Subnet, Gateway: cfg.Gateway})
 		}

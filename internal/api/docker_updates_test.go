@@ -110,6 +110,20 @@ func TestDockerUpdates(t *testing.T) {
 	const url = "/api/v1/system/docker/updates"
 	e.createUser(admin, "leser", "docker.read")
 	reader := e.login("leser", "passwort-fuer-leser")
+	const layoutURL = "/api/v1/system/docker/layout"
+	layout := store.DockerLayout{Folders: []store.DockerFolder{{Name: "Medien"}}, Cards: map[string]store.DockerCard{}}
+	if status, _, _ := e.do("PUT", layoutURL, reader, layout); status != 200 {
+		t.Fatal("Ansicht", status)
+	}
+	if status, _, _ := e.do("PUT", layoutURL, reader, layout); status != 409 {
+		t.Fatal("Revision", status)
+	}
+	if status, _, _ := e.do("GET", layoutURL, reader, nil); status != 200 {
+		t.Fatal("Laden", status)
+	}
+	if status, _, _ := e.do("POST", "/api/v1/system/docker/network", reader, map[string]string{"action": "create", "name": "nx-test"}); status != 403 {
+		t.Fatal("Netzwerk", status)
+	}
 	if status, _, _ := e.do("POST", url, reader, map[string]string{}); status != 403 {
 		t.Fatal(status)
 	}

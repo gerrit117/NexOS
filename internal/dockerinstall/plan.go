@@ -84,7 +84,7 @@ func (p Plan) Validate() error {
 	if !nameRE.MatchString(p.Name) {
 		return errors.New("Ungültiger Containername. Erlaubt sind bis zu 63 Zeichen, beginnend mit Buchstabe oder Ziffer.")
 	}
-	if p.Network != "bridge" && p.Network != "none" {
+	if p.Network != "bridge" && p.Network != "none" && !CustomNetwork(p.Network) {
 		return errors.New("Unzulässiges Netzwerk.")
 	}
 	if p.Network == "none" && len(p.Ports) > 0 {
@@ -132,4 +132,19 @@ func (p Plan) Validate() error {
 		seen[v.Target] = true
 	}
 	return nil
+}
+
+var networkRE = regexp.MustCompile(`^nx-[a-z0-9][a-z0-9_-]{0,43}$`)
+
+func CustomNetwork(name string) bool { return networkRE.MatchString(name) }
+
+type NetworkRequest struct {
+	Action  string `json:"action"`
+	Name    string `json:"name"`
+	ID      string `json:"id"`
+	Confirm string `json:"confirm"`
+}
+
+func (q NetworkRequest) Valid() bool {
+	return CustomNetwork(q.Name) && ((q.Action == "create" && q.ID == "" && q.Confirm == "") || (q.Action == "remove" && q.Confirm == q.Name && ValidDigest("sha256:"+q.ID)))
 }

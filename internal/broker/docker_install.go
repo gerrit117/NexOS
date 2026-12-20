@@ -105,6 +105,11 @@ func installAction(pull bool) Action {
 				return nil, err
 			}
 		}
+		if dockerinstall.CustomNetwork(p.Network) {
+			if _, err := checkedNetwork(ctx, p.Network); err != nil {
+				return nil, err
+			}
+		}
 		if pull {
 			if _, err := dockerCommand(ctx, "", "container", "inspect", "--format", "{{.Id}}", p.Name); err == nil && p.Replace == "" {
 				return nil, errors.New("Der Containername ist bereits vergeben.")

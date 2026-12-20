@@ -10,6 +10,9 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
+board=dict(revision=0,folders=[],cards={})
+api['/plugins/docker/networks']=[]
+api['/plugins/docker/images']=[]
 checks=[]
 update_status=dict(busy=False,only='',results={},last=0)
 commands=[]
@@ -31,6 +34,19 @@ def respond(route):
     path = url.path
     if path.startswith('/api/v1/'):
         k = path[7:]
+        if k=='/system/docker/layout':
+            if req.method=='PUT':
+                board.update(req.post_data_json)
+                board['revision']+=1
+            return route.fulfill(json=board)
+        if k=='/system/docker/network':
+            q=req.post_data_json
+            if q['action']=='create':
+                api['/plugins/docker/networks']=[dict(name=q['name'],idFull='e'*64,id='eeee',driver='bridge',managed=True,containers=[])]
+            else:
+                assert q['confirm']==q['name'] and q['id']=='e'*64
+                api['/plugins/docker/networks']=[]
+            return route.fulfill(json={})
         if k == '/system/docker/updates':
             if req.method=='POST':
                 which=req.post_data_json['id']
@@ -135,6 +151,7 @@ with sync_playwright() as pw:
     click('Übernehmen')
     assert page.get_by_label('Wert',exact=True).input_value()==''
     click('Abbrechen')
+    click('Weitere ▾')
     click('Container & Updates')
     click('Bearbeiten')
     page.get_by_text('Wert bleibt erhalten').wait_for()
@@ -143,6 +160,7 @@ with sync_playwright() as pw:
     page.get_by_text('Änderungen übernommen.',exact=False).wait_for()
     assert sent[-1]['replace']==cid and sent[-1]['env'][0]['keep']
     click('Zur Übersicht')
+    click('Weitere ▾')
     click('Container & Updates')
     click('Update prüfen')
     click('Update vorbereiten')
@@ -178,12 +196,13 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out/('updates-'+title+'.png'),full_page=True)
     click('Updates prüfen für web')
+    click('Aktionen web')
     page.get_by_role('button',name='Update vorbereiten').wait_for()
     assert checks==['',cid]
     click('Update vorbereiten')
     page.get_by_text('Wert bleibt erhalten').wait_for()
     click('Abbrechen')
-    click('Alle Container anzeigen')
+    click('Container')
     page.get_by_text('WebUI öffnen ↗').wait_for()
     assert page.get_by_role('link',name='WebUI öffnen ↗').get_attribute('href')=='http://nexos.test:18081/'
     def shots(prefix):
@@ -193,9 +212,10 @@ with sync_playwright() as pw:
             page.screenshot(path=out/(prefix+'-'+title+'.png'),full_page=True)
     page.get_by_text('Update verfügbar',exact=True).wait_for()
     click('Updates prüfen für postgres')
-    page.get_by_text('Aktuell',exact=True).wait_for()
+    page.get_by_text('✓ Aktuell',exact=True).wait_for()
     assert checks[-1]=='b'*64
     shots('aktionen')
+    click('Aktionen web')
     click('Neu starten')
     click('Abbrechen')
     assert not commands
@@ -204,9 +224,11 @@ with sync_playwright() as pw:
     page.get_by_role('region',name='web',exact=True).get_by_role('button',name='Starten').click()
     page.get_by_role('button',name='Stoppen',exact=True).wait_for()
     assert [q['action'] for q in commands]==['stop','start']
+    click('Aktionen postgres')
     click('Entfernen')
     assert page.get_by_role('button',name='Entfernen bestätigen').is_disabled()
     click('Abbrechen')
+    click('Weitere ▾')
     click('Sicherungen')
     click('Wiederherstellen')
     shots('sicherungen')
@@ -218,8 +240,83 @@ with sync_playwright() as pw:
     click('Sicherung entfernen bestätigen')
     assert commands[-1]['action']=='discard'
     click('Container')
+    click('+ Ordner')
+    click('🎬 Medien')
+    click('Speichern')
+    click('Anpassen web')
+    fill('Anzeigename','Mediathek')
+    fill('Tags, mit Komma trennen','LAN, Privat')
+    page.locator('dialog select').select_option('Medien')
+    click('🎬')
+    click('Speichern')
+    page.get_by_text('Mediathek',exact=True).wait_for()
+    page.reload()
+    page.get_by_text('Mediathek',exact=True).wait_for()
+    group=page.locator('.groupname').first
+    group.click()
+    page.get_by_text('Mediathek',exact=True).wait_for(state='hidden')
+    fill('Container suchen','privat')
+    page.get_by_text('Mediathek',exact=True).wait_for()
+    assert page.locator('.tile').count()==1
+    fill('Container suchen','')
+    group.click()
+    page.get_by_text('Mediathek',exact=True).wait_for()
+    shots('ordner')
+    click('Ordner bearbeiten Medien')
+    fill('Ordnername','Streaming')
+    click('Speichern')
+    click('Ordner bearbeiten Streaming')
+    click('Ordner auflösen')
+    page.locator('.groupname').wait_for(state='detached')
+    assert board['cards']['web']['folder']=='' and not board['folders']
+    click('Weitere ▾')
+    click('Netzwerke')
+    fill('Netzwerkname','medien')
+    click('Netzwerk erstellen')
+    page.get_by_text('nx-medien erstellt.').wait_for()
+    click('Container')
+    click('Aktionen web')
     page.get_by_role('region',name='web',exact=True).get_by_role('button',name='Bearbeiten').click()
     page.get_by_text('Wert bleibt erhalten').wait_for()
+    page.get_by_role('combobox',name='Netzwerk').select_option('nx-medien')
+    click('Abbrechen')
+    click('Weitere ▾')
+    click('Netzwerke')
+    click('Entfernen')
+    fill('Zum Entfernen nx-medien eingeben','nx-medien')
+    click('Entfernen bestätigen')
+    page.get_by_text('nx-medien entfernt.').wait_for()
+    # Viele Container und Mehrfachauswahl mit vorhandenen persönlichen Einstellungen.
+    sets=[('jellyfin','Filme','🎬'),('immich','Fotos','📷'),('navidrome','Musik','🎧'),('redis','Cache',''),('postgres','Datenbank',''),('grafana','Auswertung','📈')]
+    folders=[dict(name=n,icon=i,closed=j>1) for j,(n,i) in enumerate([('Medien','🎬'),('Infrastruktur','🌐'),('Smart Home','🏠'),('Entwicklung','🛠️'),('Cloud','☁️')])]
+    board.update(folders=folders,cards={})
+    rows=[]
+    for i in range(60):
+        name,alias,icon=sets[i%6]
+        tech=name+'-'+str(i+1)
+        rows.append(dict(web,name=tech,idFull=cid if i==0 else f'{i:064x}',ports=web['ports'] if i%6 in (0,1,2,5) else [],image=name+':latest',state='exited' if i==4 else 'running'))
+        board['cards'][tech]=dict(alias=alias if i<6 else alias+' '+str(i),folder=folders[min(i//3,2+(max(0,i-6)//18))]['name'],tags=['LAN' if i%2 else 'Privat'],icon=icon)
+    api['/plugins/docker/containers']=rows
+    page.reload()
+    page.get_by_text('Filme',exact=True).wait_for()
+    shots('dashboard')
+    click('Alle zuklappen')
+    page.get_by_text('Alle aufklappen').wait_for()
+    assert page.locator('.tile').count()==0
+    fill('Container suchen','jellyfin')
+    assert page.locator('.tile').count()==10
+    fill('Container suchen','')
+    click('Alle aufklappen')
+    page.get_by_text('Alle zuklappen').wait_for()
+    assert page.locator('.tile').count()==60
+    click('+ Ordner')
+    fill('Ordnername','Tests')
+    page.locator('.members input').nth(0).check()
+    page.locator('.members input').nth(1).check()
+    fill('Auswahl durchsuchen','grafana')
+    click('Speichern')
+    page.get_by_role('button',name='Ordner bearbeiten Tests').wait_for()
+    assert all(board['cards'][s]['folder']=='Tests' for s in ['jellyfin-1','immich-2'])
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')

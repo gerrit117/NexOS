@@ -125,4 +125,4 @@ Im Docker-Zweig sind Appdata-Unterordner bereits auswählbar. Auf der Entwicklun
 2. Dateimanager für diese Ordner. Zunächst auflisten, navigieren und herunterladen. Danach Verzeichnisse anlegen, hochladen, verschieben und umbenennen. Serverseitig Pfadgrenzen, Rechte und Konflikte prüfen. Für Löschvorgänge eine Wiederherstellungsstrategie festlegen.
 3. SMB mit Samba pro Ordner einschaltbar machen. Standardmäßig kein Gastzugriff. Konfiguration vor Übernahme prüfen, Nutzer und Gruppen abgleichen und Lese- und Schreibzugriff von macOS und Windows aus testen.
 4. Im Containerassistenten eine Freigabe und optional einen Unterordner wählen. Nur autorisierte Quellen anbieten, vor dem Start erneut prüfen und die Auswirkung von Rechteänderungen auf bestehende Mounts kenntlich machen. Schreibzugriff ausdrücklich auswählen.
-5. Docker-Netzwerke als eigenen Arbeitsschritt behandeln. Keine automatische Veröffentlichung neuer Ports durch einen Wechsel der Datenfreigabe.
+Eigene Docker-Bridges sind seit dockerui13 getrennt von Datenfreigaben verfügbar. Ein Wechsel der Freigabe darf keine Ports veröffentlichen.

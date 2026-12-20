@@ -24,8 +24,8 @@
   onMount(()=>{void load()});
 </script>
 
-<section class="panel panelbody" aria-label="Image-Updates">
-  <h2>Image-Updates</h2>
+<section class="panel panelbody" aria-label="Container-Updates">
+  <h2>Container-Updates</h2>
   <p class="muted">NexOS vergleicht die Image-Kennungen mit Docker Hub. Installation und Neustart erfolgen erst nach deiner Bestätigung.</p>
   {#if plan}
     <form onsubmit={e=>{e.preventDefault();void load(true)}} oninput={()=>saved=false}>

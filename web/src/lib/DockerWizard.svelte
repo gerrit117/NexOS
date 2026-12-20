@@ -135,6 +135,13 @@
   let ports = $state<Binding[]>([]);
   let mounts = $state<Mount[]>([]);
   let network = $state('bridge');
+  let bridges=$state<string[]>([]);
+  let networkError=$state('');
+  onMount(()=>{
+    api<{name:string;managed?:boolean}[]|null>('GET','/plugins/docker/networks')
+      .then(rows=>bridges=(rows??[]).filter(n=>n.managed).map(n=>n.name).sort())
+      .catch(e=>{if(e instanceof ApiError&&e.status===401)onlogout();else networkError='Eigene Netzwerke konnten nicht geladen werden.'});
+  });
   let restart = $state('no');
   let cpus = $state<number>();
   let memory = $state<number>();
@@ -354,7 +361,7 @@
         {#if fromTemplate}<p class="alert alert-warn">Vorlage geladen. Bitte Variablenwerte neu eintragen und Ports sowie Datenordner prüfen. Gleiche Quellen können vorhandene Daten verwenden.</p>{/if}
         <div class="fields">
           <label class="field">Containername<input class="input" readonly={!!original} bind:value={name} maxlength="63" required /></label>
-          <label class="field">Netzwerk<select class="input" bind:value={network}><option value="bridge">Bridge</option><option value="none">Kein Netzwerk</option></select></label>
+          <label class="field">Netzwerk<select class="input" bind:value={network}><option value="bridge">Bridge</option>{#each bridges as net}<option value={net}>{net}</option>{/each}{#if network && !['bridge','none',...bridges].includes(network)}<option value={network}>{network} · prüfen</option>{/if}<option value="none">Kein Netzwerk</option></select>{#if networkError}<small>{networkError}</small>{/if}</label>
           <label class="field">Neustart<select class="input" bind:value={restart}><option value="no">Nie</option><option value="unless-stopped">Außer bei manuellem Stopp</option><option value="always">Immer</option><option value="on-failure">Bei Fehler</option></select></label>
         </div>
         <div class="fields">
