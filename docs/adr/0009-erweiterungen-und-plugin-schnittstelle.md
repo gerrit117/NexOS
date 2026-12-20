@@ -158,18 +158,18 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 
 - Docker bleibt ein Plugin (`nexos-plugin-docker`, Punkt 6), ist aber **fester Bestandteil** von NexOS. Es wird mit ausgeliefert, kommt über ein eigenes APT-Paket und ist jederzeit per `apt` aktualisierbar.
 - Das Verhalten soll dem von Unraid entsprechen (Beschreibung des Nutzers, Unraid hier nicht geprüft): Docker lässt sich in der Oberfläche **abschalten, aber nicht entfernen**.
-- Das APT-Paket lässt sich theoretisch entfernen (ADR 0006, Punkt 1: NexOS steht `apt` nicht im Weg). Dann verschwindet Docker nicht aus der Oberfläche. Die Kategorie bzw. Unterseite Docker zeigt einen deklarierten Hinweis „nicht installiert“.
+- **Aktualisiert am 20. Dezember 2026.** Beim Entfernen des Docker-Plugins über APT verschwinden beide Docker-Einträge. Bei Deaktivierung bleiben sie als Statushinweis sichtbar.
 - **Gespeicherte `docker.*`-Rechte beim Deaktivieren: behalten, unwirksam.** Gespeicherte Rechte bleiben in `rbac` erhalten, wirken aber nicht, solange Docker deaktiviert ist. `PUT /api/v1/users/{id}/access` muss bekannte, aber inaktive Plugin-Rechte weiterhin als gültig akzeptieren, nicht mit 400 ablehnen.
 
 **Stand der Umsetzung (Branch `feat/plugin-core-backend`, noch nicht in `main`):** Für ein Plugin ohne Manifest liefert `load` in `internal/plugins/registry.go` nichts zurück. Das Plugin erscheint dann nirgends, einen Hinweis „nicht installiert“ gibt es dort nicht. Ob die Seite „Erweiterungen“ das anders behandelt, ist nicht geprüft.
 
 **Offene Fragen (nicht entschieden):**
 
-1. **Herkunft statt fester Liste?** Die Liste `verified = {docker, proxy}` steht im Code von `nexos-web` (`internal/plugins/registry.go`). Laut Kommentar dort entscheidet bis zur Prüfung über das signierte Repository (ADR 0005) allein der Name. Soll die Herkunft stattdessen aus `dpkg` kommen? Das hängt an der offenen Frage zur `dpkg`-Datenbank (Punkt 2, ADR 0006 Punkt 4). Auch der Hinweis „nicht installiert“ braucht eine Quelle für den Namen, wenn kein Manifest da ist.
-2. **Versionsgrenzen zwischen `nexos-web` und den Plugin-Paketen.** Ohne `Depends` und `Breaks` über die Schnittstellenversion (`apiVersion`) steht ein Teil-Update, bei dem nur `nexos-web` oder nur das Plugin neuer ist, auf „inkompatibel“. Wie die Grenzen gesetzt werden (in ADR 0006 stehen Platzhalter `<X>` und `<Y>`), ist offen.
+1. **Herkunft statt fester Liste?** Wie lässt sich die Herkunft der Plugins über die Paketdatenbank belegen (ADR 0006 Punkt 4)?
+2. **Entschieden am 20. Dezember 2026.** Das Plugin deklariert die mindestens benötigte Version von `nexos-web`.
 3. **Paketskripte.** Nach dem Auspacken soll `nexos-web` ein SIGHUP bekommen (Manifest neu lesen, Punkt 2) und die Unit des Plugins neu starten. Welche Skripte dafür nötig sind und wie sie zu ADR 0006 passen (so wenige Maintainer-Skripte wie möglich, keine Hooks, die Installationen blockieren), ist offen.
 4. **Audit weitergeleiteter schreibender Anfragen.** `nexos-web` reicht Anfragen unter `/api/v1/plugins/<name>/…` weiter (Punkt 2). Wer protokolliert schreibende Anfragen: der Kern bei der Weiterleitung, das Plugin oder beide (wie bei Broker-Journal und Audit-Tabelle in ADR 0002)? Welche Angaben gehören in den Eintrag?
-5. **Wie wird Docker „mit ausgeliefert“?** ADR 0006 sagt, das Metapaket `nexos` enthalte nur den Kern, Erweiterungen kämen über `Recommends` oder `Suggests`. Ob Docker als fester Bestandteil eine Abhängigkeit des Metapakets wird, ist offen.
+5. **Entschieden am 20. Dezember 2026.** Das Metapaket empfiehlt das Docker-Plugin über `Recommends`.
 6. **Wird `docker.admin` später feiner geteilt?** Der Name `docker.admin` ist entschieden (Abschnitt C). Offen ist nur, ob das Recht in Zukunft in mehrere Rechte zerlegt wird, zum Beispiel getrennt nach „privilegiert“ und nach Mounts außerhalb der freigegebenen Wurzeln (Punkt 6).
 7. Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
 
@@ -197,7 +197,7 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 
 ## Folgen des Nachtrags
 
-- Auf der Seite „Erweiterungen“ braucht ein festes Plugin einen Zustand „nicht installiert“, der nicht aus dem Manifest kommt.
+- Nach der Deinstallation entfällt der Eintrag auch unter „Einstellungen“.
 - Ob die Rechte eines abgeschalteten Plugins gespeichert bleiben (Frage 1), muss vor dem Docker-Plugin entschieden sein, weil sonst das Speichern von Benutzern scheitert.
 - `SICHERHEIT.md` bekommt bei den Abschnitten zu Plugins und Docker auch die Regeln zu Konten (Abschnitt B). Das ist hier noch nicht umgesetzt.
 
@@ -228,7 +228,7 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er Punkt 5 um
 
 1. **Rechte:** Reicht zum Lesen eines Abschnitts ein Recht im Plugin? Braucht das Ändern `docker.admin` oder ein eigenes Recht wie `docker.settings`?
 2. **Was gehört nach „Einstellungen“?** Folgerung aus der Entscheidung, nicht geprüft: Die Liste erlaubter Registries und die freigegebenen Wurzeln für Mounts (Punkt 6) gehören dorthin und nicht in den Menüpunkt Docker.
-3. **Abgeschaltetes oder nicht installiertes festes Plugin:** Nachtrag 15. Dezember 2026, Abschnitt A verlangt für Docker einen Hinweis „nicht installiert“. Ob der Abschnitt in „Einstellungen“ diesen Hinweis ebenfalls zeigt oder ganz entfällt, ist offen.
+3. **Entschieden am 20. Dezember 2026.** Installiertes Docker behält seinen Abschnitt auch bei Deaktivierung. Nach Deinstallation entfällt der Abschnitt.
 4. Die Kachel auf der Übersicht (Punkt 5) bleibt davon unberührt und ist noch nicht umgesetzt.
 
 ### Folgen
@@ -236,3 +236,15 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er Punkt 5 um
 - Das Manifest lehnt unbekannte Felder ab. Ein Manifest mit `ui.settings` steht in einem `nexos-web` ohne dieses Feld auf „fehler“. Das Docker-Paket braucht deshalb eine Untergrenze für `nexos-web` oder eine neue `apiVersion`. Damit wird Frage 3 aus dem Nachtrag vom 15. Dezember 2026 (Versionsgrenzen) vor der Auslieferung nötig.
 - `docs/API.md` beschreibt die Liste `settings` erst nach der Umsetzung.
 - Frage 1 aus dem Nachtrag vom 15. Dezember 2026 (Rechte eines abgeschalteten Plugins) bleibt offen und wird hier nicht entschieden.
+
+## Nachtrag 20. Dezember 2026 – Auslieferung und Sichtbarkeit von Docker
+
+Das Metapaket `nexos` empfiehlt `nexos-plugin-docker`. Eine Standardinstallation mit Empfehlungen installiert Docker mit. Der Kern bleibt unabhängig davon installierbar. Ein Update des Plugins erfordert erst dann ein neueres `nexos-web`, wenn sich die benötigte Mindestversion ändert.
+
+Der Testbuild setzt für das Plugin `nexos-web (>= 0.2.2~dockerui4)` voraus. Das Plugin empfiehlt `docker.io | docker-ce`. Eine harte Abhängigkeit würde APT beim Entfernen von Docker CE zum Einbau der alternativen Engine veranlassen. Beide Engine-Pakete werden unterstützt. Die Wahl der langfristigen Paketquelle bleibt offen. Das Entfernen des Plugins allein löscht keine Docker-Daten und fordert keine Entfernung der Engine an.
+
+Für Administratoren und Benutzer mit `docker.read` gilt bei installiertem Plugin folgende Regel.
+
+- Bei gestoppter Engine bleibt Docker sichtbar und die Statusabfrage meldet die fehlende Erreichbarkeit.
+- Bei deaktiviertem, fehlerhaftem oder inkompatiblem Plugin liefert der Kern einen Hinweis für beide Einträge. Plugin-Code und Plugin-API bleiben gesperrt.
+- Wenn das Paket entfernt wurde, fehlen nach dem erneuten Einlesen des Plugin-Verzeichnisses beide Einträge. Auch wenn nur die Engine entfernt wird, verschwinden beide Einträge. Der Kern prüft das Plugin-Manifest und die üblichen Engine-Pfade `/usr/bin/dockerd` und `/usr/sbin/dockerd`. Sonderinstallationen außerhalb dieser Pfade werden nicht erkannt. Das Löschen des Manifests wirkt wie eine Deinstallation des Plugins.
