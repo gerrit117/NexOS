@@ -154,3 +154,40 @@ Stopp und beiden Zählern auf `null` abgeschaltet werden. Fehlende Bestätigung 
 ungültige Aktion ergeben 400, fehlende Rechte 403. Bei 502 ist der tatsächliche
 Zustand erneut zu lesen. Erfolg liefert 200 mit dem nachgeprüften Zustand.
 Der Kern protokolliert angeforderte Änderungen und deren Ergebnis im Audit-Protokoll.
+
+## Docker-Hub-Assistent
+
+Für die folgenden Routen sind ein aktives Plugin, die Engine-Installation und
+`docker.read` sowie `docker.admin` nötig. Der Webdienst sucht auf Docker Hub.
+Der Browser sendet keine beliebige URL an den Server.
+
+| Anfrage | Ergebnis |
+|---|---|
+| `GET /api/v1/system/docker/hub?q=nginx` | Bis zu zwölf öffentliche Treffer mit Kurzbeschreibung und Kennzeichnung offizieller Images |
+| `GET /api/v1/system/docker/hub?repo=library/nginx` | Bis zu 60 aktuelle Tags. Weitere Tags können eingegeben werden. |
+| `GET /api/v1/system/docker/hub?repo=library/nginx&tag=alpine` | Manifest- oder Indexdigest, Port- und Volume-Vorschläge sowie Namen der im Image definierten Variablen für Linux auf der Serverarchitektur |
+| `POST /api/v1/system/docker/install` | Bei Erfolg 202 mit `id` des Hintergrundauftrags |
+| `GET /api/v1/system/docker/install/{id}` | Status des eigenen Docker-Auftrags mit `state`, `message`, `progress` und ggf. `error` |
+
+Die Vorschau überträgt keine Dateisystemschichten. Image-Metadaten bilden nicht
+jede anwendungsspezifische Option ab. Die Dokumentation des Herausgebers ist
+direkt aus dem Assistenten erreichbar. Docker Hub kann anonyme Anfragen begrenzen.
+
+### Felder des Installationsauftrags
+
+- `repo`, `tag`, `digest` aus der Vorschau und ein eindeutiger `name`.
+- `env` ist eine Liste aus `key` und einzeiligem `value`. Die Werte sind keine
+  vertrauliche Ablage. Docker speichert sie in der Containerkonfiguration.
+- `ports` enthält `host` (1024 bis 65535), `container` (1 bis 65535), `protocol`
+  (tcp oder udp) und `ip` (127.0.0.1 oder 0.0.0.0). Die Prüfung auf freie Ports
+  erfolgt beim Absenden und nach dem Pull. Letztlich entscheidet die Engine.
+- `mounts` enthält `type` (bind oder volume), `source` (ein Name), `target`
+  (absoluter Containerpfad) und `readOnly`. Bind-Quellen liegen direkt unter
+  `/nexdata/appdata/`. Volumes heißen `nexos-<Containername>-<Quelle>`.
+- `network` ist bridge oder none. `restart` ist no, on-failure, always oder
+  unless-stopped. `cpus` und `memory` (MiB) sind optional, 0 bedeutet unbegrenzt.
+
+Die Aktion `docker.install` protokolliert Name und Image, keine Variablenwerte.
+Der Broker prüft die feste Optionsliste für Pull und Erstellung erneut. Bei einem
+Startfehler kann ein angelegter Container zurückbleiben. Es gibt keine automatische
+Entfernung vorhandener Container oder Daten.

@@ -1,7 +1,7 @@
-VERSION ?= 0.2.2~dockerui6
-# Erste Version mit Docker-Dienststeuerung.
-DOCKER_MIN_WEB := 0.2.2~dockerui5
-DOCKER_MIN_BROKER := 0.2.2~dockerui6
+VERSION ?= 0.2.2~dockerui8
+# Erste Version mit Docker-Hub-Assistent.
+DOCKER_MIN_WEB := 0.2.2~dockerui8
+DOCKER_MIN_BROKER := 0.2.2~dockerui8
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>
@@ -15,6 +15,9 @@ DOCKER  := $(BUILD)/nexos-plugin-docker_$(VERSION)_$(ARCH)
 # Repository (ADR 0005). Der Suite-Name ist dort noch offen, "trixie" ist vorläufig.
 SUITE   ?= trixie
 REPO    := $(BUILD)/repo
+
+# npm ci ersetzt node_modules. go test ./... darf dabei nicht parallel laufen.
+.NOTPARALLEL: deb
 
 .PHONY: all ui test bin deb repo repo-from-debs clean
 
@@ -92,7 +95,7 @@ deb: test bin
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
 		"Depends: adduser, systemd, nexos-web (>= $(DOCKER_MIN_WEB)), nexos-broker (>= $(DOCKER_MIN_BROKER))" \
-		"Recommends: docker.io | docker-ce" \
+		"Recommends: docker.io | docker-ce, docker-cli | docker-ce-cli" \
 		"Section: admin" \
 		"Priority: optional" \
 		"Description: NexOS Docker-Plugin (nur lesend)" \

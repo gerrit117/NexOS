@@ -102,7 +102,11 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 
 	// Beim Herunterfahren wartet Docker auf das geordnete Ende der Container.
-	if s.Timeout <= 0 && (req.Action == "docker.stop" || req.Action == "docker.restart" || req.Action == "docker.start") {
+	if s.Timeout <= 0 && req.Action == "docker.pull" {
+		timeout = 15 * time.Minute
+		_ = c.SetDeadline(time.Now().Add(timeout + time.Second))
+	}
+	if s.Timeout <= 0 && (req.Action == "docker.create" || req.Action == "docker.stop" || req.Action == "docker.restart" || req.Action == "docker.start") {
 		timeout = 40 * time.Second
 		_ = c.SetDeadline(time.Now().Add(timeout + time.Second))
 	}

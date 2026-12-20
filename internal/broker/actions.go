@@ -62,6 +62,8 @@ func DefaultActions(version string) map[string]Action {
 		},
 	}
 	addDockerActions(actions)
+	actions["docker.pull"] = installAction(true)
+	actions["docker.create"] = installAction(false)
 	return actions
 }
 

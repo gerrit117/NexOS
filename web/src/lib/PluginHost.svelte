@@ -1,10 +1,14 @@
 <script lang="ts">
+  import DockerWizard from './DockerWizard.svelte';
   import DockerControl from './DockerControl.svelte';
   import type { Me } from './api';
   import { loadPlugin, pluginProps, PluginLoadError, PLUGIN_UNAUTHORIZED_EVENT, type NavItem } from './plugins';
 
   let { item, me, onlogout, settings = false }: { settings?: boolean; item: NavItem; me: Me; onlogout: () => void } = $props();
 
+  let wizard = $state(false);
+  const manage = $derived(item.plugin === 'docker' && !item.state &&
+    (me.isAdmin || (me.permissions.includes('docker.admin') && me.permissions.includes('docker.read'))));
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let message = $state('');
   let attempt = $state(0);
@@ -45,14 +49,19 @@
   });
 </script>
 
+{#if wizard && manage}
+  <DockerWizard {onlogout} close={() => wizard = false} />
+{:else}
 <div class="titlebar">
   <div>
     <h1>{item.title}</h1>
   </div>
+  {#if manage && !settings}
+    <button class="btn btn-primary" onclick={() => wizard = true}>+ Container hinzufügen</button>
+  {/if}
 </div>
 
-{#if settings && item.plugin === 'docker' && !item.state &&
-    (me.isAdmin || (me.permissions.includes('docker.admin') && me.permissions.includes('docker.read')))}
+{#if settings && manage}
   <DockerControl {onlogout} changed={() => attempt++} />
 {/if}
 
@@ -81,4 +90,5 @@
 
 {#if !item.state}
   <div class="plugin-host" bind:this={host} hidden={phase !== 'ready'}></div>
+{/if}
 {/if}

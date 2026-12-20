@@ -1,0 +1,107 @@
+// Package dockerinstall beschreibt ausschließlich die im Assistenten erlaubten Optionen.
+package dockerinstall
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"regexp"
+	"strings"
+)
+
+const Root = "/nexdata/appdata/"
+
+var (
+	repoRE   = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
+	tagRE    = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)
+	nameRE   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$`)
+	envRE    = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+	digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	targetRE = regexp.MustCompile(`^/[a-zA-Z0-9_. /-]{1,240}$`)
+)
+
+type Port struct {
+	Host      int    `json:"host"`
+	Container int    `json:"container"`
+	Protocol  string `json:"protocol"`
+	IP        string `json:"ip"`
+}
+type Mount struct {
+	Type     string `json:"type"`
+	Source   string `json:"source"`
+	Target   string `json:"target"`
+	ReadOnly bool   `json:"readOnly"`
+}
+type Variable struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+type Plan struct {
+	Repo    string     `json:"repo"`
+	Tag     string     `json:"tag"`
+	Digest  string     `json:"digest"`
+	Name    string     `json:"name"`
+	Env     []Variable `json:"env"`
+	Ports   []Port     `json:"ports"`
+	Mounts  []Mount    `json:"mounts"`
+	Network string     `json:"network"`
+	Restart string     `json:"restart"`
+	CPUs    float64    `json:"cpus"`
+	Memory  int        `json:"memory"`
+}
+
+func ValidRepo(s string) bool {
+	return len(s) <= 200 && repoRE.MatchString(s) && !strings.Contains(strings.SplitN(s, "/", 2)[0], ".")
+}
+func ValidTag(s string) bool    { return tagRE.MatchString(s) }
+func ValidDigest(s string) bool { return digestRE.MatchString(s) }
+func (p Plan) Image() string    { return "docker.io/" + p.Repo + ":" + p.Tag }
+func (p Plan) Validate() error {
+	if !ValidRepo(p.Repo) || !ValidTag(p.Tag) || !ValidDigest(p.Digest) {
+		return errors.New("Bitte ein geprüftes Docker-Hub-Image wählen.")
+	}
+	if !nameRE.MatchString(p.Name) {
+		return errors.New("Ungültiger Containername. Erlaubt sind bis zu 63 Zeichen, beginnend mit Buchstabe oder Ziffer.")
+	}
+	if p.Network != "bridge" && p.Network != "none" {
+		return errors.New("Unzulässiges Netzwerk.")
+	}
+	if p.Network == "none" && len(p.Ports) > 0 {
+		return errors.New("Ohne Netzwerk sind keine Portbindungen möglich.")
+	}
+	switch p.Restart {
+	case "no", "unless-stopped", "always", "on-failure":
+	default:
+		return errors.New("Ungültige Neustartrichtlinie.")
+	}
+	if p.CPUs < 0 || p.CPUs > 128 || p.CPUs > 0 && p.CPUs < 0.1 || p.Memory < 0 || p.Memory > 1048576 || p.Memory > 0 && p.Memory < 16 {
+		return errors.New("CPU- oder Speichergrenze ungültig.")
+	}
+	if len(p.Env) > 128 || len(p.Mounts) > 32 || len(p.Ports) > 64 {
+		return errors.New("Zu viele Einträge.")
+	}
+	seen := map[string]bool{}
+	for _, v := range p.Env {
+		if len(v.Key) > 128 || !envRE.MatchString(v.Key) || seen[v.Key] || strings.ContainsAny(v.Value, "\r\n\x00") {
+			return errors.New("Variablen brauchen eindeutige Namen und einzeilige Werte.")
+		}
+		seen[v.Key] = true
+	}
+	for _, v := range p.Ports {
+		key := fmt.Sprintf("%d/%s", v.Host, v.Protocol)
+		if v.Host < 1024 || v.Host > 65535 || v.Container < 1 || v.Container > 65535 || seen[key] || (v.Protocol != "tcp" && v.Protocol != "udp") || (v.IP != "127.0.0.1" && v.IP != "0.0.0.0") {
+			return errors.New("Portbindung ungültig oder doppelt. Host-Ports von 1024 bis 65535 verwenden.")
+		}
+		seen[key] = true
+	}
+	for _, v := range p.Mounts {
+		if v.Type != "bind" && v.Type != "volume" || !nameRE.MatchString(v.Source) {
+			return errors.New("Als Quelle einen einfachen Ordner- oder Volume-Namen angeben.")
+		}
+		if !targetRE.MatchString(v.Target) || v.Target != path.Clean(v.Target) || seen[v.Target] || strings.HasSuffix(v.Target, ".sock") {
+			return errors.New("Mount-Ziele müssen eindeutige absolute Verzeichnisse sein.")
+		}
+		seen[v.Target] = true
+	}
+	return nil
+}
