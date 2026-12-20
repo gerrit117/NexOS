@@ -70,3 +70,24 @@ export function maskEnv(entry: string): EnvEntry {
 export function clampPercent(p: number | null | undefined): number {
   return p == null || !Number.isFinite(p) ? 0 : Math.max(0, Math.min(100, p));
 }
+
+export function appKind(image:string) {
+  const name=image.split('@')[0].split('/').pop()?.split(':')[0] || '';
+  if (['nginx','httpd','caddy','traefik'].includes(name)) return 'web';
+  if (['redis','postgres','mysql','mariadb','mongo'].includes(name)) return 'database';
+  if (['jellyfin','plex','emby'].includes(name)) return 'media';
+  return 'box';
+}
+
+export function webTarget(ports:Port[]|null, preference:string|undefined, hostname:string) {
+  const available=(ports??[]).filter(p=>p.type==='tcp' && p.publicPort && Number.isInteger(p.publicPort) && p.publicPort>0 && p.publicPort<=65535);
+  const explicit=/^(https?):([1-9][0-9]{0,4})$/.exec(preference||'');
+  if(preference&&!explicit)return;
+  const port=explicit?available.find(p=>p.publicPort===Number(explicit[2])):
+    [443,80,8443,8080,3000,8096].map(n=>available.find(p=>p.privatePort===n)).find(Boolean);
+  if(!port)return;
+  const scheme=explicit?.[1]??([443,8443].includes(port.privatePort)?'https':'http');
+  const local=port.ip==='127.0.0.1'||port.ip==='::1';
+  if(!local && !['0.0.0.0','::',hostname].includes(port.ip||''))return;
+  return {local,url:scheme+'://'+(local?'127.0.0.1':hostname)+':'+port.publicPort+'/'};
+}

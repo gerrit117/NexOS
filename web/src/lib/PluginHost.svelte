@@ -1,7 +1,14 @@
 <script lang="ts">
   import DockerWizard from './DockerWizard.svelte';
   import DockerControl from './DockerControl.svelte';
-  import type { Me } from './api';
+  import { api, ApiError, type Me } from './api';
+  let editID=$state('');
+  async function containerAction(command:{action:string;id:string}){
+    if (!manage || settings) throw new Error('Zugriff verweigert.');
+    if (command.action==='edit'){editID=command.id;wizard='manage';return}
+    try{await api('POST','/system/docker/container',command)}
+    catch(e){if(e instanceof ApiError && e.status===401)onlogout();throw e}
+  }
   import { loadPlugin, pluginProps, PluginLoadError, PLUGIN_UNAUTHORIZED_EVENT, type NavItem } from './plugins';
 
   let { item, me, onlogout, settings = false }: { settings?: boolean; item: NavItem; me: Me; onlogout: () => void } = $props();
@@ -16,6 +23,7 @@
 
   // Lädt das Paket und setzt das Element ein. Beim Wechsel der Seite oder beim Verlassen wird es entfernt.
   $effect(() => {
+    const allow=manage && !settings;
     const it = item;
     const at = attempt;
     const isSettings = settings;
@@ -32,6 +40,7 @@
         if (cancelled) return;
         const el = document.createElement(it.element);
         Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
+        if (allow) Object.assign(el,{containerAction});
         if (isSettings) Object.assign(el, { view: 'settings' });
         h.replaceChildren(el);
         phase = 'ready';
@@ -50,7 +59,7 @@
 </script>
 
 {#if wizard && manage}
-  <DockerWizard mode={wizard} {onlogout} close={() => wizard = ''} />
+  <DockerWizard mode={wizard} {editID} {onlogout} close={() => {wizard = ''; editID=''}} />
 {:else}
 <div class="titlebar">
   <div>

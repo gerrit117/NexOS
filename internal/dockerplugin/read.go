@@ -2,6 +2,7 @@ package dockerplugin
 
 import (
 	"context"
+	"github.com/gerrit117/nexos/internal/dockerinstall"
 	"math"
 	"net/url"
 	"sort"
@@ -165,6 +166,11 @@ type Mount struct {
 }
 
 type ContainerSummary struct {
+	WebUI         string       `json:"webUI,omitempty"`
+	Managed       bool         `json:"managed,omitempty"`
+	Backup        bool         `json:"backup,omitempty"`
+	Original      string       `json:"original,omitempty"`
+	Policy        string       `json:"originalPolicy,omitempty"`
 	Name          string       `json:"name"`
 	ID            string       `json:"id"`
 	IDFull        string       `json:"idFull"`
@@ -259,6 +265,7 @@ type rawMount struct {
 }
 
 type rawContainer struct {
+	Labels  map[string]string
 	ID      string `json:"Id"`
 	Names   []string
 	Image   string
@@ -437,6 +444,11 @@ func (c *Client) Containers(ctx context.Context) ([]ContainerSummary, error) {
 			State: r.State, Status: r.Status, Created: unixTime(r.Created),
 			Ports: []Port{}, Networks: []NetworkRef{}, Mounts: convMounts(r.Mounts),
 			RestartPolicy: policies[r.ID],
+		}
+		if r.Labels["nexos.managed"] == "true" && !strings.HasPrefix(name, "nx-stage-") {
+			cs.Managed = true
+			cs.WebUI = r.Labels["nexos.webui"]
+			cs.Original, cs.Policy, cs.Backup = dockerinstall.Backup(r.ID, name)
 		}
 		for _, p := range r.Ports {
 			cs.Ports = append(cs.Ports, Port{IP: p.IP, PrivatePort: p.PrivatePort, PublicPort: p.PublicPort, Type: p.Type})

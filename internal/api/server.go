@@ -99,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/docker/folders", s.perm("docker.admin", s.handleDockerBrowse))
 	mux.Handle("GET /api/v1/system/docker/hub", s.perm("docker.admin", s.handleHub))
 	mux.Handle("POST /api/v1/system/docker/install", s.perm("docker.admin", s.handleDockerInstall))
+	mux.Handle("POST /api/v1/system/docker/container", s.perm("docker.admin", s.handleDockerLifecycle))
 	mux.Handle("GET /api/v1/system/docker/install/{id}", s.perm("docker.admin", s.handleInstallProgress))
 	mux.Handle("GET /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))
 	mux.Handle("POST /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))

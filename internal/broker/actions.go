@@ -62,6 +62,7 @@ func DefaultActions(version string) map[string]Action {
 		},
 	}
 	addDockerActions(actions)
+	actions["docker.lifecycle"] = Action{Perm: "docker.admin", Run: lifecycleAction}
 	actions["docker.folders"] = Action{Perm: "docker.admin", Run: folderAction}
 	actions["docker.managed"] = Action{Perm: "docker.admin", Run: managedAction}
 	actions["docker.pull"] = installAction(true)

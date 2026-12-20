@@ -54,3 +54,18 @@ test('Sonderfälle: leerer Wert, kein Gleichheitszeichen, Gleichheitszeichen im 
   assert.deepEqual(maskEnv('LEER'), eintrag('LEER', '', nein));
   assert.deepEqual(maskEnv('OPTS=a=b=c'), eintrag('OPTS', 'a=b=c', nein));
 });
+
+test('WebUI verwendet nur veröffentlichte TCP-Ports und den NexOS-Host', () => {
+  const p={privatePort:80,publicPort:18081,type:'tcp',ip:'0.0.0.0'};
+  const target=(port:typeof p, pref='')=>format.webTarget([port],pref,'nas.test');
+  assert.equal(target(p)?.url,'http://nas.test:18081/');
+  assert.equal(target(p,'https:18081')?.url,'https://nas.test:18081/');
+  assert.equal(target({...p,ip:'127.0.0.1'})?.local,true);
+  assert.equal(target({...p,type:'udp'}),undefined);
+  assert.equal(target({...p,privatePort:5432}),undefined);
+  assert.equal(target(p,'none'),undefined);
+  assert.equal(target(p,'https://other.test'),undefined);
+  assert.equal(target(p,'http:1234'),undefined);
+  assert.equal(format.appKind('docker.io/library/nginx@sha256:abcd'),'web');
+  assert.equal(format.appKind('postgres:17'),'database');
+});

@@ -84,7 +84,7 @@ func fakeDockerHandler(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"Name":"host","ServerVersion":"27.0.1","Containers":3,"ContainersRunning":2,"ContainersPaused":0,"ContainersStopped":1,"Images":4,"Driver":"overlay2","DockerRootDir":"/var/lib/docker"}`)
 	case p == "/containers/json":
 		_, _ = io.WriteString(w, `[{"Id":"aaaa1111aaaa1111aaaa","Names":["/zeta"],"Image":"redis","ImageID":"sha256:2222","State":"exited","Status":"Exited","Created":1700000000,"Ports":[],"NetworkSettings":{"Networks":{}},"Mounts":[]},`+
-			`{"Id":"bbbb2222bbbb2222bbbb","Names":["/alpha"],"Image":"nginx:1","ImageID":"sha256:`+img1+`","State":"running","Status":"Up 1 hour","Created":1700000100,`+
+			`{"Id":"bbbb2222bbbb2222bbbb","Names":["/alpha"],"Labels":{"nexos.managed":"true","nexos.webui":"http:8080"},"Image":"nginx:1","ImageID":"sha256:`+img1+`","State":"running","Status":"Up 1 hour","Created":1700000100,`+
 			`"Ports":[{"IP":"0.0.0.0","PrivatePort":80,"PublicPort":8080,"Type":"tcp"}],"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}},`+
 			`"Mounts":[{"Type":"bind","Source":"/srv","Destination":"/usr/share","Mode":"ro","RW":false}]}]`)
 	case p == "/images/json":

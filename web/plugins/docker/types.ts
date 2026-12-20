@@ -15,6 +15,11 @@ export type DockerInfo = {
 };
 
 export type Container = {
+  managed?: boolean;
+  webUI?: string;
+  backup?: boolean;
+  original?: string;
+  originalPolicy?: string;
   name: string;
   id: string;
   idFull: string;

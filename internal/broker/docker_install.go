@@ -67,7 +67,7 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 	for _, v := range p.Env {
 		keys = append(keys, v.Key)
 	}
-	args = append(args, "--label", "nexos.tag="+p.Tag, "--label", "nexos.overrides="+strings.Join(keys, ","))
+	args = append(args, "--label", "nexos.tag="+p.Tag, "--label", "nexos.webui="+p.WebUI, "--label", "nexos.overrides="+strings.Join(keys, ","))
 	var env strings.Builder
 	if len(p.Env) > 0 {
 		args = append(args, "--env-file", "/dev/stdin")

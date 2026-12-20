@@ -139,7 +139,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 				c.Timeout = 16 * time.Minute
 			} else {
 				report(80, "Container erstellen und starten …")
-				c.Timeout = 50 * time.Second
+				c.Timeout = 65 * time.Second
 				if err := checkPorts(ctx, ports); err != nil {
 					return err
 				}
@@ -239,5 +239,36 @@ func (s *Server) handleDockerTemplates(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	s.audit(r, sub, action, q.Name, "ok", "")
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDockerLifecycle(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	if !s.dockerReady(sub) || s.cfg.Broker == nil {
+		writeError(w, 403, "Docker-Verwaltung nicht verfügbar.")
+		return
+	}
+	var q dockerinstall.Command
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	d.DisallowUnknownFields()
+	if d.Decode(&q) != nil || d.Decode(new(any)) != io.EOF || q.Validate() != nil {
+		writeError(w, 400, "Aktion oder Bestätigung ungültig.")
+		return
+	}
+	if !s.dockerMu.TryLock() {
+		writeError(w, 409, "Eine andere Docker-Aktion läuft.")
+		return
+	}
+	defer s.dockerMu.Unlock()
+	c := *s.cfg.Broker
+	c.Timeout = 65 * time.Second
+	action := "docker.container." + q.Action
+	detail := q.ID[:12] + " " + q.Target
+	s.audit(r, sub, action, q.Name, "angefordert", detail)
+	if err := c.Call(context.WithoutCancel(r.Context()), "docker.lifecycle", sub.UserID, sub.Username, q, nil); err != nil {
+		s.audit(r, sub, action, q.Name, "fehler", detail)
+		writeError(w, 409, err.Error())
+		return
+	}
+	s.audit(r, sub, action, q.Name, "ok", detail)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

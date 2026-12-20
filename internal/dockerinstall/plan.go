@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -38,6 +39,7 @@ type Variable struct {
 	Value string `json:"value"`
 }
 type Plan struct {
+	WebUI   string     `json:"webUI,omitempty"`
 	Replace string     `json:"replace,omitempty"`
 	Repo    string     `json:"repo"`
 	Tag     string     `json:"tag"`
@@ -112,6 +114,13 @@ func (p Plan) Validate() error {
 			return errors.New("Portbindung ungültig oder doppelt. Host-Ports von 1024 bis 65535 verwenden.")
 		}
 		seen[key] = true
+	}
+	if p.WebUI != "" && p.WebUI != "none" {
+		scheme, host, ok := strings.Cut(p.WebUI, ":")
+		n, e := strconv.Atoi(host)
+		if !ok || e != nil || strconv.Itoa(n) != host || (scheme != "http" && scheme != "https") || !seen[host+"/tcp"] {
+			return errors.New("WebUI benötigt einen veröffentlichten TCP-Port.")
+		}
 	}
 	for _, v := range p.Mounts {
 		if !(v.Type == "bind" && ValidFolder(v.Source) || v.Type == "volume" && nameRE.MatchString(v.Source)) {

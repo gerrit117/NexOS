@@ -3,13 +3,14 @@
   import { api, ApiError } from './api';
   import { imageRef } from './dockerImage';
 
-  let { mode, close, onlogout }: { mode:string; close: () => void; onlogout: () => void } = $props();
+  let { mode, close, onlogout, editID='' }: { editID?:string; mode:string; close: () => void; onlogout: () => void } = $props();
   type Hit = { repo_name: string; short_description: string; is_official: boolean; star_count: number };
   type Preview = { digest: string; ports: string[]; volumes: string[]; keys: string[] };
   type Job = { state: string; message: string; error?: string; progress: number };
   type Binding = { host?: number; container?: number; ip: string; protocol: string };
   type Mount = { type: string; source: string; target: string; readOnly: boolean };
-  type Plan = {name:string;repo:string;tag:string;digest:string;replace?:string;network:string;restart:string;cpus:number;memory:number;env:{key:string;value:string;keep?:boolean}[];ports:Binding[];mounts:Mount[]};
+  let webUI=$state('');
+  type Plan = {webUI?:string;name:string;repo:string;tag:string;digest:string;replace?:string;network:string;restart:string;cpus:number;memory:number;env:{key:string;value:string;keep?:boolean}[];ports:Binding[];mounts:Mount[]};
   let managed=$state<{id:string;name:string;state:string}[]>([]);
   let updates=$state<Record<string,{current:Plan;running:boolean;latest:Preview}>>({});
   async function checkUpdate(id:string){
@@ -26,14 +27,14 @@
   }
   let original=$state<Plan>();
   let running=$state(false);
-  onMount(()=>{if(mode==='manage') void listManaged()});
+  onMount(()=>{if(mode==='manage'){if(editID)void edit(editID);else void listManaged()}});
   async function listManaged(){
     busy=true;
     try{managed=await api<typeof managed>('GET','/system/docker/managed')}
     catch(e){fail(e)}finally{busy=false}
   }
   function applyPlan(p:Plan,data:Preview){
-    name=p.name;repo=p.repo;tag=p.tag;network=p.network;restart=p.restart;
+    webUI=p.webUI??'';name=p.name;repo=p.repo;tag=p.tag;network=p.network;restart=p.restart;
     cpus=p.cpus||undefined;memory=p.memory||undefined;
     ports=structuredClone(p.ports||[]);mounts=structuredClone(p.mounts||[]);
     env=(p.env||[]).map(v=>({...v,hidden:true}));
@@ -74,7 +75,7 @@
     if(!preview || busy)return;
     busy=true;error='';
     try{
-      const plan={repo,tag,digest:preview.digest,name,network,restart,cpus:cpus??0,memory:memory??0,
+      const plan={webUI,repo,tag,digest:preview.digest,name,network,restart,cpus:cpus??0,memory:memory??0,
         env:env.map(v=>({key:v.key,value:''})),ports:published,mounts};
       await api('POST','/system/docker/templates',{name:templateName.trim(),plan});
       saved=templateName.trim();templateName='';await loadTemplates();
@@ -143,6 +144,7 @@
   const link = $derived('https://hub.docker.com/' + (repo.startsWith('library/') ? '_/' + repo.slice(8) : 'r/' + repo));
   const titles = $derived([mode==='manage'?'Container auswählen':mode==='catalog'?'App-Katalog':'Image auswählen', 'Container einrichten', 'Prüfen und starten', 'Installation']);
   async function move(next: number) {
+    if(next===0 && mode==='manage' && editID){close();return}
     step = next;
     error = '';
     await tick();
@@ -193,7 +195,7 @@
     try {
       const data = await api<Preview>('GET', '/system/docker/hub?' + new URLSearchParams({repo, tag}));
       if (preview?.digest !== data.digest) {
-        fromTemplate=false; name = repo.split('/')[1];
+        webUI='';fromTemplate=false; name = repo.split('/')[1];
         env = [];
         ports = data.ports.filter(v => /^\d+\/(tcp|udp)$/.test(v)).map(v => {
           const [n, proto] = v.split('/');
@@ -211,6 +213,7 @@
   }
   function review() {
     saved="";
+    if(webUI && webUI!=='none' && !published.some(p=>p.protocol==='tcp' && String(p.host)===webUI.split(':')[1])){error='Bitte den WebUI-Port neu auswählen.';return}
     if(selected?.keys.some(k=>!env.some(v=>v.key===k&&v.value.trim()))){error='Bitte die erforderlichen Variablen ausfüllen.';return}
     if(selected?.repo==='library/redis'&&published.some(p=>p.ip!=='127.0.0.1')){error='Die Redis-Vorlage erlaubt nur lokale Ports.';return}
     if (new Set(env.map(v => v.key)).size !== env.length) { error = 'Variablennamen müssen eindeutig sein.'; return; }
@@ -234,7 +237,7 @@
     try {
       const res = await api<{id:number}>('POST', '/system/docker/install', {
         repo, tag, digest: preview.digest, name, network, restart, cpus: cpus ?? 0, memory: memory ?? 0,
-        replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts,
+        webUI, replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts,
       });
       jobId = res.id;
       job = undefined;
@@ -364,6 +367,16 @@
             <button type="button" class="btn" aria-label={'Port entfernen ' + (i+1)} onclick={() => ports.splice(i,1)}>Entfernen</button>
           </div>
         {/each}
+        <label class="field">WebUI
+          <select class="input" bind:value={webUI}>
+            <option value="">Automatisch erkennen</option>
+            <option value="none">Kein Link</option>
+            {#each published.filter(p=>p.protocol==='tcp') as p}
+              <option value={'http:'+p.host}>HTTP · {p.host}</option>
+              <option value={'https:'+p.host}>HTTPS · {p.host}</option>
+            {/each}
+          </select>
+        </label>
       </section>
       <section class="panel panelbody">
         <div class="line"><h2>Ordner und Volumes</h2><button class="btn" type="button" onclick={() => mounts.push(mount())}>+ Mount</button></div>
@@ -428,6 +441,7 @@
         <dt>Neustart</dt><dd>{restart}</dd>
         <dt>CPU / RAM</dt><dd>{cpus ?? 'Unbegrenzt'} / {memory ? memory + ' MiB' : 'Unbegrenzt'}</dd>
         <dt>Ports</dt><dd>{#each published as p}<div class="mono">{p.ip}:{p.host} → {p.container}/{p.protocol}</div>{:else}Keine veröffentlicht{/each}</dd>
+        <dt>WebUI</dt><dd>{webUI==='none'?'Kein Link':webUI || 'Automatisch'}</dd>
         <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type === 'bind' ? '/nexdata/appdata/' : 'nexos-' + name + '-'}{m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
         <dt>Variablen</dt><dd>{env.map(v=>v.key).join(', ') || 'Keine Änderungen'}</dd>
       </dl>

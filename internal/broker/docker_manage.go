@@ -83,6 +83,7 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 	if !strings.Contains(p.Repo, "/") {
 		p.Repo = "library/" + p.Repo
 	}
+	p.WebUI = c.Config.Labels["nexos.webui"]
 	p.Tag = c.Config.Labels["nexos.tag"]
 	if p.Tag == "" {
 		// Frühere Versionen speicherten nur die unveränderliche Referenz.
@@ -169,13 +170,16 @@ func preserve(p *di.Plan, old di.Plan) error {
 // Den Ersatz vor dem Stopp vorbereiten. Die alte Schreibschicht bleibt erhalten.
 func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, env string) (any, error) {
 	id := old.Replace
+	backup := di.BackupName(id, old.Name, old.Restart)
+	if backup == "" {
+		return nil, errManaged
+	}
 	args[3] = "nx-stage-" + id[:12]
 	candidate, err := dockerCommand(ctx, env, args...)
 	if err != nil || !idPattern.MatchString(candidate) {
 		return nil, errors.New("Ersatz konnte nicht erstellt werden. Original unverändert.")
 	}
 	run := func(a ...string) bool { _, e := dockerCommand(ctx, "", a...); return e == nil }
-	backup := "nx-backup-" + id[:12]
 	ok := run("update", "--restart=no", id)
 	if ok && running {
 		ok = run("stop", "--time", "10", id)

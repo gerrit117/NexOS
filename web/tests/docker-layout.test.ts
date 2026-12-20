@@ -11,7 +11,7 @@ const css = readFileSync(join(root, 'styles.css'), 'utf8');
 test('H4: Die Liste nutzt h2, und die Übersicht wiederholt die Containertabelle nicht', () => {
   assert.doesNotMatch(list, /<h3>/);
   assert.match(list, /<h2>Docker auf diesem Server<\/h2>/);
-  const overview = list.slice(list.indexOf("tab === 'overview' && info"), list.indexOf("{:else if tab === 'containers'}"));
+  const overview = list.slice(list.indexOf("tab === 'overview' && info"), list.indexOf("{:else if tab === 'containers' || tab === 'backups'}"));
   assert.doesNotMatch(overview, /containerTable\(\)/);
   assert.match(overview, /tab = 'containers'/);
 });

@@ -176,6 +176,9 @@ func TestContainers(t *testing.T) {
 		t.Fatalf("sortierung/anzahl: %+v", got)
 	}
 	a := got[0]
+	if !a.Managed || a.WebUI != "http:8080" || got[1].Managed {
+		t.Fatal("Verwaltungskennzeichnung")
+	}
 	if a.ID != "bbbb2222bbbb" || a.IDFull != "bbbb2222bbbb2222bbbb" || a.State != "running" || a.RestartPolicy != "on-failure:3" {
 		t.Errorf("alpha: %+v", a)
 	}

@@ -10,6 +10,7 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
+commands=[]
 templates = {}
 sent = []
 cid='c'*64
@@ -28,6 +29,12 @@ def respond(route):
     path = url.path
     if path.startswith('/api/v1/'):
         k = path[7:]
+        if k == '/system/docker/container':
+            q=req.post_data_json
+            commands.append(q)
+            if q['action'] in ('start','stop'):
+                api['/plugins/docker/containers'][0]['state']='running' if q['action']=='start' else 'exited'
+            return route.fulfill(json={'ok':True})
         if k == '/system/docker/templates':
             if req.method=='POST':
                 data=req.post_data_json
@@ -143,6 +150,45 @@ with sync_playwright() as pw:
     click('Einrichten')
     assert page.get_by_label('Host-Port').input_value()=='5432'
     assert page.get_by_label('Name',exact=True).input_value()=='POSTGRES_PASSWORD'
+    click('Abbrechen')
+    bid='a'*64
+    backup='nx-backup-'+bid[:12]+'-n-web'
+    web=dict(idFull=cid,id=cid[:12],name='web',image='nginx:alpine',managed=True,state='running',status='Up 5 minutes',ports=[dict(type='tcp',privatePort=80,publicPort=18081,ip='0.0.0.0')],created='2026-12-20T09:00:00Z')
+    api['/plugins/docker/containers']=[web,dict(web,idFull='b'*64,name='postgres',state='exited',status='Exited (0)',ports=[],image='postgres:17-alpine'),
+        dict(web,idFull=bid,name=backup,state='exited',backup=True,original='web',originalPolicy='no',status='Exited (0)',ports=[])]
+    click('Alle Container anzeigen')
+    page.get_by_text('WebUI öffnen ↗').wait_for()
+    assert page.get_by_role('link',name='WebUI öffnen ↗').get_attribute('href')=='http://nexos.test:18081/'
+    def shots(prefix):
+        for width,title in [(1320,'breit'),(375,'schmal')]:
+            page.set_viewport_size(dict(width=width,height=920))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.screenshot(path=out/(prefix+'-'+title+'.png'),full_page=True)
+    shots('aktionen')
+    click('Neu starten')
+    click('Abbrechen')
+    assert not commands
+    click('Stoppen')
+    click('Stoppen bestätigen')
+    page.get_by_role('region',name='web',exact=True).get_by_role('button',name='Starten').click()
+    page.get_by_role('button',name='Stoppen',exact=True).wait_for()
+    assert [q['action'] for q in commands]==['stop','start']
+    click('Entfernen')
+    assert page.get_by_role('button',name='Entfernen bestätigen').is_disabled()
+    click('Abbrechen')
+    click('Sicherungen')
+    click('Wiederherstellen')
+    shots('sicherungen')
+    click('Wiederherstellen bestätigen')
+    page.get_by_text('Wiederhergestellt als web.').wait_for()
+    assert commands[-1]['current']==cid and commands[-1]['id']==bid
+    click('Sicherung entfernen')
+    page.get_by_label('Zum Bestätigen den Namen eingeben').fill(backup)
+    click('Sicherung entfernen bestätigen')
+    assert commands[-1]['action']=='discard'
+    click('Container')
+    page.get_by_role('region',name='web',exact=True).get_by_role('button',name='Bearbeiten').click()
+    page.get_by_text('Wert bleibt erhalten').wait_for()
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')

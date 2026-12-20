@@ -6,13 +6,14 @@
 
 <script lang='ts'>
   import { get, PluginApiError, UNAUTHORIZED_EVENT } from './api';
-  import { formatBytes, formatDate, portText, stateInfo } from './format';
+  import { webTarget, appKind, formatBytes, formatDate, portText, stateInfo } from './format';
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
 
   // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+  let { containerAction, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    containerAction?: (command:Record<string,string>)=>Promise<void>;
     apiBase?: string;
     view?: 'operation' | 'settings';
   } = $props();
@@ -20,10 +21,11 @@
   type Status = { reachable: boolean; engineVersion: string; pluginVersion: string; socket: string };
   let status = $state<Status | null>(null);
 
-  type Tab = 'overview' | 'containers' | 'images' | 'networks' | 'volumes';
+  type Tab = 'backups' | 'overview' | 'containers' | 'images' | 'networks' | 'volumes';
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Übersicht' },
     { id: 'containers', label: 'Container' },
+    { id: 'backups', label: 'Sicherungen' },
     { id: 'images', label: 'Images' },
     { id: 'networks', label: 'Netzwerke' },
     { id: 'volumes', label: 'Volumes' },
@@ -40,6 +42,38 @@
 
   let info = $state<DockerInfo | null>(null);
   let containers = $state<Container[]>([]);
+  let pending=$state<{id:string;action:string;current?:Container}>();
+  let typed=$state('');
+  let target=$state('');
+  let working=$state(false);
+  let failure=$state('');
+  let notice=$state('');
+  const verbs:Record<string,string>={stop:'Stoppen',restart:'Neu starten',remove:'Entfernen',discard:'Sicherung entfernen',restore:'Wiederherstellen'};
+  function ask(c:Container,action:string){
+    failure=notice=typed='';
+    target=c.original||('recovered-'+c.idFull.slice(0,12));
+    pending={id:c.idFull,action,current:containers.find(x=>x.name===c.original)};
+  }
+  async function perform(c:Container,action:string){
+    if (!containerAction||working)return;
+    failure=notice='';
+    working=true;
+    const cmd:Record<string,string>={id:c.idFull,name:c.name,state:c.state,action};
+    if(action!=='start'&&action!=='edit')cmd.confirm=(action==='remove'||action==='discard')?typed:c.name;
+    if(action==='restore'){
+      cmd.target=target;
+      if(pending?.current){cmd.current=pending.current.idFull;cmd.currentState=pending.current.state}
+    }
+    try{
+      await containerAction(cmd);
+      pending=undefined;
+      if(action!=='edit'){
+        notice=action==='restore'?'Wiederhergestellt als '+target+'.':c.name+' · Aktion ausgeführt.';
+        reload++;
+      }
+    }catch(e){failure=e instanceof Error?e.message:'Aktion fehlgeschlagen.'}
+    finally{working=false}
+  }
   let images = $state<DockerImage[]>([]);
   let networks = $state<DockerNetwork[]>([]);
   let volumes = $state<DockerVolume[]>([]);
@@ -60,7 +94,7 @@
           const [i, c] = await Promise.all([get<DockerInfo>(base, '/info', ac.signal), get<Container[] | null>(base, '/containers', ac.signal)]);
           info = i;
           containers = c ?? [];
-        } else if (t === 'containers') {
+        } else if (t === 'containers' || t === 'backups') {
           containers = (await get<Container[] | null>(base, '/containers', ac.signal)) ?? [];
         } else if (t === 'images') {
           images = (await get<DockerImage[] | null>(base, '/images', ac.signal)) ?? [];
@@ -142,10 +176,10 @@
   <div class='bar'>
     <div class='tabs' role='group' aria-label='Bereiche von Docker'>
       {#each tabs as t (t.id)}
-        <button class='tab' class:active={tab === t.id} type='button' aria-pressed={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+        <button class='tab' class:active={tab === t.id} type='button' aria-pressed={tab === t.id} disabled={working} onclick={() => {pending=undefined;notice=failure='';tab=t.id}}>{t.label}</button>
       {/each}
     </div>
-    <button class='btn' type='button' disabled={refreshing} onclick={() => reload++}>{refreshing ? 'Aktualisiert …' : 'Aktualisieren'}</button>
+    <button class='btn' type='button' disabled={refreshing||working} onclick={() => {pending=undefined;failure=notice='';reload++}}>{refreshing ? 'Aktualisiert …' : 'Aktualisieren'}</button>
   </div>
 
   <div class='content' aria-busy={refreshing}>
@@ -178,8 +212,15 @@
       <p class='muted'>{info.containers.total} Container, davon {info.containers.running} laufend.</p>
       <button class='btn' type='button' onclick={() => (tab = 'containers')}>Alle Container anzeigen</button>
     </section>
-  {:else if tab === 'containers'}
-    <section class='panel'>{@render containerTable()}</section>
+  {:else if tab === 'containers' || tab === 'backups'}
+    {#if failure}<p class="alert" role="alert">{failure}</p>{/if}
+    {#if notice}<p class="badge ok" role="status">{notice}</p>{/if}
+    {#if tab==='backups'}
+      <section class="panel"><h2>Frühere Containerstände</h2>
+        <p class="muted">Die Sicherung enthält den alten Container. Eingebundene Ordner und Volumes werden gemeinsam genutzt. Änderungen an diesen Daten lassen sich hier nicht rückgängig machen.</p>
+      </section>
+    {/if}
+    {@render containerTable()}
   {:else if tab === 'images'}
     <section class='panel'>
       {#if images.length === 0}
@@ -252,26 +293,86 @@
 {/if}
 
 {#snippet containerTable()}
-  {#if containers.length === 0}
-    <p class='muted'>Keine Container vorhanden.</p>
+  {#each containers.filter(c=>!!c.backup===(tab==='backups')) as c (c.idFull || c.id)}
+    {@const st=stateInfo(c.state)}
+    {@const stopped=c.state==='exited'||c.state==='created'}
+    {@const web=c.state==='running'&&!c.backup?webTarget(c.ports,c.webUI,location.hostname):undefined}
+    {@const kind=appKind(c.image)}
+    {@const app=c.image.split('@')[0].split('/').pop()?.split(':')[0]}
+    <section class="panel app-row" aria-label={c.name}>
+      <div class="row">
+        <div class="identity">
+          <span class="symbol" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+              {#if c.backup}<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/>
+              {:else if app==='nginx'}<path d="M12 2 21 7v10l-9 5-9-5V7zM8.5 16V8l7 8V8"/>
+              {:else if app==='httpd'}<path d="M4 21 16 7M7 17l-1-6 7-8q7-3 7 4l-3 5h-4l1 2-4 3z"/>
+              {:else if app==='redis'}<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+              {:else if app==='postgres'}<path d="M9 14c-3 3-6 0-7-7C1 1 7 2 12 4 17 2 23 1 22 7c-1 6-3 10-7 7M9 9v9c0 5 7 5 7-1h-3V9M6 9h1m10 0h1"/>
+              {:else if kind==='web'}<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/>
+              {:else if kind==='database'}<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>
+              {:else if kind==='media'}<circle cx="12" cy="12" r="10"/><path d="M10 7v10l7-5z"/>
+              {:else}<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>{/if}
+            </svg>
+          </span>
+          <div>
+            <button class="link" type="button" disabled={working} data-id={c.idFull || c.id} onclick={() => open(c)}>{c.original||c.name}</button>
+            <div class="mono muted" title={c.image}>{c.image.split('@')[0]}{c.image.includes('@')?' · '+c.image.split('@')[1].slice(7,19):''}</div>
+          </div>
+        </div>
+        <div><span class="badge {st.tone}">{st.label}</span> <span class="muted">{c.status}</span></div>
+      </div>
+      {#if c.backup}
+        <p class="small mono">{c.name} · Container erstellt {formatDate(c.created)}</p>
+        <p class="small muted">{c.original?'Ursprüngliche Neustartregel · '+c.originalPolicy:'Ältere Sicherung ohne ursprünglichen Namen und Neustartregel.'}</p>
+        {#each c.mounts??[] as mount}<div class="small mono">{mount.name||mount.source} → {mount.destination}</div>{/each}
+      {:else}
+        <div class="controls">
+          {#each c.ports??[] as p}<span class="mono muted">{portText(p)}</span>{:else}<span class="muted">Keine Ports</span>{/each}
+          {#if web?.local}<span class="badge" title={web.url}>WebUI · nur auf dem Server</span>
+          {:else if web}<a class="btn launch" href={web.url} target="_blank" rel="noopener noreferrer">WebUI öffnen ↗</a>{/if}
+        </div>
+      {/if}
+      {#if containerAction && c.managed && c.idFull}
+        <div class="controls">
+          {#if c.backup && stopped}
+            <button class="btn" disabled={working} onclick={()=>ask(c,'restore')}>Wiederherstellen</button>
+            <button class="btn danger" disabled={working} onclick={()=>ask(c,'discard')}>Sicherung entfernen</button>
+          {:else if !c.backup && (stopped||c.state==='running')}
+            {#if stopped}
+              <button class="btn" disabled={working} onclick={()=>perform(c,'start')}>Starten</button>
+            {:else}
+              <button class="btn" disabled={working} onclick={()=>ask(c,'stop')}>Stoppen</button>
+              <button class="btn" disabled={working} onclick={()=>ask(c,'restart')}>Neu starten</button>
+            {/if}
+            <button class="btn" disabled={working} onclick={()=>perform(c,'edit')}>Bearbeiten</button>
+            {#if stopped}<button class="btn danger" disabled={working} onclick={()=>ask(c,'remove')}>Entfernen</button>{/if}
+          {:else}<span class="muted">In diesem Status sind keine Aktionen verfügbar.</span>{/if}
+        </div>
+      {:else if containerAction}<p class="small muted">Extern verwaltet · nur Anzeige</p>{/if}
+      {#if pending?.id===c.idFull}
+        {@const op=pending.action}
+        {@const deleting=op==='remove'||op==='discard'}
+        <div class="confirm">
+          <strong>{verbs[op]} · {c.name}</strong>
+          {#if deleting}
+            <p>Der Container und seine interne Schreibschicht werden endgültig entfernt. Images, Volumes und Host-Ordner bleiben erhalten.</p>
+            <label>Zum Bestätigen den Namen eingeben<input autocomplete="off" disabled={working} bind:value={typed}/></label>
+          {:else if op==='restore'}
+            {#if !c.original}<label>Freier Containername<input bind:value={target} disabled={working} maxlength="63"/></label>{/if}
+            {#if pending.current}
+              <p>Der aktuelle Container „{target}“ wird selbst zur Sicherung. {pending.current.state==='running'?'Kurze Unterbrechung beim Wechsel. Der alte Stand wird gestartet.':'Der wiederhergestellte Container bleibt gestoppt.'}</p>
+            {:else}<p>Der Container wird unter „{target}“ ohne sofortigen Start wiederhergestellt.</p>{/if}
+            <p>Sichere gemeinsam genutzte App-Daten vor dem Wechsel.</p>
+          {:else}<p>Die Anwendung wird {op==='restart'?'kurz unterbrochen und neu gestartet':'bis zum nächsten Start angehalten'}.</p>{/if}
+          <div class="controls">
+            <button class="btn" disabled={working} onclick={()=>pending=undefined}>Abbrechen</button>
+            <button class="btn" class:danger={deleting} disabled={working||(deleting&&typed!==c.name)||(op==='restore'&&!target.trim())} onclick={()=>perform(c,op)}>{working?'Bitte warten …':verbs[op]+' bestätigen'}</button>
+          </div>
+        </div>
+      {/if}
+    </section>
   {:else}
-    <div class='table-wrap'>
-      <table>
-        <thead><tr><th>Name</th><th>Image</th><th>Zustand</th><th>Status</th><th>Ports</th></tr></thead>
-        <tbody>
-          {#each containers as c (c.idFull || c.id)}
-            {@const st = stateInfo(c.state)}
-            <tr>
-              <td><button class='link' type='button' data-id={c.idFull || c.id} onclick={() => open(c)}>{c.name}</button></td>
-              <td class='mono'>{c.image}</td>
-              <td><span class='badge {st.tone}'>{st.label}</span></td>
-              <td>{c.status}</td>
-              <td class='mono'>{#each c.ports ?? [] as p}<div>{portText(p)}</div>{:else}–{/each}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {/if}
+    <p class="muted">{tab==='backups'?'Noch keine Sicherungen vorhanden.':'Keine Container vorhanden.'}</p>
+  {/each}
 {/snippet}
-

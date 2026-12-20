@@ -210,3 +210,18 @@ Bei POST /install identifiziert `replace` den bisherigen Container mit seiner vo
 Bind-Quellen unterstützen jetzt bis zu acht relative Pfadsegmente mit insgesamt höchstens 240 Zeichen. Neue Ordner entstehen durch Docker beim Erstellen. Verzeichnisse mit mehr als 1000 Einträgen bitte über die direkte Eingabe wählen.
 
 Der Ersatz wird vor dem Stopp vorbereitet. Der bisherige Container bleibt nach dem Wechsel mit deaktivierter Neustartrichtlinie unter nx-backup- und den ersten zwölf ID-Zeichen erhalten. Das belegt Speicher. Bei einem Fehler während des Wechsels versucht der Broker, den Ausgangszustand wiederherzustellen. Ein erfolgreicher Docker-Start garantiert keine spätere Anwendungsbereitschaft. Daten in eingebundenen Verzeichnissen und Volumes werden nicht gesichert oder zurückgesetzt.
+
+### Aktionen und Sicherungen ab dockerui10
+
+Die Containerliste des Docker-Plugins liefert die optionalen Felder `managed`, `backup`, `original`, `originalPolicy` und `webUI`. Die UI trennt Sicherungen von gewöhnlichen Containern. Die Übersicht zählt wie Docker auch gestoppte Sicherungen. Für die WebUI kann der Installationsplan einen veröffentlichten TCP-Host-Port als `http:8080` oder `https:8443` angeben. Leer bedeutet automatische Erkennung, `none` deaktiviert den Link. Das Ziel verwendet den NexOS-Host. Lokale Bindungen werden nur gekennzeichnet.
+
+`POST /api/v1/system/docker/container` setzt ein aktives Plugin, `docker.read` und `docker.admin` voraus. Gefordert sind die vollständige `id`, `name`, der erwartete `state` und `action`. Außer beim Start muss `confirm` dem Namen entsprechen. Der Broker prüft die tatsächliche Identität und das Verwaltungslabel erneut. Bei einer Abweichung die Liste neu laden. Die API schreibt die Aktion ins Auditprotokoll. Erfolgreiche Aufrufe liefern HTTP 200. Bearbeiten verwendet weiterhin GET /managed und POST /install.
+
+| action | Bedingung und Wirkung |
+| --- | --- |
+| start | Erstellt oder beendet, keine Sicherung |
+| stop, restart | Nur laufende verwaltete Container |
+| remove, discard | Nur gestoppte oder erstellte Container bzw. Sicherungen. Die interne Schreibschicht geht verloren. Kein Entfernen von Images, Volumes oder Host-Ordnern. |
+| restore | Gestoppte Sicherung. `target` entspricht dem gespeicherten Namen. Existiert eine aktuelle Instanz, müssen `current` und `currentState` deren vollständige ID und Status enthalten. Die aktuelle Instanz wird selbst zur Sicherung. |
+
+Bei früheren Sicherungen ohne Namensinformation ist nur die Wiederherstellung unter einem freien Namen möglich. Es gibt keinen automatischen Start bei Wiederherstellung ohne aktuelle Instanz. Bei neuen Sicherungen gilt nach dem Wechsel wieder die ursprüngliche Neustartrichtlinie. Ein Containerwechsel setzt gemeinsam genutzte Anwendungsdaten nicht zurück.
