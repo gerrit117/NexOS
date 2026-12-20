@@ -166,6 +166,9 @@ type Mount struct {
 }
 
 type ContainerSummary struct {
+	UpdateRef     string       `json:"updateRef,omitempty"`
+	UpdateTag     string       `json:"updateTag,omitempty"`
+	UpdateImageID string       `json:"updateImageId,omitempty"`
 	WebUI         string       `json:"webUI,omitempty"`
 	Managed       bool         `json:"managed,omitempty"`
 	Backup        bool         `json:"backup,omitempty"`
@@ -396,7 +399,8 @@ func (c *Client) inspect(ctx context.Context, id string) (*rawInspect, error) {
 
 // restartPolicies holt die Neustartrichtlinie je Container (die Liste enthält sie nicht).
 // Fehler einzelner Container werden übergangen; es werden höchstens maxInspectFanout abgefragt.
-func (c *Client) restartPolicies(ctx context.Context, ids []string) map[string]string {
+func (c *Client) restartPolicies(ctx context.Context, ids []string) (map[string]string, map[string]string) {
+	refs := map[string]string{}
 	out := map[string]string{}
 	if len(ids) > maxInspectFanout {
 		ids = ids[:maxInspectFanout]
@@ -415,12 +419,13 @@ func (c *Client) restartPolicies(ctx context.Context, ids []string) map[string]s
 				return
 			}
 			mu.Lock()
+			refs[id] = in.Config.Image
 			out[id] = policyString(in.HostConfig.RestartPolicy.Name, in.HostConfig.RestartPolicy.MaximumRetryCount)
 			mu.Unlock()
 		}(id)
 	}
 	wg.Wait()
-	return out
+	return out, refs
 }
 
 func (c *Client) Containers(ctx context.Context) ([]ContainerSummary, error) {
@@ -432,7 +437,7 @@ func (c *Client) Containers(ctx context.Context) ([]ContainerSummary, error) {
 	for _, r := range raw {
 		ids = append(ids, r.ID)
 	}
-	policies := c.restartPolicies(ctx, ids)
+	policies, refs := c.restartPolicies(ctx, ids)
 	out := make([]ContainerSummary, 0, len(raw))
 	for _, r := range raw {
 		name := ""
@@ -447,6 +452,9 @@ func (c *Client) Containers(ctx context.Context) ([]ContainerSummary, error) {
 		}
 		if r.Labels["nexos.managed"] == "true" && !strings.HasPrefix(name, "nx-stage-") {
 			cs.Managed = true
+			cs.UpdateRef = refs[r.ID]
+			cs.UpdateTag = r.Labels["nexos.tag"]
+			cs.UpdateImageID = fullID(r.ImageID)
 			cs.WebUI = r.Labels["nexos.webui"]
 			cs.Original, cs.Policy, cs.Backup = dockerinstall.Backup(r.ID, name)
 		}

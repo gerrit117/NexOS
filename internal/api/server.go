@@ -53,6 +53,7 @@ type Config struct {
 
 type Server struct {
 	dockerMu   sync.Mutex
+	updates    updateWorker
 	cfg        Config
 	limiter    *limiter
 	challenges *challenges
@@ -72,7 +73,7 @@ func New(cfg Config) *Server {
 	if cfg.SystemStatus == nil {
 		cfg.SystemStatus = sysinfo.Read
 	}
-	return &Server{cfg: cfg, limiter: newLimiter(), challenges: newChallenges()}
+	return &Server{updates: updateWorker{requests: make(chan string, 1)}, cfg: cfg, limiter: newLimiter(), challenges: newChallenges()}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -93,6 +94,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
 	mux.Handle("GET /api/v1/system/docker/managed", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
+	mux.Handle("POST /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
+	mux.Handle("PUT /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
 	mux.Handle("GET /api/v1/system/docker/catalog", s.perm("docker.admin", s.handleDockerCatalog))
 	mux.Handle("GET /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
 	mux.Handle("POST /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))

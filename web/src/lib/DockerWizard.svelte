@@ -3,7 +3,7 @@
   import { api, ApiError } from './api';
   import { imageRef } from './dockerImage';
 
-  let { mode, close, onlogout, editID='' }: { editID?:string; mode:string; close: () => void; onlogout: () => void } = $props();
+  let { mode, close, onlogout, editID='', preparing=false }: { preparing?:boolean;editID?:string; mode:string; close: () => void; onlogout: () => void } = $props();
   type Hit = { repo_name: string; short_description: string; is_official: boolean; star_count: number };
   type Preview = { digest: string; ports: string[]; volumes: string[]; keys: string[] };
   type Job = { state: string; message: string; error?: string; progress: number };
@@ -27,7 +27,14 @@
   }
   let original=$state<Plan>();
   let running=$state(false);
-  onMount(()=>{if(mode==='manage'){if(editID)void edit(editID);else void listManaged()}});
+  onMount(()=>{if(mode==='manage'){if(editID&&preparing)void openUpdate(editID);else if(editID)void edit(editID);else void listManaged()}});
+  async function openUpdate(id:string){
+    await checkUpdate(id);
+    const u=updates[id];
+    if(!u)return;
+    if(u.latest.digest===u.current.digest){error='Das Image ist bereits aktuell.';return}
+    prepareUpdate(id);
+  }
   async function listManaged(){
     busy=true;
     try{managed=await api<typeof managed>('GET','/system/docker/managed')}

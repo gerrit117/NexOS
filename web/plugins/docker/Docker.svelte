@@ -12,11 +12,50 @@
 
   // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { containerAction, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+  let { containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    updateCheck?: (id?:string)=>Promise<UpdateStatus>;
     containerAction?: (command:Record<string,string>)=>Promise<void>;
     apiBase?: string;
     view?: 'operation' | 'settings';
   } = $props();
+
+  type UpdateResult={checked:number;installed:string;latest:string;error?:string;image:string};
+  type UpdateStatus={installing?:string;failed?:Record<string,boolean>;results:Record<string,UpdateResult>;last:number;busy:boolean;only:string;error?:string};
+  let updates=$state<UpdateStatus>();
+  let checking=$state(false);
+  let updateError=$state('');
+  let generation=0;
+  let timer:ReturnType<typeof setTimeout>;
+  const eligible=$derived(containers.filter(c=>c.managed&&!c.backup));
+  const pendingUpdates=$derived(eligible.filter(c=>available(updates?.results[c.idFull])).length);
+  function available(r?:UpdateResult){return !!r?.latest && r.latest!==r.installed}
+  function stamp(seconds:number){return new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
+  async function readUpdates(id?:string){
+    if(!updateCheck)return;
+    clearTimeout(timer);
+    const request=++generation;
+    checking=id!==undefined;
+    try{
+      const result=await updateCheck(id);
+      if(request!==generation)return;
+      if(updates?.installing&&!result.installing)reload++;
+      updates=result;updateError='';
+    }catch(e){
+      if(request===generation){updateError=e instanceof Error?e.message:'Prüfung fehlgeschlagen.';updates=undefined}
+    }finally{
+      if(request===generation){
+        checking=false;
+        timer=setTimeout(()=>void readUpdates(),updates?.busy||updates?.installing?1200:30000);
+      }
+    }
+  }
+  $effect(()=>{
+    void reload;
+    if(updateCheck && (tab==='overview'||tab==='containers') && !selected){
+      void readUpdates();
+      return ()=>{generation++;clearTimeout(timer)};
+    }
+  });
 
   type Status = { reachable: boolean; engineVersion: string; pluginVersion: string; socket: string };
   let status = $state<Status | null>(null);
@@ -59,7 +98,7 @@
     failure=notice='';
     working=true;
     const cmd:Record<string,string>={id:c.idFull,name:c.name,state:c.state,action};
-    if(action!=='start'&&action!=='edit')cmd.confirm=(action==='remove'||action==='discard')?typed:c.name;
+    if(action!=='start'&&action!=='edit'&&action!=='update')cmd.confirm=(action==='remove'||action==='discard')?typed:c.name;
     if(action==='restore'){
       cmd.target=target;
       if(pending?.current){cmd.current=pending.current.idFull;cmd.currentState=pending.current.state}
@@ -67,7 +106,7 @@
     try{
       await containerAction(cmd);
       pending=undefined;
-      if(action!=='edit'){
+      if(action!=='edit'&&action!=='update'){
         notice=action==='restore'?'Wiederhergestellt als '+target+'.':c.name+' · Aktion ausgeführt.';
         reload++;
       }
@@ -197,6 +236,7 @@
       <div class='card'><span class='num'>{info.containers.stopped}</span><span>beendet</span></div>
       <div class='card'><span class='num'>{info.images}</span><span>Images</span></div>
     </section>
+    {#if updateCheck}{@render checks(true)}{/if}
     <section class='panel'>
       <h2>Docker auf diesem Server</h2>
       <dl class='kv'>
@@ -213,6 +253,7 @@
       <button class='btn' type='button' onclick={() => (tab = 'containers')}>Alle Container anzeigen</button>
     </section>
   {:else if tab === 'containers' || tab === 'backups'}
+    {#if tab==='containers'&&updateCheck}{@render checks(false)}{/if}
     {#if failure}<p class="alert" role="alert">{failure}</p>{/if}
     {#if notice}<p class="badge ok" role="status">{notice}</p>{/if}
     {#if tab==='backups'}
@@ -333,6 +374,7 @@
           {:else if web}<a class="btn launch" href={web.url} target="_blank" rel="noopener noreferrer">WebUI öffnen ↗</a>{/if}
         </div>
       {/if}
+      {#if updateCheck && c.managed && !c.backup}<div class="controls">{@render result(c)}</div>{/if}
       {#if containerAction && c.managed && c.idFull}
         <div class="controls">
           {#if c.backup && stopped}
@@ -375,4 +417,45 @@
   {:else}
     <p class="muted">{tab==='backups'?'Noch keine Sicherungen vorhanden.':'Keine Container vorhanden.'}</p>
   {/each}
+{/snippet}
+
+{#snippet checks(showRows:boolean)}
+  <section class="panel" aria-label="Image-Updates">
+    <div class="row">
+      <div>
+        <h2>Image-Updates {#if pendingUpdates}<span class="badge warn">{pendingUpdates} verfügbar</span>{/if}</h2>
+        <span class="muted small">{updates?.last?'Letzte Gesamtprüfung · '+stamp(updates.last):'Noch keine Gesamtprüfung'}</span>
+      </div>
+      <button class="btn" disabled={working||checking||updates?.busy||!eligible.length} onclick={()=>readUpdates('')}>
+        {updates?.busy&&!updates.only?'Prüfung läuft …':'Alle Updates prüfen'}
+      </button>
+    </div>
+    {#if updateError||updates?.error}<p class="alert" role="alert">{updateError||updates?.error}</p>{/if}
+    {#if !eligible.length}<p class="muted">Keine von NexOS verwalteten Container vorhanden.</p>
+    {:else if showRows}
+      {#each eligible as c (c.idFull)}
+        <div class="row check-row"><strong>{c.name}</strong><div class="controls">{@render result(c)}</div></div>
+      {/each}
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet result(c:Container)}
+  {@const r=updates?.results[c.idFull]}
+  {@const busy=updates?.busy&&(!updates.only||updates.only===c.idFull)}
+  {@const installing=updates?.installing===c.idFull}
+  {#if installing}<span class="badge" role="status">Update läuft …</span>
+  {:else if busy}<span class="badge" role="status">Prüfung läuft …</span>
+  {:else if updates?.failed?.[c.idFull]}<span class="badge bad">Update fehlgeschlagen · siehe Aufträge</span>
+  {:else if !r}<span class="badge">Noch nicht geprüft</span>
+  {:else}
+    {#if r.error}<span class="badge bad">Prüfung fehlgeschlagen</span><span class="muted">{r.error}</span>{/if}
+    {#if available(r)}<span class="badge warn">{r.error?'Zuletzt Update verfügbar':'Update verfügbar'}</span>
+    {:else if !r.error}<span class="badge ok">Aktuell</span>{/if}
+    <span class="muted small">{stamp(r.checked)}</span>
+  {/if}
+  <button class="btn" disabled={installing||working||checking||updates?.busy} aria-label={'Updates prüfen für '+c.name} onclick={()=>readUpdates(c.idFull)}>Updates prüfen</button>
+  {#if available(r)&&!busy&&!installing}
+    <button class="btn launch" disabled={working||checking||updates?.busy} onclick={()=>perform(c,'update')}>Update vorbereiten</button>
+  {/if}
 {/snippet}

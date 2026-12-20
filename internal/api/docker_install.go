@@ -125,6 +125,10 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 			return errors.New("Eine andere Docker-Aktion läuft. Bitte erneut versuchen.")
 		}
 		defer s.dockerMu.Unlock()
+		if action == "docker.update" {
+			s.updateProgress(p.Replace, true, false)
+			defer func() { s.updateProgress(p.Replace, false, err != nil) }()
+		}
 		c := *s.cfg.Broker
 		for _, op := range ops {
 			if err := ctx.Err(); err != nil {
@@ -151,6 +155,9 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 			if err := c.Call(ctx, op, sub.UserID, sub.Username, data, nil); err != nil {
 				return err
 			}
+		}
+		if p.Replace != "" {
+			s.forgetUpdate(ctx, p.Replace)
 		}
 		report(100, "Konfiguration übernommen")
 		return nil
@@ -268,6 +275,11 @@ func (s *Server) handleDockerLifecycle(w http.ResponseWriter, r *http.Request, s
 		s.audit(r, sub, action, q.Name, "fehler", detail)
 		writeError(w, 409, err.Error())
 		return
+	}
+	if q.Action == "remove" {
+		s.forgetUpdate(r.Context(), q.ID)
+	} else if q.Action == "restore" && q.Current != "" {
+		s.forgetUpdate(r.Context(), q.Current)
 	}
 	s.audit(r, sub, action, q.Name, "ok", detail)
 	writeJSON(w, 200, map[string]bool{"ok": true})

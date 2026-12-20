@@ -1,0 +1,11 @@
+{
+  "title": "Apache HTTP Server",
+  "description": "Webserver für eigene HTML-Seiten.",
+  "icon": "web",
+  "repo": "library/httpd",
+  "tag": "2.4",
+  "host": 8081,
+  "container": 80,
+  "target": "/usr/local/apache2/htdocs",
+  "keys": []
+}

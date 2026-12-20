@@ -51,3 +51,5 @@ select { min-height: 36px; border-radius: var(--nx-radius-sm, 8px); border: 1px 
 .confirm {padding:14px;margin-top:12px;background:var(--nx-bg);border-radius:var(--nx-radius-sm,8px)}
 .confirm input {display:block;margin-top:6px;max-width:100%;width:28em;box-sizing:border-box;padding:10px;border:1px solid var(--nx-line);border-radius:8px;font:inherit;color:inherit;background:var(--nx-panel)}
 button:disabled {opacity:.55;cursor:default}
+.check-row {border-top:1px solid var(--nx-line);margin-top:12px;padding-top:12px;overflow-wrap:anywhere}
+.check-row .controls,.controls .small {margin-top:0}

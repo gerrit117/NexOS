@@ -10,6 +10,8 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
+checks=[]
+update_status=dict(busy=False,only='',results={},last=0)
 commands=[]
 templates = {}
 sent = []
@@ -29,6 +31,15 @@ def respond(route):
     path = url.path
     if path.startswith('/api/v1/'):
         k = path[7:]
+        if k == '/system/docker/updates':
+            if req.method=='POST':
+                which=req.post_data_json['id']
+                checks.append(which)
+                update_status.update(last=1797735600,results={
+                    cid:dict(installed='old',latest='new',checked=1797735600),
+                    'b'*64:dict(installed='same',latest='same',checked=1797735600)})
+                return route.fulfill(status=202,json=dict(update_status,busy=True,only=which))
+            return route.fulfill(json=update_status)
         if k == '/system/docker/container':
             q=req.post_data_json
             commands.append(q)
@@ -156,6 +167,22 @@ with sync_playwright() as pw:
     web=dict(idFull=cid,id=cid[:12],name='web',image='nginx:alpine',managed=True,state='running',status='Up 5 minutes',ports=[dict(type='tcp',privatePort=80,publicPort=18081,ip='0.0.0.0')],created='2026-12-20T09:00:00Z')
     api['/plugins/docker/containers']=[web,dict(web,idFull='b'*64,name='postgres',state='exited',status='Exited (0)',ports=[],image='postgres:17-alpine'),
         dict(web,idFull=bid,name=backup,state='exited',backup=True,original='web',originalPolicy='no',status='Exited (0)',ports=[])]
+    api['/plugins/docker/info'].update(name='nexos-dev',version='29.10.2',storageDriver='overlayfs',rootDir='/var/lib/docker',images=3,containers=dict(total=3,running=1,paused=0,stopped=2))
+    page.reload()
+    click('Alle Updates prüfen')
+    page.get_by_text('Update verfügbar',exact=True).wait_for()
+    assert checks==[''] and not commands
+    assert page.get_by_role('button',name='Updates prüfen für').count()==2
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=out/('updates-'+title+'.png'),full_page=True)
+    click('Updates prüfen für web')
+    page.get_by_role('button',name='Update vorbereiten').wait_for()
+    assert checks==['',cid]
+    click('Update vorbereiten')
+    page.get_by_text('Wert bleibt erhalten').wait_for()
+    click('Abbrechen')
     click('Alle Container anzeigen')
     page.get_by_text('WebUI öffnen ↗').wait_for()
     assert page.get_by_role('link',name='WebUI öffnen ↗').get_attribute('href')=='http://nexos.test:18081/'
@@ -164,6 +191,10 @@ with sync_playwright() as pw:
             page.set_viewport_size(dict(width=width,height=920))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.screenshot(path=out/(prefix+'-'+title+'.png'),full_page=True)
+    page.get_by_text('Update verfügbar',exact=True).wait_for()
+    click('Updates prüfen für postgres')
+    page.get_by_text('Aktuell',exact=True).wait_for()
+    assert checks[-1]=='b'*64
     shots('aktionen')
     click('Neu starten')
     click('Abbrechen')

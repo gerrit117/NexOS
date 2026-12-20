@@ -10,6 +10,7 @@ nav = dict(items=[dict(item, path='/docker')], settings=[item])
 me = dict(username='Anna', isAdmin=True, permissions=['docker.read'])
 status = dict(engineVersion='27.0.1', reachable=True, socket='/var/run/docker.sock', pluginVersion='0.2.2~dockerui6')
 service = dict(active=True, socket=True, autostart=True, mixed=False, running=2, paused=1)
+schedule=dict(enabled=True,notify=True,hour='04:00',interval=24)
 writes = []
 api = {'/system/docker': service, '/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
        '/setup/status': {}, '/me': me, '/navigation': nav,
@@ -24,6 +25,10 @@ def respond(route):
     if path.startswith('/api/v1/'):
         key = path[7:]
         calls.append(key)
+        if key == '/system/docker/updates':
+            if route.request.method=='PUT':
+                schedule.update(route.request.post_data_json)
+            return route.fulfill(json=dict(schedule=schedule,zone='CET'))
         if key == '/system/docker' and route.request.method == 'POST':
             body = route.request.post_data_json
             writes.append(body)
@@ -60,6 +65,12 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=width, height=800))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out / ('einstellungen-' + name + '.png'), full_page=True)
+    page.get_by_label('Prüfintervall').select_option(label='Alle 12 Stunden')
+    page.get_by_label('Uhrzeit auf dem Server',exact=False).fill('05:30')
+    page.get_by_label('Verfügbare Updates in der Meldungszentrale anzeigen').uncheck()
+    page.get_by_role('button',name='Prüfplan speichern').click()
+    page.get_by_text('Prüfplan gespeichert.').wait_for()
+    assert schedule==dict(enabled=True,notify=False,hour='05:30',interval=12),schedule
     switch = page.get_by_role('switch', name='Docker-Dienst')
     switch.click()
     page.get_by_text('Docker stoppen?', exact=True).wait_for()

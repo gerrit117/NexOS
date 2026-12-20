@@ -225,3 +225,21 @@ Die Containerliste des Docker-Plugins liefert die optionalen Felder `managed`, `
 | restore | Gestoppte Sicherung. `target` entspricht dem gespeicherten Namen. Existiert eine aktuelle Instanz, müssen `current` und `currentState` deren vollständige ID und Status enthalten. Die aktuelle Instanz wird selbst zur Sicherung. |
 
 Bei früheren Sicherungen ohne Namensinformation ist nur die Wiederherstellung unter einem freien Namen möglich. Es gibt keinen automatischen Start bei Wiederherstellung ohne aktuelle Instanz. Bei neuen Sicherungen gilt nach dem Wechsel wieder die ursprüngliche Neustartrichtlinie. Ein Containerwechsel setzt gemeinsam genutzte Anwendungsdaten nicht zurück.
+
+### Image-Updates ab dockerui11
+
+Alle drei Methoden unter `/api/v1/system/docker/updates` verlangen das aktive Plugin und die Rechte docker.read und docker.admin.
+
+| Methode | Funktion |
+| --- | --- |
+| GET | Liefert schedule, zone, last, lastAuto, busy, only und results je vollständiger Container-ID. installing und failed betreffen den laufenden Webdienst. Zeitstempel in Unix-Sekunden. |
+| PUT | Speichert den vollständigen Prüfplan. enabled und notify sind boolesch, hour ist HH:MM in Serverzeit, interval ist 6, 12 oder 24 Stunden. |
+| POST | Startet eine Prüfung für alle mit `{}` oder für einen Container mit `{"id":"…"}`. Antwort 202, bei laufender Prüfung 409. GET bis busy=false abfragen. |
+
+Standard ist täglich 04:00 Uhr mit Meldungen. Bei einem Neustart nach einem noch nicht ausgeführten Termin desselben Tages wird der Lauf nachgeholt. Die Terminprüfung beginnt nach zehn Sekunden und läuft jede Minute. Bei Fehlern gibt es frühestens nach zwei Minuten einen einmaligen zweiten Versuch. Manuelle Prüfungen bleiben auch ohne Zeitplan verfügbar. Es gibt keine automatische Installation.
+
+Der Webdienst liest verwaltete Container über das Docker-Plugin. Sicherungen und fremde Container werden übersprungen. Für ältere Container ohne Tag wird nur eine eindeutige lokale Zuordnung übernommen. Die Abfrage sendet Repository und Tag an Docker Hub. Sie lädt ausschließlich Metadaten. Ein geänderter Index kann nur eine andere Plattform betreffen. Der normale Assistent prüft vor der Installation die Serverplattform und erfordert eine Bestätigung.
+
+Die Meldungszentrale gleicht neue und erledigte Hinweise im normalen 30-Sekunden-Takt ab. Fehler in der Abfrage setzen eine zuvor erkannte neuere Version nicht zurück. Die Ergebnisliste und der Zeitplan überstehen einen Neustart. Das Entfernen oder Ersetzen eines Containers bereinigt dessen alten Prüfstand.
+
+Vorlagen des App-Katalogs stehen in [internal/api/catalog](../internal/api/catalog/README.md).

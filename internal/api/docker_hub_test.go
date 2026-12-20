@@ -71,6 +71,9 @@ func TestWizardOccupiedPort(t *testing.T) {
 }
 
 func TestCatalogTemplates(t *testing.T) {
+	if catalogError != nil || len(catalog) < 4 {
+		t.Fatal("Katalog unvollständig", catalogError)
+	}
 	for _, a := range catalog {
 		p := dockerinstall.Plan{Name: "test", Repo: a.Repo, Tag: a.Tag, Digest: "sha256:" + strings.Repeat("a", 64), Network: "bridge", Restart: "no", Env: []dockerinstall.Variable{{Key: "TZ", Value: "Europe/Berlin"}}, Ports: []dockerinstall.Port{{IP: "127.0.0.1", Host: a.Host, Container: a.Container, Protocol: "tcp"}}, Mounts: []dockerinstall.Mount{{Type: "volume", Source: "data", Target: a.Target}}}
 		b, err := templatePlan(p)

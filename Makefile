@@ -1,7 +1,7 @@
-VERSION ?= 0.2.2~dockerui10
-# Containeraktionen und Wiederherstellung.
-DOCKER_MIN_WEB := 0.2.2~dockerui10
-DOCKER_MIN_BROKER := 0.2.2~dockerui10
+VERSION ?= 0.2.2~dockerui12
+# Update-Prüfung mit lesenden Image-Metadaten.
+DOCKER_MIN_WEB := 0.2.2~dockerui12
+DOCKER_MIN_BROKER := 0.2.2~dockerui12
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>

@@ -116,3 +116,13 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - Ob die Test-VM den Host-WireGuard nutzt (Phase 0: ja) oder einen eigenen Port bekommt.
 - ~~Backend-Stack und Datenbank~~ — **entschieden:** Go + TypeScript/Svelte + SQLite (`docs/adr/0001-technik-stack.md`).
 - Rechte- und Sicherheitsmodell — Entwurf in `docs/SICHERHEIT.md`, muss vor Phase 1 bestätigt sein.
+
+## Ergänzung 20. Dezember 2026 – Freigaben als Grundlage für NAS-Funktionen
+
+Im Docker-Zweig sind Appdata-Unterordner bereits auswählbar. Auf der Entwicklungs-VM liegt /nexdata auf ZFS. Für reguläre NAS-Daten ist folgende Reihenfolge vorgeschlagen. Die Punkte sind offen.
+
+1. Gemeinsame Ordner und Rechte verwalten. Jede Freigabe erhält eine feste ID, einen Namen, einen Speicherort und Zugriffsrechte für Nutzer und Gruppen. Datenbestand, Netzfreigabe und Docker-Mount bleiben getrennte Entscheidungen. Ein Entzug der Freigabe darf keine Daten löschen.
+2. Dateimanager für diese Ordner. Zunächst auflisten, navigieren und herunterladen. Danach Verzeichnisse anlegen, hochladen, verschieben und umbenennen. Serverseitig Pfadgrenzen, Rechte und Konflikte prüfen. Für Löschvorgänge eine Wiederherstellungsstrategie festlegen.
+3. SMB mit Samba pro Ordner einschaltbar machen. Standardmäßig kein Gastzugriff. Konfiguration vor Übernahme prüfen, Nutzer und Gruppen abgleichen und Lese- und Schreibzugriff von macOS und Windows aus testen.
+4. Im Containerassistenten eine Freigabe und optional einen Unterordner wählen. Nur autorisierte Quellen anbieten, vor dem Start erneut prüfen und die Auswirkung von Rechteänderungen auf bestehende Mounts kenntlich machen. Schreibzugriff ausdrücklich auswählen.
+5. Docker-Netzwerke als eigenen Arbeitsschritt behandeln. Keine automatische Veröffentlichung neuer Ports durch einen Wechsel der Datenfreigabe.
