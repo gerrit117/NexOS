@@ -1,9 +1,18 @@
 # NexOS – Roadmap
 
-**Stand:** 14. Dezember 2026
+**Stand:** 20. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
+
+## Verbindlicher Arbeitsplan ab dockerui13
+
+Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
+
+1. NAS in Phase 4 in dieser Reihenfolge ausbauen. Zuerst lesende Speicherübersicht und Datenträger, dann Pools und Dateisysteme, gemeinsame Ordner, Benutzer und Gruppen mit Dateirechten, SMB und schließlich den nativen Dateimanager.
+2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.
+3. Weitere NAS- und Serverfunktionen gemäß Phasenplan ausbauen. Querschnittsthemen wie Sicherung und Hardwareüberwachung vertiefen.
+4. Phase 9 mit offlinefähiger Live-ISO, Webinstallation, lokaler Bedienung, Wiederherstellung und Hardwaretest vor der ersten Beta abschließen.
 
 ## Leitprinzip der Reihenfolge
 
@@ -71,7 +80,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **2b** | **FRITZ!Box über TR-064** | Hostliste, WAN-Status, Traffic und Portfreigaben lesend in der UI; Zugangsdaten verschlüsselt |
 | **3** | Paketierung, APT-Quelle, CI, Backup + getesteter Restore | Signiertes Testpaket installierbar; Restore auf frischer VM erfolgreich |
 | **3a** | **Plugin-/Erweiterungssystem** (`nexos-plugin-<name>`, ADR 0006): Manifest, Installation per apt, Rechte, Oberfläche-Einhängepunkte | Testplugin per apt installierbar, erscheint in der UI, lässt sich ohne Systemupdate aktualisieren und entfernen |
-| **4** | ZFS natif: Pools, Datasets, Snapshots, SMART, Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
+| **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
 | **5b** | Nginx Proxy Manager | Route zu Testapp, Zertifikat per DNS-01, Verlängerung geprüft |
@@ -116,13 +125,3 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - Ob die Test-VM den Host-WireGuard nutzt (Phase 0: ja) oder einen eigenen Port bekommt.
 - ~~Backend-Stack und Datenbank~~ — **entschieden:** Go + TypeScript/Svelte + SQLite (`docs/adr/0001-technik-stack.md`).
 - Rechte- und Sicherheitsmodell — Entwurf in `docs/SICHERHEIT.md`, muss vor Phase 1 bestätigt sein.
-
-## Ergänzung 20. Dezember 2026 – Freigaben als Grundlage für NAS-Funktionen
-
-Im Docker-Zweig sind Appdata-Unterordner bereits auswählbar. Auf der Entwicklungs-VM liegt /nexdata auf ZFS. Für reguläre NAS-Daten ist folgende Reihenfolge vorgeschlagen. Die Punkte sind offen.
-
-1. Gemeinsame Ordner und Rechte verwalten. Jede Freigabe erhält eine feste ID, einen Namen, einen Speicherort und Zugriffsrechte für Nutzer und Gruppen. Datenbestand, Netzfreigabe und Docker-Mount bleiben getrennte Entscheidungen. Ein Entzug der Freigabe darf keine Daten löschen.
-2. Dateimanager für diese Ordner. Zunächst auflisten, navigieren und herunterladen. Danach Verzeichnisse anlegen, hochladen, verschieben und umbenennen. Serverseitig Pfadgrenzen, Rechte und Konflikte prüfen. Für Löschvorgänge eine Wiederherstellungsstrategie festlegen.
-3. SMB mit Samba pro Ordner einschaltbar machen. Standardmäßig kein Gastzugriff. Konfiguration vor Übernahme prüfen, Nutzer und Gruppen abgleichen und Lese- und Schreibzugriff von macOS und Windows aus testen.
-4. Im Containerassistenten eine Freigabe und optional einen Unterordner wählen. Nur autorisierte Quellen anbieten, vor dem Start erneut prüfen und die Auswirkung von Rechteänderungen auf bestehende Mounts kenntlich machen. Schreibzugriff ausdrücklich auswählen.
-Eigene Docker-Bridges sind seit dockerui13 getrennt von Datenfreigaben verfügbar. Ein Wechsel der Freigabe darf keine Ports veröffentlichen.
