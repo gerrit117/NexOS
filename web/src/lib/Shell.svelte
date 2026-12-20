@@ -59,9 +59,18 @@
     return `Meldungen: ${s.active} aktiv${crit}`;
   });
 
+  let lastNavigation = '';
+  let loading = false;
+  let disposed = false;
+
   async function loadNavigation() {
+    if (loading || disposed) return;
+    loading = true;
     try {
       const data = await api<unknown>('GET', '/navigation');
+      const snapshot = JSON.stringify(data);
+      if (disposed || snapshot === lastNavigation) return;
+      lastNavigation = snapshot;
       pluginItems = parseNavigation(data);
       sections = parseSettings(data);
       setNavigation([...pluginItems, ...sections]);
@@ -69,6 +78,7 @@
       if (e instanceof ApiError && e.status === 401) onlogout();
       // Sonst bleibt das Menü ohne Erweiterungen, wie bisher.
     } finally {
+      loading = false;
       navLoaded = true;
     }
   }
@@ -77,7 +87,18 @@
     loadNavigation();
     const onHash = () => (hash = location.hash.replace(/^#\/?/, ''));
     addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
+    // APT kann Plugins außerhalb der Oberfläche installieren oder entfernen.
+    addEventListener('focus', loadNavigation);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadNavigation();
+    }, 60000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      removeEventListener('focus', loadNavigation);
+      removeEventListener('hashchange', onHash);
+      setNavigation([]);
+    };
   });
 
   async function logout() {

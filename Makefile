@@ -1,4 +1,6 @@
-VERSION ?= 0.2.1
+VERSION ?= 0.2.2~dockerui4
+# Erste Webversion mit Statusseiten für inaktive Docker-Plugins.
+DOCKER_MIN_WEB := 0.2.2~dockerui4
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>
@@ -77,7 +79,6 @@ deb: test bin
 		> $(BROKER)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(BROKER) $(BROKER).deb
 	# --- nexos-plugin-docker (festes Plugin, ADR 0009, Nachtrag 15. Dezember 2026, A) ---
-	# Vorläufig: Versionsgrenzen (Frage 3) sowie Metapaket und Repository (Frage 6) sind offen.
 	install -D -m 0755 $(BUILD)/nexos-plugin-docker $(DOCKER)/usr/bin/nexos-plugin-docker
 	install -D -m 0644 packaging/plugins/docker/nexos-plugin-docker.service $(DOCKER)/usr/lib/systemd/system/nexos-plugin-docker.service
 	install -D -m 0644 packaging/plugins/docker/manifest.json $(DOCKER)/usr/share/nexos/plugins/docker/manifest.json
@@ -89,14 +90,15 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: adduser, systemd, nexos-web (>= $(VERSION))" \
+		"Depends: adduser, systemd, nexos-web (>= $(DOCKER_MIN_WEB))" \
+		"Recommends: docker.io | docker-ce" \
 		"Section: admin" \
 		"Priority: optional" \
 		"Description: NexOS Docker-Plugin (nur lesend)" \
 		" Zeigt Container, Images, Netzwerke, Volumes und Protokolle in der NexOS-Oberfläche." \
 		> $(DOCKER)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(DOCKER) $(DOCKER).deb
-	# --- nexos (Metapaket, nur der Kern) ---
+	# --- nexos (Metapaket, Kern mit optionalem Docker-Plugin) ---
 	install -d $(META)/DEBIAN
 	printf '%s\n' \
 		"Package: nexos" \
@@ -104,6 +106,7 @@ deb: test bin
 		"Architecture: all" \
 		"Maintainer: $(MAINT)" \
 		"Depends: nexos-web (>= $(VERSION)), nexos-broker (>= $(VERSION))" \
+		"Recommends: nexos-plugin-docker" \
 		"Section: admin" \
 		"Priority: optional" \
 		"Description: NexOS (Metapaket)" \
@@ -121,11 +124,11 @@ repo: deb
 repo-from-debs:
 	@test -n "$(SIGN_KEY)" || { echo "SIGN_KEY fehlt (Fingerabdruck des Signierschlüssels)" >&2; exit 1; }
 	@test "$(ARCH)" = amd64
-	cd $(BUILD) && sha256sum -c $(notdir $(META)).deb.sha256 $(notdir $(WEB)).deb.sha256 $(notdir $(BROKER)).deb.sha256
+	cd $(BUILD) && sha256sum -c $(notdir $(META)).deb.sha256 $(notdir $(WEB)).deb.sha256 $(notdir $(BROKER)).deb.sha256 $(notdir $(DOCKER)).deb.sha256
 	@test ! -e $(REPO) || { echo "Neues Ausgabeverzeichnis mit REPO= angeben" >&2; exit 1; }
 	mkdir -p $(REPO)/conf
 	sed -e 's/@SUITE@/$(SUITE)/' -e 's/@SIGN_KEY@/$(SIGN_KEY)/' packaging/repo/distributions.in > $(REPO)/conf/distributions
-	reprepro -b $(REPO) includedeb $(SUITE) $(META).deb $(WEB).deb $(BROKER).deb
+	reprepro -b $(REPO) includedeb $(SUITE) $(META).deb $(WEB).deb $(BROKER).deb $(DOCKER).deb
 	reprepro -b $(REPO) list $(SUITE)
 
 clean:

@@ -34,6 +34,7 @@ import (
 const sessionCookie = "nexos_session"
 
 type Config struct {
+	SystemFiles   fs.FS // Wurzel für die Erkennung installierter Systemprogramme
 	Backup        *backup.Service
 	Store         *store.Store
 	SetupCodePath string

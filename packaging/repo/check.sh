@@ -17,7 +17,7 @@ opts=(-o Dir::Etc::sourcelist="$client/test.list" -o Dir::Etc::sourceparts="$cli
       -o Dir::State::lists="$client/lists" -o Dir::State::status="$client/status"
       -o Dir::Cache="$client/cache" -o APT::Update::Error-Mode=any)
 apt-get "${opts[@]}" update
-apt-get "${opts[@]}" download nexos nexos-web nexos-broker
-for deb in nexos_*.deb nexos-web_*.deb nexos-broker_*.deb; do
+apt-get "${opts[@]}" download nexos nexos-web nexos-broker nexos-plugin-docker
+for deb in nexos_*.deb nexos-web_*.deb nexos-broker_*.deb nexos-plugin-docker_*.deb; do
     dpkg-deb --info "$deb" >/dev/null
 done

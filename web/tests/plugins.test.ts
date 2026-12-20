@@ -179,3 +179,19 @@ test('Einstellungen sind optional, geprüft, eindeutig und nach Plugin sortiert'
   await loadPlugin(items[0], 0, d);
   await assert.rejects(loadPlugin({ ...items[0], element: 'nexos-plugin-abc-other' }, 0, d), PluginLoadError);
 });
+
+test('Inaktives Docker zeigt nur den Kernhinweis und lädt auch mit Bundle-Angabe keinen Code', async () => {
+  for (const state of ['deaktiviert', 'inkompatibel', 'fehler']) {
+    const raw = { ...good, state, title: 'Fremder Text' };
+    const [item] = parseNavigation({ items: [raw] });
+    const [section] = parseSettings({ settings: [raw] });
+    const { d, calls } = deps();
+    setNavigation([item, section]);
+    for (const entry of [item, section]) {
+      assert.equal(entry.title, 'Docker');
+      assert.equal(entry.bundle, '');
+      await assert.rejects(loadPlugin(entry, 0, d), PluginLoadError);
+    }
+    assert.deepEqual(calls, []);
+  }
+});

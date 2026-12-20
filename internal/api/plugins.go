@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"strings"
 
@@ -86,33 +87,58 @@ func pluginPerms(sub *rbac.Subject, p plugins.Plugin) []string {
 	return out
 }
 
-// navEntry ist ein Navigationseintrag eines aktiven Plugins in GET /api/v1/navigation.
+// navEntry ist ein Navigationseintrag eines Plugins in GET /api/v1/navigation.
 type navEntry struct {
-	Plugin  string `json:"plugin"`
-	Title   string `json:"title"`
-	Label   string `json:"label"`
-	Path    string `json:"path"`
-	Bundle  string `json:"bundle"`
-	Element string `json:"element"`
+	State   plugins.State `json:"state,omitempty"`
+	Plugin  string        `json:"plugin"`
+	Title   string        `json:"title"`
+	Label   string        `json:"label"`
+	Path    string        `json:"path"`
+	Bundle  string        `json:"bundle"`
+	Element string        `json:"element"`
 }
 
-// settingsEntry ist der Abschnitt eines aktiven Plugins in „Einstellungen“ (ADR 0009, Nachtrag 16. Dezember 2026).
+// settingsEntry ist der Abschnitt eines Plugins in „Einstellungen“ (ADR 0009, Nachtrag 16. Dezember 2026).
 type settingsEntry struct {
-	Plugin  string `json:"plugin"`
-	Title   string `json:"title"`
-	Label   string `json:"label"`
-	Bundle  string `json:"bundle"`
-	Element string `json:"element"`
+	State   plugins.State `json:"state,omitempty"`
+	Plugin  string        `json:"plugin"`
+	Title   string        `json:"title"`
+	Label   string        `json:"label"`
+	Bundle  string        `json:"bundle"`
+	Element string        `json:"element"`
+}
+
+// Docker CE und Debian installieren dockerd an unterschiedlichen Orten.
+// Nur das Fehlen beider Dateien zählt als entfernt. Dienst und Socket dürfen aus sein.
+func dockerInstalled(root fs.FS) bool {
+	if root == nil {
+		return true
+	}
+	for _, path := range []string{"usr/bin/dockerd", "usr/sbin/dockerd"} {
+		if _, err := fs.Stat(root, path); !errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+	}
+	return false
 }
 
 // handleNavigation nennt die Navigationseinträge (items) und die Abschnitte in „Einstellungen“
 // (settings) der aktiven Plugins, die der Benutzer sehen darf: mindestens ein Recht im Plugin,
-// Admins sehen alle. Deaktivierte, fehlerhafte und entfernte Plugins erscheinen nie.
+// Admins sehen alle. Bei inaktivem Docker liefert der Kern nur einen Hinweis ohne ladbares Bundle.
 func (s *Server) handleNavigation(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
 	items := []navEntry{}
 	settings := []settingsEntry{}
 	if s.cfg.Plugins != nil {
 		for _, p := range s.cfg.Plugins.List() {
+			if p.Name == "docker" && !dockerInstalled(s.cfg.SystemFiles) {
+				continue
+			}
+			// Auch bei ungültigem Manifest keine ungeprüften Texte oder Pfade übernehmen.
+			if p.Name == "docker" && p.State != plugins.StateActive && sub.Can("docker.read") {
+				items = append(items, navEntry{Plugin: "docker", Title: "Docker", Label: "Docker", Path: "/docker", State: p.State})
+				settings = append(settings, settingsEntry{Plugin: "docker", Title: "Docker", Label: "Docker", State: p.State})
+				continue
+			}
 			if p.State != plugins.StateActive || p.UI == nil {
 				continue
 			}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -26,6 +27,11 @@ func pluginEnv(t *testing.T) (*env, string) {
 
 // pluginEnvFull liefert zusätzlich die Registry, das Plugin-Verzeichnis und das Socket-Präfix.
 func pluginEnvFull(t *testing.T) (*env, string, *plugins.Registry, string, string) {
+	t.Helper()
+	return pluginEnvFiles(t, nil)
+}
+
+func pluginEnvFiles(t *testing.T, files fs.FS) (*env, string, *plugins.Registry, string, string) {
 	t.Helper()
 	e := newEnv(t)
 	dir, err := os.MkdirTemp("/tmp", "nx") // kurz: Unix-Sockets vertragen unter macOS nur ~104 Zeichen
@@ -75,7 +81,7 @@ func pluginEnvFull(t *testing.T) (*env, string, *plugins.Registry, string, strin
 		t.Fatal(err)
 	}
 	s := New(Config{
-		Store: e.store, SetupCodePath: e.code, Logger: log, Plugins: reg,
+		Store: e.store, SetupCodePath: e.code, Logger: log, Plugins: reg, SystemFiles: files,
 		SystemStatus: func() (*sysinfo.Status, error) { return &sysinfo.Status{Hostname: "test"}, nil },
 	})
 	e.srv.Close()

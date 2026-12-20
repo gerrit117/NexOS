@@ -6,17 +6,24 @@ Alle Pfade verlangen eine Anmeldung (Sitzungs-Cookie). Ohne Sitzung antwortet de
 
 ## GET /api/v1/navigation
 
-Listet die Navigationseinträge der aktiven Plugins, die der angemeldete Benutzer sehen darf. Die
+Listet die Navigationseinträge der installierten Plugins, die der angemeldete Benutzer sehen darf. Die
 Oberfläche baut daraus das Menü und lädt das Oberflächenpaket des Plugins nach.
 
 **Sichtbarkeit**
 
 - Es erscheinen nur Plugins im Zustand „aktiv“, die im Manifest einen `ui`-Block deklarieren.
-  Deaktivierte, fehlerhafte und entfernte Plugins erscheinen nie.
+  Eine Ausnahme gilt für das installierte Docker-Plugin. Bei `state` gleich `deaktiviert`,
+  `fehler` oder `inkompatibel` liefert der Kern feste Einträge für Menü und Einstellungen.
+  `bundle` und `element` bleiben leer. Der Kern zeigt den Hinweis selbst an.
+  Ohne Manifest entfallen beide Einträge nach dem nächsten Scan. Fehlt die Engine an beiden
+  Paketpfaden `/usr/bin/dockerd` und `/usr/sbin/dockerd`, entfallen sie ebenfalls.
+  Ein gestoppter Dienst oder ein fehlender Socket ändert die Sichtbarkeit nicht.
+  Die Oberfläche aktualisiert die Navigation beim Fensterfokus und in einem sichtbaren Tab jede Minute.
 - Admins sehen alle Einträge. Andere Benutzer sehen ein Plugin nur, wenn sie mindestens ein Recht
   dieses Plugins haben. Das ist dieselbe Regel wie bei der Weiterleitung unter
   `/api/v1/plugins/{name}/…`.
-- Ein gespeichertes Recht eines deaktivierten oder entfernten Plugins zählt nicht.
+- Bei inaktivem Docker erlaubt ein gespeichertes `docker.read` nur die Anzeige des Hinweises.
+  Die Plugin-API und das Bundle bleiben gesperrt. Entfernte Plugins erscheinen nie.
 
 **Antwort 200**
 

@@ -125,8 +125,9 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	backups.Cleanup() // Abbild nach hartem Abbruch (Absturz, Stromausfall) entfernen
 
 	srv := api.New(api.Config{
-		Backup: backups,
-		Store:  st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
+		SystemFiles: os.DirFS("/"),
+		Backup:      backups,
+		Store:       st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
 		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner, Notify: notifier, Plugins: registry,
 	})
 

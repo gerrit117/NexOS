@@ -15,7 +15,7 @@
     const at = attempt;
     const isSettings = settings;
     const h = host;
-    if (!h) return;
+    if (!h || it.state) return;
     let cancelled = false;
     // S2: Meldet das Element 401, endet die Sitzung im Kern wie bei jeder anderen Seite.
     const onUnauthorized = () => onlogout();
@@ -50,7 +50,20 @@
   </div>
 </div>
 
-{#if phase === 'loading'}
+{#if item.state}
+  <section class="panel panelbody" role="status">
+    {#if item.state === 'deaktiviert'}
+      <h2>Docker ist deaktiviert</h2>
+      <p class="muted">Das Docker-Plugin ist installiert. Nach der Aktivierung ist dieser Bereich wieder verfügbar.</p>
+    {:else if item.state === 'inkompatibel'}
+      <h2>Docker-Plugin ist inkompatibel</h2>
+      <p class="muted">Prüfe, ob die Versionen von NexOS und dem Docker-Plugin zusammenpassen.</p>
+    {:else}
+      <h2>Docker-Plugin konnte nicht geladen werden</h2>
+      <p class="muted">Prüfe die Installation des Docker-Plugins.</p>
+    {/if}
+  </section>
+{:else if phase === 'loading'}
   <p class="muted" role="status">Lädt …</p>
 {:else if phase === 'error'}
   <div class="alert alert-error" role="alert">
@@ -60,4 +73,6 @@
   <div><button class="btn" type="button" onclick={() => attempt++}>Erneut versuchen</button></div>
 {/if}
 
-<div class="plugin-host" bind:this={host} hidden={phase !== 'ready'}></div>
+{#if !item.state}
+  <div class="plugin-host" bind:this={host} hidden={phase !== 'ready'}></div>
+{/if}

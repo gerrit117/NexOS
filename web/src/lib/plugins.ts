@@ -12,6 +12,7 @@
 //      gibt sie als Text aus (nie als HTML).
 
 export type NavItem = {
+  state?: 'deaktiviert' | 'fehler' | 'inkompatibel';
   plugin: string;
   title: string;
   label: string;
@@ -47,6 +48,11 @@ export function validNavItem(x: unknown): NavItem | null {
   const path = typeof o.path === 'string' ? o.path : '';
   const bundle = typeof o.bundle === 'string' ? o.bundle : '';
   const element = typeof o.element === 'string' ? o.element : '';
+  if (o.state !== undefined) {
+    if (plugin !== 'docker' || (path !== '/docker' && path !== '/settings') ||
+        (o.state !== 'deaktiviert' && o.state !== 'fehler' && o.state !== 'inkompatibel')) return null;
+    return { plugin, title: 'Docker', label: 'Docker', path, bundle: '', element: '', state: o.state };
+  }
   if (!PLUGIN_NAME.test(plugin) || !NAV_PATH.test(path) || !ELEMENT_NAME.test(element)) return null;
   const m = BUNDLE_URL.exec(bundle);
   if (!m || m[1] !== plugin) return null;
@@ -90,7 +96,7 @@ const allowed = new Map<string, NavItem>();
 
 export function setNavigation(items: NavItem[]): void {
   allowed.clear();
-  for (const it of items) allowed.set(it.bundle, it);
+  for (const it of items) if (!it.state) allowed.set(it.bundle, it);
 }
 
 export type LoaderDeps = {
@@ -115,7 +121,7 @@ const browserDeps: LoaderDeps = {
  */
 export async function loadPlugin(item: NavItem, attempt = 0, deps: LoaderDeps = browserDeps): Promise<void> {
   const it = validNavItem(item);
-  if (!it || allowed.get(it.bundle)?.element !== it.element) {
+  if (!it || it.state || allowed.get(it.bundle)?.element !== it.element) {
     throw new PluginLoadError('Das Oberflächenpaket stammt nicht aus der Navigation und wird nicht geladen.');
   }
   if (!deps.isDefined(it.element)) {
