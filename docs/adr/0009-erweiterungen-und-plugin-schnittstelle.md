@@ -256,3 +256,11 @@ Unter Einstellungen → Docker steuert der Dienstschalter die Engine und den zug
 Die Dienststeuerung gehört zum Kern. Der vorhandene Broker akzeptiert ausschließlich feste Aktionen für diese beiden Units. Das Docker-Plugin behält seine lesende Schnittstelle. Für die Steuerung verlangt der Webdienst sowohl `docker.read` als auch `docker.admin`. Der Broker prüft das Verwaltungsrecht nochmals. Änderungen erscheinen im NexOS-Protokoll. Das ist die Entscheidung für die Docker-Dienststeuerung. Andere Plugin-Einstellungen können eigene Rechte erfordern.
 
 Ab Testbuild dockerui6 erfordert das Docker-Paket mindestens nexos-web 0.2.2~dockerui5 und nexos-broker 0.2.2~dockerui6. Die Autostartsteuerung verwendet die nativen systemd-Units. Ein Abschalten des Autostarts beendet keine laufenden Container.
+
+## Nachtrag 20. Dezember 2026 – Container aus Docker Hub einrichten
+
+Auf Wunsch wird der Installationsassistent vor der weiteren Containerverwaltung umgesetzt. Der Webdienst sucht öffentliche Images auf Docker Hub und liest die zur Serverarchitektur passenden Metadaten. Links dienen nur zur Auswahl von Repository und Tag. Der Assistent schlägt Ports, Volume-Ziele und Variablennamen vor. Die Image-Dokumentation bleibt für anwendungsspezifische Optionen erforderlich.
+
+Nach Bestätigung prüft der Broker die Parameter für die festen Aktionen `docker.pull` und `docker.create`. Er vergleicht den Manifest- oder Indexdigest aus der Vorschau mit den lokalen Repository-Digests und erstellt den Container über die unveränderliche Referenz. Das Plugin behält seinen lesenden Zugriff. Ab dockerui8 benötigen Webdienst und Broker für diesen Ablauf mindestens Version 0.2.2~dockerui8.
+
+Ports bleiben ohne Host-Port unveröffentlicht. Die Vorgabe für Bindungen ist die lokale IPv4-Adresse. Ordnerfreigaben sind auf direkte Unterordner von `/nexdata/appdata/` beschränkt. Weitere Optionen sind benannte Volumes, CPU- und Speicherlimits, Neustartverhalten und Bridge oder kein Netzwerk. Freie Docker-Argumente, privilegierte Container und private Registries sind nicht Teil dieses Schritts.
