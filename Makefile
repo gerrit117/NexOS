@@ -1,6 +1,7 @@
-VERSION ?= 0.2.2~dockerui4
-# Erste Webversion mit Statusseiten für inaktive Docker-Plugins.
-DOCKER_MIN_WEB := 0.2.2~dockerui4
+VERSION ?= 0.2.2~dockerui6
+# Erste Version mit Docker-Dienststeuerung.
+DOCKER_MIN_WEB := 0.2.2~dockerui5
+DOCKER_MIN_BROKER := 0.2.2~dockerui6
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>
@@ -90,7 +91,7 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: adduser, systemd, nexos-web (>= $(DOCKER_MIN_WEB))" \
+		"Depends: adduser, systemd, nexos-web (>= $(DOCKER_MIN_WEB)), nexos-broker (>= $(DOCKER_MIN_BROKER))" \
 		"Recommends: docker.io | docker-ce" \
 		"Section: admin" \
 		"Priority: optional" \

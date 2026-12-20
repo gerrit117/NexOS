@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DockerControl from './DockerControl.svelte';
   import type { Me } from './api';
   import { loadPlugin, pluginProps, PluginLoadError, PLUGIN_UNAUTHORIZED_EVENT, type NavItem } from './plugins';
 
@@ -49,6 +50,11 @@
     <h1>{item.title}</h1>
   </div>
 </div>
+
+{#if settings && item.plugin === 'docker' && !item.state &&
+    (me.isAdmin || (me.permissions.includes('docker.admin') && me.permissions.includes('docker.read')))}
+  <DockerControl {onlogout} changed={() => attempt++} />
+{/if}
 
 {#if item.state}
   <section class="panel panelbody" role="status">

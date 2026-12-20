@@ -41,6 +41,8 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/me/2fa/enable":  {kindAuthed, ""},
 	"POST /api/v1/me/2fa/disable": {kindAuthed, ""},
 
+	"GET /api/v1/system/docker":             {kindPerm, "docker.admin"},
+	"POST /api/v1/system/docker":            {kindPerm, "docker.admin"},
 	"GET /api/v1/system/status":             {kindPerm, rbac.SystemStatusRead},
 	"GET /api/v1/audit":                     {kindPerm, rbac.AuditRead},
 	"POST /api/v1/system/services/restart":  {kindPerm, rbac.SystemServicesManage},

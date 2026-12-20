@@ -115,3 +115,42 @@ Plugin weiterhin mit 200, `reachable: false` und leerer `engineVersion`.
 Das sagt nichts über die Ursache oder den Zustand der systemd-Unit aus.
 Ohne Sitzung gilt 401, bei fehlendem Leserecht im Plugin 403. Die Sichtbarkeitsregeln
 des Kerns greifen bereits vor der Weiterleitung.
+
+## Docker-Dienst und Autostart
+
+`GET /api/v1/system/docker` und `POST /api/v1/system/docker` gehören zum Kern.
+Voraussetzungen sind ein aktives Docker-Plugin, eine installierte Engine und die Rechte
+`docker.admin` und `docker.read`. Administratoren besitzen beide Rechte.
+Der Broker prüft `docker.admin` unabhängig in der Datenbank. Das Plugin behält seinen
+reinen Lesezugriff. Seine eigene Aktivierung unter `/plugins/docker/enable` oder
+`/plugins/docker/disable` ist unabhängig vom Zustand der Engine.
+
+GET liefert den Zustand der beiden systemd-Units und die Containerzahlen aus der
+lesenden Plugin-Abfrage `/info`. Bei gestoppter Engine entfallen Zugriffe für die Zählung.
+
+```json
+{"active":true,"socket":true,"autostart":true,"mixed":false,"running":2,"paused":1}
+```
+
+`socket` bezeichnet hier die Aktivität von docker.socket. `mixed` bedeutet, dass nur
+eine der beiden Units für den Systemstart aktiviert ist. Unbekannte Zahlen sind `null`.
+
+POST erwartet JSON mit `action`. Erlaubt sind `start`, `stop`, `restart`, `enable`
+und `disable`. Start und Stopp betreffen Dienst und Socket zusammen, damit Zugriffe
+die gestoppte Engine nicht wieder starten. Neustart betrifft den laufenden Dienst.
+Enable und Disable ändern nur den Autostart beider Units.
+
+Vor Stopp oder Neustart GET erneut lesen und die Zahlen zur Bestätigung anzeigen.
+Beispiel für einen bestätigten Stopp mit den obigen Werten
+
+```json
+{"action":"stop","confirmed":true,"running":2,"paused":1}
+```
+
+Der Server prüft unmittelbar vor dem Broker-Aufruf die Zahlen erneut. Bei einer
+Änderung folgt 409, bei unbekannten Zahlen einer aktiven Engine 503. Eine neue
+Bestätigung ist erforderlich. Falls nur der Socket aktiv ist, kann er mit bestätigtem
+Stopp und beiden Zählern auf `null` abgeschaltet werden. Fehlende Bestätigung oder
+ungültige Aktion ergeben 400, fehlende Rechte 403. Bei 502 ist der tatsächliche
+Zustand erneut zu lesen. Erfolg liefert 200 mit dem nachgeprüften Zustand.
+Der Kern protokolliert angeforderte Änderungen und deren Ergebnis im Audit-Protokoll.

@@ -215,3 +215,17 @@ Die Dienstbeschreibung der Box (`*SCPD.xml`) und das tatsächliche Verhalten wei
 | `X_AVM-DE_GetOnlineMonitor`: Werte in **Byte/s**, alle **5 s** ein neuer Wert, **neuester zuerst**, 20 Einträge | Messung mit 1,4 GB Last: Summe der neuen Werte × 5 s = 1,4922 Mrd. Byte, Zähler-Delta = 1,4923 Mrd. Byte |
 | `NewUpstreamMaxBitRate` / `NewDownstreamMaxBitRate` und `Layer1*MaxBitRate` kommen in **kbit/s** (905660 bei 905-Mbit/s-Leitung), obwohl das Feld „BitRate“ heißt | Direktabfrage `GetInfo`; im Dashboard behoben (zeigt „905,7 Mbit/s“), gilt nur für `X_AVM-DE_Fiber`, für andere Zugangsarten ungeprüft |
 | Zähler können kurz hinterherhinken (Werte ändern sich nicht bei jeder Abfrage) | zwei Abfragen im Abstand von 2 s lieferten denselben Stand |
+
+## Docker-Dienststeuerung auf nexos-dev
+
+Docker CE verwendet auf dieser VM `docker.service` mit `-H fd://` und `docker.socket`.
+Beide Units zusammen stoppen, sonst kann eine Leseabfrage die Engine erneut starten.
+Der Autostart ist davon unabhängig. Die aktuelle Einstellung beider Units lässt sich
+mit `systemctl is-enabled docker.service docker.socket` prüfen.
+
+Beim ersten Test des Autostarts mit dockerui5 rief `systemctl disable` zusätzlich
+`systemd-sysv-install` und `update-rc.d` auf. Das scheiterte am schreibgeschützten
+Dateisystem des Brokers. Ab dockerui6 nutzt der Broker für die beiden nativen
+Units direkt die systemd-Methoden `EnableUnitFiles` bzw. `DisableUnitFiles` und
+`Reload` über `/usr/bin/busctl`. Der Schreibschutz bleibt aktiv. Die Anwendung
+ändert keine SysV-Startskripte. Die Steuerung setzt beide nativen Units voraus.

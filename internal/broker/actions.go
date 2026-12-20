@@ -28,7 +28,7 @@ var runSystemctl = func(ctx context.Context, args ...string) error {
 
 // DefaultActions ist die feste Liste der erlaubten Aktionen.
 func DefaultActions(version string) map[string]Action {
-	return map[string]Action{
+	actions := map[string]Action{
 		"broker.ping": {
 			Run: func(_ context.Context, p json.RawMessage) (any, error) {
 				if err := NoParams(p); err != nil {
@@ -61,6 +61,8 @@ func DefaultActions(version string) map[string]Action {
 			},
 		},
 	}
+	addDockerActions(actions)
+	return actions
 }
 
 // restartUnit liest genau {"unit": "..."} und prüft gegen die feste Liste.

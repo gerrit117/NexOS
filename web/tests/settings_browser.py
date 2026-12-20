@@ -8,8 +8,10 @@ item = dict(plugin='docker', title='Docker', label='Docker',
             element='nexos-plugin-docker', bundle='/plugins/docker/ui/index.js')
 nav = dict(items=[dict(item, path='/docker')], settings=[item])
 me = dict(username='Anna', isAdmin=True, permissions=['docker.read'])
-status = dict(engineVersion='27.0.1', reachable=True, socket='/var/run/docker.sock', pluginVersion='0.2.2~dockerui3')
-api = {'/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
+status = dict(engineVersion='27.0.1', reachable=True, socket='/var/run/docker.sock', pluginVersion='0.2.2~dockerui6')
+service = dict(active=True, socket=True, autostart=True, mixed=False, running=2, paused=1)
+writes = []
+api = {'/system/docker': service, '/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
        '/setup/status': {}, '/me': me, '/navigation': nav,
        '/plugins/docker/status': status, '/plugins/docker/containers': [],
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0)}
@@ -22,6 +24,17 @@ def respond(route):
     if path.startswith('/api/v1/'):
         key = path[7:]
         calls.append(key)
+        if key == '/system/docker' and route.request.method == 'POST':
+            body = route.request.post_data_json
+            writes.append(body)
+            action = body['action']
+            if action in ('stop', 'restart'):
+                assert body == dict(action=action, confirmed=True, running=2, paused=1)
+            if action in ('enable', 'disable'):
+                service['autostart'] = action == 'enable'
+            if action in ('start', 'stop'):
+                service.update(active=action == 'start', socket=action == 'start')
+                status['reachable'] = service['active']
         if key == '/plugins/docker/status' and code != 200:
             return route.fulfill(status=code, json={'error': 'Zugriff verweigert'})
         return route.fulfill(status=200 if key in api else 404, json=api.get(key, {}))
@@ -47,6 +60,27 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=width, height=800))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out / ('einstellungen-' + name + '.png'), full_page=True)
+    switch = page.get_by_role('switch', name='Docker-Dienst')
+    switch.click()
+    page.get_by_text('Docker stoppen?', exact=True).wait_for()
+    assert 'Laufende Container: 2. Pausierte Container: 1.' in page.get_by_role('alert').inner_text()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.screenshot(path=out / 'docker-stopp.png', full_page=True)
+    page.get_by_text('Abbrechen', exact=True).click()
+    assert not writes
+    switch.click()
+    page.get_by_role('button', name='Docker stoppen', exact=True).click()
+    page.get_by_text('Nicht erreichbar', exact=True).wait_for()
+    assert service['autostart']
+    switch.click()
+    page.get_by_text('Erreichbar', exact=True).wait_for()
+    page.get_by_role('button', name='Neu starten', exact=True).click()
+    page.get_by_role('button', name='Docker neu starten', exact=True).click()
+    page.get_by_text('Docker wurde neu gestartet.').wait_for()
+    page.get_by_role('switch', name='Automatisch starten').click()
+    page.get_by_text('Der automatische Start ist ausgeschaltet.').wait_for()
+    assert service['active'] and not service['autostart']
+    assert [w['action'] for w in writes] == ['stop', 'start', 'restart', 'disable']
     status.update(reachable=False, engineVersion='')
     page.get_by_text('Aktualisieren', exact=True).click()
     page.get_by_text('Nicht erreichbar').wait_for()
@@ -65,6 +99,7 @@ with sync_playwright() as pw:
     page.goto('about:blank')
     page.goto('http://nexos.test/#/settings')
     page.get_by_text('Nicht erreichbar').wait_for()
+    assert not page.get_by_role('switch').count() and '/system/docker' not in calls
     assert not page.get_by_text('Router', exact=True).count() and '/fritzbox/status' not in calls
     code = 401
     page.get_by_text('Aktualisieren', exact=True).click()

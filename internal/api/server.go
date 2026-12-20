@@ -52,6 +52,7 @@ type Config struct {
 }
 
 type Server struct {
+	dockerMu   sync.Mutex
 	cfg        Config
 	limiter    *limiter
 	challenges *challenges
@@ -91,6 +92,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
+	mux.Handle("GET /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))
+	mux.Handle("POST /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))
 	mux.Handle("POST /api/v1/system/services/restart", s.perm(rbac.SystemServicesManage, s.handleServiceRestart))
 	mux.Handle("GET /api/v1/fritzbox/status", s.perm(rbac.FritzboxRead, s.handleFritzboxStatus))
 	mux.Handle("GET /api/v1/fritzbox/hosts", s.perm(rbac.FritzboxRead, s.handleFritzboxHosts))
