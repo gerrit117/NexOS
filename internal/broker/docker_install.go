@@ -53,15 +53,8 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 		src := "nexos-" + p.Name + "-" + m.Source
 		if m.Type == "bind" {
 			src = dockerinstall.Root + m.Source
-			// Ein einzelnes Verzeichnis unter der von root verwalteten Freigabe.
-			for _, dir := range []string{"/nexdata", filepath.Clean(dockerinstall.Root), src} {
-				stat, err := os.Lstat(dir)
-				if errors.Is(err, os.ErrNotExist) {
-					continue
-				}
-				if err != nil || !stat.IsDir() {
-					return nil, "", errors.New("Unzulässige Mount-Quelle.")
-				}
+			if err := safeFolder(m.Source); err != nil {
+				return nil, "", err
 			}
 		}
 		spec := src + ":" + m.Target
@@ -70,6 +63,11 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 		}
 		args = append(args, "--volume", spec)
 	}
+	keys := []string{}
+	for _, v := range p.Env {
+		keys = append(keys, v.Key)
+	}
+	args = append(args, "--label", "nexos.tag="+p.Tag, "--label", "nexos.overrides="+strings.Join(keys, ","))
 	var env strings.Builder
 	if len(p.Env) > 0 {
 		args = append(args, "--env-file", "/dev/stdin")
@@ -92,14 +90,33 @@ func installAction(pull bool) Action {
 		if err != nil {
 			return nil, err
 		}
+		var old dockerinstall.Plan
+		var running bool
+		if p.Replace != "" {
+			old, running, err = loadManaged(ctx, p.Replace)
+			if err != nil {
+				return nil, err
+			}
+			if err = preserve(&p, old); err != nil {
+				return nil, err
+			}
+			args, env, err = createArgs(p)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if pull {
-			if _, err := dockerCommand(ctx, "", "container", "inspect", "--format", "{{.Id}}", p.Name); err == nil {
+			if _, err := dockerCommand(ctx, "", "container", "inspect", "--format", "{{.Id}}", p.Name); err == nil && p.Replace == "" {
 				return nil, errors.New("Der Containername ist bereits vergeben.")
 			}
 			if _, err := dockerCommand(ctx, "", "pull", "--quiet", p.Image()); err != nil {
 				return nil, errors.New("Pull fehlgeschlagen. Image, Tag, Netzwerk und Docker-Hub-Limit prüfen.")
 			}
 			return true, nil
+		}
+		if p.Replace != "" && p.Digest == old.Digest {
+			args[len(args)-1] = "docker.io/" + p.Repo + "@" + p.Digest
+			return swapManaged(ctx, old, running, args, env)
 		}
 		refs, err := dockerCommand(ctx, "", "image", "inspect", "--format", "{{range .RepoDigests}}{{println .}}{{end}}", p.Image())
 		matched := false
@@ -114,6 +131,9 @@ func installAction(pull bool) Action {
 		}
 		// Der geprüfte Manifest-Digest verhindert einen Austausch des Tags zwischen Prüfung und Create.
 		args[len(args)-1] = "docker.io/" + p.Repo + "@" + p.Digest
+		if p.Replace != "" {
+			return swapManaged(ctx, old, running, args, env)
+		}
 		id, err := dockerCommand(ctx, env, args...)
 		if err != nil || !idPattern.MatchString(id) {
 			return nil, errors.New("Container konnte nicht angelegt werden. Namen, Mounts und Ressourcen prüfen.")
@@ -123,4 +143,55 @@ func installAction(pull bool) Action {
 		}
 		return true, nil
 	}}
+}
+
+func safeFolder(rel string) error {
+	if rel != "" && !dockerinstall.ValidFolder(rel) {
+		return errors.New("Ungültiger Ordnerpfad.")
+	}
+	dirs := []string{"/nexdata", filepath.Clean(dockerinstall.Root)}
+	for _, part := range strings.Split(rel, "/") {
+		dirs = append(dirs, filepath.Join(dirs[len(dirs)-1], part))
+	}
+	for _, dir := range dirs {
+		info, err := os.Lstat(dir)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil || !info.IsDir() {
+			return errors.New("Unzulässige Mount-Quelle.")
+		}
+	}
+	return nil
+}
+
+func folderAction(ctx context.Context, raw json.RawMessage) (any, error) {
+	var q struct{ Path string }
+	if json.Unmarshal(raw, &q) != nil || safeFolder(q.Path) != nil {
+		return nil, errors.New("Unzulässiger Ordnerpfad.")
+	}
+	names := []string{}
+	root, err := os.OpenRoot(dockerinstall.Root)
+	if errors.Is(err, os.ErrNotExist) {
+		return names, nil
+	}
+	if err != nil {
+		return nil, errors.New("Appdata ist nicht verfügbar.")
+	}
+	defer root.Close()
+	dir, err := root.Open(filepath.Clean(q.Path))
+	if err != nil {
+		return nil, errors.New("Ordner nicht verfügbar.")
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(1001)
+	if err != nil && !errors.Is(err, io.EOF) || len(entries) > 1000 {
+		return nil, errors.New("Ordner nicht lesbar oder zu groß. Pfad direkt eingeben.")
+	}
+	for _, e := range entries {
+		if e.IsDir() && dockerinstall.ValidFolder(filepath.Join(q.Path, e.Name())) {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
 }

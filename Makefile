@@ -1,7 +1,7 @@
-VERSION ?= 0.2.2~dockerui8
+VERSION ?= 0.2.2~dockerui9
 # Erste Version mit Docker-Hub-Assistent.
-DOCKER_MIN_WEB := 0.2.2~dockerui8
-DOCKER_MIN_BROKER := 0.2.2~dockerui8
+DOCKER_MIN_WEB := 0.2.2~dockerui9
+DOCKER_MIN_BROKER := 0.2.2~dockerui9
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>

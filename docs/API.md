@@ -191,3 +191,22 @@ Die Aktion `docker.install` protokolliert Name und Image, keine Variablenwerte.
 Der Broker prüft die feste Optionsliste für Pull und Erstellung erneut. Bei einem
 Startfehler kann ein angelegter Container zurückbleiben. Es gibt keine automatische
 Entfernung vorhandener Container oder Daten.
+
+### Verwaltung ab dockerui9
+
+Alle folgenden Pfade beginnen mit `/api/v1/system/docker` und erfordern wie die Installation ein aktives Plugin, `docker.read` und `docker.admin`.
+
+| Methode und Pfad | Inhalt |
+| --- | --- |
+| GET /managed | NexOS-Container mit ID, Name und Status, ohne Sicherungen und Zwischenstände |
+| GET /managed?id=… | `plan` und `running`. Variablen erscheinen mit leerem Wert und `keep: true`. |
+| GET /folders?path=… | Unterordner relativ zu /nexdata/appdata, ohne symbolische Links |
+| GET /templates | Eigene Vorlagen als Zuordnung von Name zu Plan |
+| POST /templates | `{name,plan}` speichert eine neue Vorlage, `{name,remove:true}` entfernt nur die eigene Vorlage. Die Werte der Variablen und die Container-ID werden verworfen. |
+| GET /catalog | Lokale App-Auswahl mit Image, Beschreibung, Portpaar, Volume-Ziel und erforderlichen Variablen |
+
+Bei POST /install identifiziert `replace` den bisherigen Container mit seiner vollständigen ID. Name, Repository und Tag bleiben fest. Bestehende Werte mit `keep: true` werden im Broker aus dem Original übernommen. Ohne keep ersetzt der übergebene Wert die bisherige Angabe. Fehlende Einträge fallen auf die Image-Vorgabe zurück. Bei identischem Digest verwendet NexOS das lokale Image. Für Updates vergleicht die Oberfläche den Digest mit GET /hub?repo=…&tag=… und übergibt nach Bestätigung den neuen Digest. Ein neuer Index kann auch nur andere Plattformen betreffen.
+
+Bind-Quellen unterstützen jetzt bis zu acht relative Pfadsegmente mit insgesamt höchstens 240 Zeichen. Neue Ordner entstehen durch Docker beim Erstellen. Verzeichnisse mit mehr als 1000 Einträgen bitte über die direkte Eingabe wählen.
+
+Der Ersatz wird vor dem Stopp vorbereitet. Der bisherige Container bleibt nach dem Wechsel mit deaktivierter Neustartrichtlinie unter nx-backup- und den ersten zwölf ID-Zeichen erhalten. Das belegt Speicher. Bei einem Fehler während des Wechsels versucht der Broker, den Ausgangszustand wiederherzustellen. Ein erfolgreicher Docker-Start garantiert keine spätere Anwendungsbereitschaft. Daten in eingebundenen Verzeichnissen und Volumes werden nicht gesichert oder zurückgesetzt.

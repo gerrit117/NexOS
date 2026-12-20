@@ -74,7 +74,35 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		writeError(w, 400, err.Error())
 		return
 	}
-	if err := checkPorts(r.Context(), p.Ports); err != nil {
+	ports := p.Ports
+	ops := []string{"docker.pull", "docker.create"}
+	action := "docker.install"
+	if p.Replace != "" {
+		var data struct{ Plan dockerinstall.Plan }
+		if err := s.cfg.Broker.Call(r.Context(), "docker.managed", sub.UserID, sub.Username, map[string]string{"id": p.Replace}, &data); err != nil {
+			writeError(w, 409, err.Error())
+			return
+		}
+		action = "docker.replace"
+		if data.Plan.Digest == p.Digest {
+			ops = ops[1:]
+		} else {
+			action = "docker.update"
+		}
+		ports = nil
+		for _, next := range p.Ports {
+			reused := false
+			for _, prev := range data.Plan.Ports {
+				if prev.Host == next.Host && prev.Protocol == next.Protocol {
+					reused = true
+				}
+			}
+			if !reused {
+				ports = append(ports, next)
+			}
+		}
+	}
+	if err := checkPorts(r.Context(), ports); err != nil {
 		writeError(w, 409, err.Error())
 		return
 	}
@@ -82,7 +110,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 	r.Body = http.NoBody
 	name := p.Name
 	audit := func(result string) {
-		s.audit(r.WithContext(context.Background()), sub, "docker.install", name, result, p.Image())
+		s.audit(r.WithContext(context.Background()), sub, action, name, result, p.Image())
 	}
 	audit("angefordert")
 	id, err := s.cfg.Jobs.SubmitFunc(r.Context(), dockerJob+name, sub.UserID, func(ctx context.Context, report jobs.Report) (err error) {
@@ -98,7 +126,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		}
 		defer s.dockerMu.Unlock()
 		c := *s.cfg.Broker
-		for _, op := range []string{"docker.pull", "docker.create"} {
+		for _, op := range ops {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -112,7 +140,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 			} else {
 				report(80, "Container erstellen und starten …")
 				c.Timeout = 50 * time.Second
-				if err := checkPorts(ctx, p.Ports); err != nil {
+				if err := checkPorts(ctx, ports); err != nil {
 					return err
 				}
 			}
@@ -124,7 +152,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 				return err
 			}
 		}
-		report(100, "Container gestartet")
+		report(100, "Konfiguration übernommen")
 		return nil
 	})
 	if err != nil {
@@ -133,4 +161,83 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		return
 	}
 	writeJSON(w, 202, map[string]int64{"id": id})
+}
+
+func (s *Server) handleDockerBrowse(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	if !s.dockerReady(sub) || s.cfg.Broker == nil {
+		writeError(w, 403, "Docker-Verwaltung nicht verfügbar.")
+		return
+	}
+	op := "docker.managed"
+	data := map[string]string{"id": r.URL.Query().Get("id")}
+	if strings.HasSuffix(r.URL.Path, "/folders") {
+		op = "docker.folders"
+		data = map[string]string{"path": r.URL.Query().Get("path")}
+	}
+	var result json.RawMessage
+	if err := s.cfg.Broker.Call(r.Context(), op, sub.UserID, sub.Username, data, &result); err != nil {
+		writeError(w, 409, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, result)
+}
+
+func templatePlan(p dockerinstall.Plan) ([]byte, error) {
+	p.Replace = ""
+	for i := range p.Env {
+		p.Env[i].Value = ""
+		p.Env[i].Keep = false
+	}
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(p)
+}
+
+func (s *Server) handleDockerTemplates(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	if !s.dockerReady(sub) {
+		writeError(w, 403, "Docker-Verwaltung nicht verfügbar.")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == "GET" {
+		data, err := s.cfg.Store.DockerTemplates(r.Context(), sub.UserID)
+		if err != nil {
+			writeError(w, 500, "Vorlagen nicht verfügbar.")
+			return
+		}
+		writeJSON(w, 200, data)
+		return
+	}
+	var q struct {
+		Name   string
+		Plan   *dockerinstall.Plan
+		Remove bool
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 48<<10))
+	d.DisallowUnknownFields()
+	if d.Decode(&q) != nil || d.Decode(new(any)) != io.EOF || strings.TrimSpace(q.Name) == "" || len(q.Name) > 120 || strings.ContainsAny(q.Name, "\r\n\x00") || (q.Plan == nil) != q.Remove {
+		writeError(w, 400, "Ungültige Vorlage.")
+		return
+	}
+	var err error
+	action := "docker.template.save"
+	if q.Remove {
+		action = "docker.template.remove"
+		err = s.cfg.Store.RemoveDockerTemplate(r.Context(), sub.UserID, q.Name)
+	} else {
+		data, e := templatePlan(*q.Plan)
+		if e != nil {
+			writeError(w, 400, e.Error())
+			return
+		}
+		err = s.cfg.Store.SaveDockerTemplate(r.Context(), sub.UserID, q.Name, data)
+	}
+	if err != nil {
+		writeError(w, 409, "Vorlagenname bereits vergeben oder Speicherung fehlgeschlagen.")
+		return
+	}
+	s.audit(r, sub, action, q.Name, "ok", "")
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }

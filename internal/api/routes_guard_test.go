@@ -41,6 +41,11 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/me/2fa/enable":  {kindAuthed, ""},
 	"POST /api/v1/me/2fa/disable": {kindAuthed, ""},
 
+	"GET /api/v1/system/docker/managed":      {kindPerm, "docker.admin"},
+	"GET /api/v1/system/docker/catalog":      {kindPerm, "docker.admin"},
+	"GET /api/v1/system/docker/templates":    {kindPerm, "docker.admin"},
+	"POST /api/v1/system/docker/templates":   {kindPerm, "docker.admin"},
+	"GET /api/v1/system/docker/folders":      {kindPerm, "docker.admin"},
 	"GET /api/v1/system/docker/hub":          {kindPerm, "docker.admin"},
 	"POST /api/v1/system/docker/install":     {kindPerm, "docker.admin"},
 	"GET /api/v1/system/docker/install/{id}": {kindPerm, "docker.admin"},

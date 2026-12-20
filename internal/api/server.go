@@ -92,6 +92,11 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
+	mux.Handle("GET /api/v1/system/docker/managed", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/catalog", s.perm("docker.admin", s.handleDockerCatalog))
+	mux.Handle("GET /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
+	mux.Handle("POST /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
+	mux.Handle("GET /api/v1/system/docker/folders", s.perm("docker.admin", s.handleDockerBrowse))
 	mux.Handle("GET /api/v1/system/docker/hub", s.perm("docker.admin", s.handleHub))
 	mux.Handle("POST /api/v1/system/docker/install", s.perm("docker.admin", s.handleDockerInstall))
 	mux.Handle("GET /api/v1/system/docker/install/{id}", s.perm("docker.admin", s.handleInstallProgress))

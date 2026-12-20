@@ -33,10 +33,12 @@ type Mount struct {
 	ReadOnly bool   `json:"readOnly"`
 }
 type Variable struct {
+	Keep  bool   `json:"keep,omitempty"`
 	Key   string `json:"key"`
 	Value string `json:"value"`
 }
 type Plan struct {
+	Replace string     `json:"replace,omitempty"`
 	Repo    string     `json:"repo"`
 	Tag     string     `json:"tag"`
 	Digest  string     `json:"digest"`
@@ -50,6 +52,17 @@ type Plan struct {
 	Memory  int        `json:"memory"`
 }
 
+func ValidFolder(s string) bool {
+	if len(s) > 240 || strings.Count(s, "/") > 7 {
+		return false
+	}
+	for _, part := range strings.Split(s, "/") {
+		if !nameRE.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
 func ValidRepo(s string) bool {
 	return len(s) <= 200 && repoRE.MatchString(s) && !strings.Contains(strings.SplitN(s, "/", 2)[0], ".")
 }
@@ -59,6 +72,12 @@ func (p Plan) Image() string    { return "docker.io/" + p.Repo + ":" + p.Tag }
 func (p Plan) Validate() error {
 	if !ValidRepo(p.Repo) || !ValidTag(p.Tag) || !ValidDigest(p.Digest) {
 		return errors.New("Bitte ein geprüftes Docker-Hub-Image wählen.")
+	}
+	if p.Replace != "" && !ValidDigest("sha256:"+p.Replace) {
+		return errors.New("Ungültige Container-ID.")
+	}
+	if strings.HasPrefix(p.Name, "nx-backup-") || strings.HasPrefix(p.Name, "nx-stage-") {
+		return errors.New("Reservierter Containername.")
 	}
 	if !nameRE.MatchString(p.Name) {
 		return errors.New("Ungültiger Containername. Erlaubt sind bis zu 63 Zeichen, beginnend mit Buchstabe oder Ziffer.")
@@ -82,7 +101,7 @@ func (p Plan) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, v := range p.Env {
-		if len(v.Key) > 128 || !envRE.MatchString(v.Key) || seen[v.Key] || strings.ContainsAny(v.Value, "\r\n\x00") {
+		if v.Keep && (p.Replace == "" || v.Value != "") || len(v.Key) > 128 || !envRE.MatchString(v.Key) || seen[v.Key] || strings.ContainsAny(v.Value, "\r\n\x00") {
 			return errors.New("Variablen brauchen eindeutige Namen und einzeilige Werte.")
 		}
 		seen[v.Key] = true
@@ -95,8 +114,8 @@ func (p Plan) Validate() error {
 		seen[key] = true
 	}
 	for _, v := range p.Mounts {
-		if v.Type != "bind" && v.Type != "volume" || !nameRE.MatchString(v.Source) {
-			return errors.New("Als Quelle einen einfachen Ordner- oder Volume-Namen angeben.")
+		if !(v.Type == "bind" && ValidFolder(v.Source) || v.Type == "volume" && nameRE.MatchString(v.Source)) {
+			return errors.New("Als Quelle einen relativen Ordnerpfad oder einen Volume-Namen angeben.")
 		}
 		if !targetRE.MatchString(v.Target) || v.Target != path.Clean(v.Target) || seen[v.Target] || strings.HasSuffix(v.Target, ".sock") {
 			return errors.New("Mount-Ziele müssen eindeutige absolute Verzeichnisse sein.")

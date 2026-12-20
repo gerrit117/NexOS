@@ -77,3 +77,70 @@ func TestWizardCreate(t *testing.T) {
 		t.Fatal("unbekanntes Feld akzeptiert")
 	}
 }
+
+func TestManagedSwap(t *testing.T) {
+	original := dockerCommand
+	t.Cleanup(func() { dockerCommand = original })
+	p := samplePlan()
+	p.Replace = strings.Repeat("b", 64)
+	candidate := strings.Repeat("c", 64)
+	args, env, _ := createArgs(p)
+	for _, fail := range []bool{false, true} {
+		calls := []string{}
+		dockerCommand = func(ctx context.Context, in string, a ...string) (string, error) {
+			calls = append(calls, strings.Join(a, " "))
+			if a[0] == "create" {
+				if a[3] != "nx-stage-"+p.Replace[:12] || in != env {
+					t.Fatal("Staging")
+				}
+				return candidate, nil
+			}
+			if a[0] == "start" && a[1] == candidate && fail {
+				return "", context.Canceled
+			}
+			if a[0] == "inspect" {
+				return "/nx-backup-test", nil
+			}
+			return "", nil
+		}
+		_, err := swapManaged(t.Context(), p, true, args, env)
+		if (err != nil) != fail || !strings.HasPrefix(calls[0], "create ") || !strings.Contains(calls[3], "nx-backup-") {
+			t.Fatal(calls, err)
+		}
+		if fail && (calls[len(calls)-1] != "start "+p.Replace || !strings.Contains(err.Error(), "wiederhergestellt")) {
+			t.Fatal(calls)
+		}
+	}
+}
+
+func TestManagedPrivacy(t *testing.T) {
+	original := dockerCommand
+	t.Cleanup(func() { dockerCommand = original })
+	p := samplePlan()
+	id := strings.Repeat("b", 64)
+	dockerCommand = func(ctx context.Context, in string, a ...string) (string, error) {
+		return `{"Id":"` + id + `","Name":"/web","State":{"Status":"running"},"Config":{"Image":"docker.io/library/nginx@` + p.Digest + `","Labels":{"nexos.managed":"true","nexos.tag":"alpine","nexos.overrides":"TZ"},"Env":["TZ=Europe/Berlin","OTHER=test"]},"HostConfig":{"NetworkMode":"bridge","RestartPolicy":{"Name":"no"},"PortBindings":{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"18081"}]}}}`, nil
+	}
+	out, err := managedAction(t.Context(), json.RawMessage(`{"id":"`+id+`"}`))
+	b, _ := json.Marshal(out)
+	if err != nil || strings.Contains(string(b), "Berlin") || strings.Contains(string(b), "OTHER") || !strings.Contains(string(b), `"keep":true`) {
+		t.Fatal(err, string(b))
+	}
+	next := samplePlan()
+	next.Env[0] = dockerinstall.Variable{Key: "TZ", Keep: true}
+	if preserve(&next, p) != nil || next.Env[0].Value != "Europe/Berlin" {
+		t.Fatal("Wert verloren")
+	}
+	next.Env[0] = dockerinstall.Variable{Key: "OTHER", Keep: true}
+	if preserve(&next, p) == nil {
+		t.Fatal("Unbekannte Variable")
+	}
+	for _, bad := range []string{"../etc", "abc/../../etc", "/var/run", "data//test", "abc/."} {
+		if dockerinstall.ValidFolder(bad) {
+			t.Fatal(bad)
+		}
+	}
+	if !dockerinstall.ValidFolder("webtest/site") {
+		t.Fatal("Unterordner")
+	}
+}

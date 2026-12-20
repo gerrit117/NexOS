@@ -6,7 +6,7 @@
 
   let { item, me, onlogout, settings = false }: { settings?: boolean; item: NavItem; me: Me; onlogout: () => void } = $props();
 
-  let wizard = $state(false);
+  let wizard = $state('');
   const manage = $derived(item.plugin === 'docker' && !item.state &&
     (me.isAdmin || (me.permissions.includes('docker.admin') && me.permissions.includes('docker.read'))));
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
@@ -50,14 +50,18 @@
 </script>
 
 {#if wizard && manage}
-  <DockerWizard {onlogout} close={() => wizard = false} />
+  <DockerWizard mode={wizard} {onlogout} close={() => wizard = ''} />
 {:else}
 <div class="titlebar">
   <div>
     <h1>{item.title}</h1>
   </div>
   {#if manage && !settings}
-    <button class="btn btn-primary" onclick={() => wizard = true}>+ Container hinzufügen</button>
+    <div class="actions">
+      <button class="btn" onclick={() => wizard = 'catalog'}>App-Katalog</button>
+      <button class="btn" onclick={() => wizard = 'manage'}>Container & Updates</button>
+      <button class="btn btn-primary" onclick={() => wizard = 'new'}>+ Container hinzufügen</button>
+    </div>
   {/if}
 </div>
 

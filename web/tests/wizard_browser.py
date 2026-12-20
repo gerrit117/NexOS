@@ -10,7 +10,16 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
+templates = {}
 sent = []
+cid='c'*64
+api['/system/docker/catalog']=[
+    dict(title=title,repo='library/'+repo,description=desc,icon=icon,tag=tag,host=host,container=port,target=target,keys=keys)
+    for title,repo,desc,icon,tag,host,port,target,keys in [
+    ('NGINX','nginx','Webserver für statische Seiten und Reverse Proxies.','web','alpine',8080,80,'/usr/share/nginx/html',[]),
+    ('Apache HTTP Server','httpd','Webserver für eigene HTML-Seiten.','web','2.4',8081,80,'/usr/local/apache2/htdocs',[]),
+    ('Redis','redis','Speicher für schnelle Datenzugriffe. Ohne Passwort nur lokal betreiben.','db','7-alpine',6379,6379,'/data',[]),
+    ('PostgreSQL','postgres','Relationale Datenbank. Passwort für die erste Einrichtung erforderlich.','db','17-alpine',5432,5432,'/var/lib/postgresql/data',['POSTGRES_PASSWORD'])]]
 errors = []
 
 def respond(route):
@@ -19,6 +28,21 @@ def respond(route):
     path = url.path
     if path.startswith('/api/v1/'):
         k = path[7:]
+        if k == '/system/docker/templates':
+            if req.method=='POST':
+                data=req.post_data_json
+                if data.get('remove'):
+                    templates.pop(data['name'])
+                else:
+                    templates[data['name']]=data['plan']
+            return route.fulfill(json=templates)
+        if k == '/system/docker/folders':
+            return route.fulfill(json=[] if parse_qs(url.query) else ['webtest','medien'])
+        if k == '/system/docker/managed':
+            if not url.query:
+                return route.fulfill(json=[dict(id=cid,name='nexos-webtest',state='running')])
+            p=dict(sent[0],digest='sha256:'+'b'*64,replace=cid,env=[dict(key='TZ',value='',keep=True)])
+            return route.fulfill(json=dict(plan=p,running=True))
         if k == '/system/docker/hub':
             q = parse_qs(url.query)
             if 'q' in q:
@@ -62,6 +86,12 @@ with sync_playwright() as pw:
     fill('Name','TZ')
     fill('Wert','Europe/Berlin')
     click('+ Mount')
+    click('Durchsuchen')
+    click('webtest ›')
+    page.get_by_text('/nexdata/appdata/webtest',exact=True).wait_for()
+    fill('Neuer Unterordner','site')
+    click('Ordner übernehmen')
+    assert page.get_by_label('Quelle',exact=True).input_value()=='webtest/site'
     fill('Quelle','webtest')
     fill('Pfad im Container','/data')
     page.get_by_label('Nur lesen').check()
@@ -74,10 +104,45 @@ with sync_playwright() as pw:
     click('Zurück')
     assert page.get_by_label('Host-Port').input_value()=='18081'
     click('Weiter zur Prüfung')
+    fill('Vorlagenname','Webserver')
+    click('Vorlage speichern')
+    page.get_by_text('Vorlage „Webserver“ gespeichert.').wait_for()
+    assert templates['Webserver']['env']==[dict(key='TZ',value='')]
     click('Image laden und starten')
     page.get_by_text('Container gestartet.',exact=False).wait_for()
     assert len(sent)==1 and sent[0]['mounts'][0]['readOnly'] and sent[0]['ports'][0]['host']==18081
     assert sent[0]['env']==[dict(key='TZ',value='Europe/Berlin')]
+    click('Zur Übersicht')
+    click('+ Container hinzufügen')
+    click('Übernehmen')
+    assert page.get_by_label('Wert',exact=True).input_value()==''
+    click('Abbrechen')
+    click('Container & Updates')
+    click('Bearbeiten')
+    page.get_by_text('Wert bleibt erhalten').wait_for()
+    click('Weiter zur Prüfung')
+    click('Änderungen übernehmen')
+    page.get_by_text('Änderungen übernommen.',exact=False).wait_for()
+    assert sent[-1]['replace']==cid and sent[-1]['env'][0]['keep']
+    click('Zur Übersicht')
+    click('Container & Updates')
+    click('Update prüfen')
+    click('Update vorbereiten')
+    click('Weiter zur Prüfung')
+    click('Update laden und übernehmen')
+    page.get_by_text('Änderungen übernommen.',exact=False).wait_for()
+    assert sent[-1]['digest']=='sha256:'+'a'*64
+    click('Zur Übersicht')
+    click('App-Katalog')
+    page.get_by_text('PostgreSQL',exact=True).wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=out/('katalog-'+title+'.png'),full_page=True)
+    fill('Apps suchen','postgres')
+    click('Einrichten')
+    assert page.get_by_label('Host-Port').input_value()=='5432'
+    assert page.get_by_label('Name',exact=True).input_value()=='POSTGRES_PASSWORD'
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')
