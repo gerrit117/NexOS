@@ -1,10 +1,19 @@
 <script lang="ts">
+  import LockStatus from '../lib/LockStatus.svelte';
   import ImportPreview from '../lib/ImportPreview.svelte';
   import { onMount } from 'svelte';
   import { api, ApiError } from '../lib/api';
   let { onunauthorized }: { onunauthorized:()=>void } = $props();
 
+  const states:Record<string,string>={passed:'OK',warning:'Warnung',failed:'Kritisch',unknown:'Unbekannt',unsupported:'Nicht unterstützt',standby:'Standby',stale:'Veraltet'};
+  const metrics=[
+    ['hours','Betriebsstunden'],['cycles','Einschaltvorgänge'],['reallocated','Neu zugewiesene Sektoren'],
+    ['pending','Schwebende Sektoren'],['offline','Nicht korrigierbare Sektoren'],['mediaErrors','Medienfehler'],
+    ['used','Verschleiß'],['spare','Verfügbare Reserve'],['critical','NVMe-Warnbits']
+  ] as const;
+  type Smart={state:string;at:string}&Partial<Record<typeof metrics[number][0],number>>;
   type Device = {
+    smart?:Smart;
     name:string; kname:string; kind:string; type:string; size:number; system:boolean;
     model:string; serial:string; tran:string; temperature:number|null; ro:boolean; rm:boolean;
     fstype:string; label:string; mountpoint:string; fsused:number|null; fsavail:number|null;
@@ -42,7 +51,7 @@
 </script>
 
 <div class="titlebar">
-  <div><h1>Speicher</h1><p class="muted">Nur Anzeige{#if data} · Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
+  <div><h1>Speicher</h1><p class="muted">{#if data}Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
   <div class="actions">
   {#if data&&!error}<button class="btn" disabled={busy} onclick={()=>preview=!preview}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
   <button class="btn" disabled={busy} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
@@ -54,9 +63,9 @@
   {#each data.warnings as warning}<div role="alert" class="warning">{warning}</div>{/each}
   <section class="summary" aria-label="Speicherübersicht">
     <div><span>Laufwerke</span><strong>{disks.length}</strong></div>
-    <div><span>Gerätegrößen gesamt</span><strong>{size(disks.reduce((n,d)=>n+d.size,0))}</strong></div>
+    <div><span>Rohkapazität</span><strong>{size(disks.reduce((n,d)=>n+d.size,0))}</strong></div>
     <div><span>Systemlaufwerke</span><strong>{disks.filter(d=>d.system).length}</strong></div>
-    <div><span>Erkannte ZFS-Pools</span><strong>{pools.length}</strong></div>
+    <div><span>ZFS-Pools</span><strong>{pools.length}</strong></div>
   </section>
   <section class="stack" aria-label="Datenträger">
     <div class="heading">
@@ -81,8 +90,14 @@
             {#each d.pools??[] as name}<span class="badge">ZFS · {name}</span>{/each}
             {#if d.rm}<span class="badge">Wechselmedium</span>{/if}
             {#if d.ro}<span class="badge">Schreibgeschützt</span>{/if}
-            {#if layers(d).some(n=>n.fstype==='crypto_LUKS'||n.type==='crypt')}<span class="badge">Verschlüsselt</span>{/if}
-            <span class="muted">{layers(d).filter(n=>n.type==='part').length} Partitionen</span>
+            {#each (data.candidates??[]).filter(c=>c.disk===d.kname&&c.layer==='LUKS') as c}
+              <LockStatus device={c.device} open={c.open}/>
+            {/each}
+            {#if d.smart}
+              <span class="badge" class:good={d.smart.state==='passed'} class:warn={d.smart.state==='warning'||d.smart.state==='stale'} class:bad={d.smart.state==='failed'}>SMART · {states[d.smart.state]??'Unbekannt'}</span>
+            {/if}
+            {#if d.temperature!=null}<span>{d.temperature} °C</span>{/if}
+            <span class="muted">{layers(d).filter(n=>n.type==='part').length} {layers(d).filter(n=>n.type==='part').length===1?'Partition':'Partitionen'}</span>
           </div>
           {#each volumes as n}
             <div>
@@ -91,14 +106,22 @@
               <small class="muted">{size(n.fsused)} belegt von {size(n.fssize)}</small>
             </div>
           {:else}
-            <div class="muted">{d.pools?.length?'Verfügbarer Speicher steht bei den ZFS-Datasets.':'Keine eingehängten Dateisysteme mit Belegungswerten erkannt.'}</div>
+            {#if !d.pools?.length&&!d.smart}<span class="muted">Belegung unbekannt</span>{/if}
           {/each}
           <details>
             <summary>Partitionen und Gerätedaten</summary>
             <dl>
               <dt>Seriennummer</dt><dd>{d.serial||'Nicht gemeldet'}</dd>
-              <dt>Temperatur</dt><dd>{d.temperature!=null?d.temperature+' °C':'Nicht gemeldet'}</dd>
-              <dt>SMART</dt><dd>Nicht ausgelesen</dd>
+              {#if !d.smart}<dt>SMART</dt><dd>Nicht verfügbar</dd>
+              {:else}
+                {#if d.smart.at&&!d.smart.at.startsWith('0001')}<dt>SMART-Abfrage</dt><dd>{new Date(d.smart.at).toLocaleString('de-DE')}</dd>{/if}
+                {#each metrics as [k,title]}
+                  {@const value=d.smart[k]}
+                  {#if value!=null}
+                    <dt>{title}</dt><dd class:flag={k==='used'?value>=100:!['hours','cycles','spare'].includes(k)&&value>0}>{value.toLocaleString('de-DE')}{k==='used'||k==='spare'?' %':''}</dd>
+                  {/if}
+                {/each}
+              {/if}
             </dl>
             {#each layers(d).filter(n=>n!==d||n.fstype||n.mountpoint) as n}
               <div class="line">
@@ -127,7 +150,7 @@
             <span>{size(ds.used)} belegt</span><span>{size(ds.avail)} verfügbar</span>
           </div>
         {:else}<p class="muted">Keine eingehängten Datasets sichtbar.</p>{/each}
-        {#if p.datasets.length>1}<small class="muted">Datasets teilen sich Speicher. Die verfügbaren Werte lassen sich nicht addieren.</small>{/if}
+        {#if p.datasets.length>1}<small class="muted">Gemeinsamer Speicherplatz · Werte nicht addieren.</small>{/if}
       </article>
     {:else}<p class="muted">Keine ZFS-Pools erkannt.</p>{/each}
   </section>
@@ -147,6 +170,7 @@
   article,.warning,.summary{overflow-wrap:anywhere}
   article{font-size:.9rem}
   h3{font-size:1.05rem;margin:0 0 3px}
+  .flag{color:var(--nx-amber);font-weight:650}
   .system{color:var(--nx-blue)}
   .warning{background:var(--nx-amberbg);color:var(--nx-amber);padding:14px;border-radius:10px}
   .badge{font-size:.8rem;white-space:normal}

@@ -12,32 +12,35 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gerrit117/nexos/internal/smart"
 )
 
 type Device struct {
-	Name        string   `json:"name"`
-	Kname       string   `json:"kname"`
-	Type        string   `json:"type"`
-	Tran        string   `json:"tran"`
-	Model       string   `json:"model"`
-	Serial      string   `json:"serial"`
-	Size        uint64   `json:"size"`
-	UUID        string   `json:"uuid,omitempty"`
-	Fstype      string   `json:"fstype"`
-	Label       string   `json:"label"`
-	Mountpoint  string   `json:"mountpoint"`
-	Mountpoints []string `json:"mountpoints,omitempty"`
-	Used        *uint64  `json:"fsused"`
-	Available   *uint64  `json:"fsavail"`
-	Total       *uint64  `json:"fssize"`
-	Rotating    *bool    `json:"rota"`
-	Removable   bool     `json:"rm"`
-	ReadOnly    bool     `json:"ro"`
-	Children    []Device `json:"children,omitempty"`
-	Kind        string   `json:"kind,omitempty"`
-	System      bool     `json:"system"`
-	Temperature *float64 `json:"temperature"`
-	Pools       []string `json:"pools,omitempty"`
+	SMART       *smart.Reading `json:"smart,omitempty"`
+	Name        string         `json:"name"`
+	Kname       string         `json:"kname"`
+	Type        string         `json:"type"`
+	Tran        string         `json:"tran"`
+	Model       string         `json:"model"`
+	Serial      string         `json:"serial"`
+	Size        uint64         `json:"size"`
+	UUID        string         `json:"uuid,omitempty"`
+	Fstype      string         `json:"fstype"`
+	Label       string         `json:"label"`
+	Mountpoint  string         `json:"mountpoint"`
+	Mountpoints []string       `json:"mountpoints,omitempty"`
+	Used        *uint64        `json:"fsused"`
+	Available   *uint64        `json:"fsavail"`
+	Total       *uint64        `json:"fssize"`
+	Rotating    *bool          `json:"rota"`
+	Removable   bool           `json:"rm"`
+	ReadOnly    bool           `json:"ro"`
+	Children    []Device       `json:"children,omitempty"`
+	Kind        string         `json:"kind,omitempty"`
+	System      bool           `json:"system"`
+	Temperature *float64       `json:"temperature"`
+	Pools       []string       `json:"pools,omitempty"`
 }
 type Dataset struct {
 	Source    string  `json:"source"`
@@ -212,8 +215,21 @@ func Read(ctx context.Context) (Inventory, error) {
 	if failed && len(inv.Pools) > 0 {
 		inv.Warnings = append(inv.Warnings, "Keine eingehängten ZFS-Datasets lesbar.")
 	}
+	snapshot := smart.Load()
 	for i := range inv.Disks {
-		inv.Disks[i].Temperature = temperature(inv.Disks[i].Kname)
+		d := &inv.Disks[i]
+		if smart.Driver(d.Kname, d.Tran) != "" {
+			d.SMART = snapshot.Lookup(d.Kname, smart.Sequence(d.Kname), inv.At)
+			if d.SMART == nil {
+				d.SMART = &smart.Reading{State: "unknown"}
+			}
+			if d.SMART.Temperature != nil {
+				c := float64(*d.SMART.Temperature)
+				d.Temperature = &c
+			}
+		} else if d.Kind != "Virtuell" {
+			d.Temperature = temperature(d.Kname)
+		}
 	}
 	return inv, nil
 }

@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~nas1
+VERSION ?= 0.2.2~nas2
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~dockerui13
 DOCKER_MIN_BROKER := 0.2.2~dockerui13
@@ -32,6 +32,7 @@ test:
 
 bin: ui
 	mkdir -p $(BUILD)
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath -o $(BUILD)/nexos-smart ./cmd/nexos-smart
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath \
 		-ldflags "-s -w -X main.version=$(VERSION)" \
 		-o $(BUILD)/nexos-web ./cmd/nexos-web
@@ -63,6 +64,9 @@ deb: test bin
 		> $(WEB)/DEBIAN/control
 	dpkg-deb --root-owner-group --build $(WEB) $(WEB).deb
 	# --- nexos-broker ---
+	install -D -m 0755 $(BUILD)/nexos-smart $(BROKER)/usr/bin/nexos-smart
+	install -D -m 0644 packaging/systemd/nexos-smart.service $(BROKER)/usr/lib/systemd/system/nexos-smart.service
+	install -D -m 0644 packaging/systemd/nexos-smart.timer $(BROKER)/usr/lib/systemd/system/nexos-smart.timer
 	install -D -m 0755 $(BUILD)/nexos-broker $(BROKER)/usr/bin/nexos-broker
 	install -D -m 0644 packaging/systemd/nexos-broker.socket $(BROKER)/usr/lib/systemd/system/nexos-broker.socket
 	install -D -m 0644 packaging/systemd/nexos-broker.service $(BROKER)/usr/lib/systemd/system/nexos-broker.service
@@ -73,7 +77,7 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: nexos-web (>= $(SPLIT)), systemd" \
+		"Depends: nexos-web (>= $(SPLIT)), systemd, smartmontools (>= 7.3)" \
 		"Replaces: nexos-web (<< $(SPLIT))" \
 		"Breaks: nexos-web (<< $(SPLIT))" \
 		"Section: admin" \

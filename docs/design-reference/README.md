@@ -22,3 +22,7 @@ Die Datei ist eigenständig verpackt. Externe Ressourcen können je nach enthalt
 ## Prüfung
 
 Die ausgelieferte HTML-Datei ist bytegleich mit dem bereitgestellten Export. Vorhandensein von CSP und Sandbox-iframe wurde statisch geprüft. Eine zusätzliche Browserprüfung wurde für diese Kopie nicht durchgeführt.
+
+## Texte und Statussymbole
+
+Bedienelemente kurz und konkret beschriften. Ein sichtbarer Zustand braucht keine zusätzliche Erklärung desselben Zustands. Technische Kennungen und selten benötigte Details gehören in die Detailansicht. Eindeutige Statussymbole erhalten einen zugänglichen Namen und eine Kurzinfo für Maus, Tastatur und Touch. Farbe allein genügt nicht. Risiken, fehlende Berechtigungen, veraltete Messwerte und Folgen einer Bestätigung bleiben direkt sichtbar.

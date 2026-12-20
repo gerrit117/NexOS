@@ -8,6 +8,7 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker
 - [x] nas1 · Speicherübersicht mit storage.read, Suche und Detailansicht auf nexos-dev. Zwei VirtIO-Laufwerke, Systemmarkierung, fünf Partitionen, ext4, Swap und ZFS mit drei eingehängten Datasets geprüft. Erkennung anderer Hardware ist noch nicht auf physischen Geräten abgenommen.
 - [ ] Lesende API und eigene Berechtigung. Datenträger, Modelle, Seriennummern, Kapazität, Anschluss, HDD/SSD, NVMe, USB und virtuelle Laufwerke unterscheiden.
 - [ ] Partitionen, Dateisysteme, Einhängepunkte, Belegung und verfügbaren Speicher anzeigen. Systemlaufwerke, verschlüsselte Schichten, bestehende Daten und Poolzugehörigkeit kennzeichnen. Unbekannte Werte und nicht zugeordnete Laufwerke niemals als leer einstufen.
+- [x] nas2 · SMART-Lesedienst, Zuordnung über diskseq, Anzeige und Tests mit simulierten SATA- und NVMe-Werten. VirtIO bleibt ohne SMART-Bewertung.
 - [ ] Temperaturen und SMART-Zustand einschließlich Warnungen auf realen Geräten prüfen. Fehlende Sensoren und durch die VM nicht durchgereichte Daten kenntlich machen.
 
 ### 1.2 · Speicherpools und Dateisysteme

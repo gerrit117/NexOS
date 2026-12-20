@@ -1,0 +1,10 @@
+[Unit]
+Description=NexOS SMART alle zehn Minuten
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=10min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

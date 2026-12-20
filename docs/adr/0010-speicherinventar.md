@@ -2,13 +2,17 @@
 
 Beschlossen für den ersten NAS-Schritt am 20. Dezember 2026. Ergänzt ADR 0004.
 
-Der Webdienst liest als nexos-web über fest vorgegebene Aufrufe von lsblk und findmnt. Die vorhandene Sandbox mit PrivateDevices bleibt aktiv. Temperaturwerte stammen aus zugeordneten hwmon-Sensoren, der ZFS-Zustand aus der lesbaren Kernelstatistik. Das Recht storage.read ist unabhängig von system.status.read, weil das Inventar auch Seriennummern und Einhängepunkte enthält. Eine manuelle Aktualisierung stößt eine neue Messung an.
+Der Webdienst liest als nexos-web über fest vorgegebene Aufrufe von lsblk und findmnt. Die vorhandene Sandbox mit PrivateDevices bleibt aktiv. Temperaturen stammen bei unterstützten Laufwerken aus der SMART-Abfrage, sonst aus verfügbaren hwmon-Sensoren. Die Kernelstatistik liefert den ZFS-Zustand. Das Recht storage.read ist unabhängig von system.status.read, weil das Inventar auch Seriennummern und Einhängepunkte enthält. Eine manuelle Aktualisierung liest das Inventar erneut und übernimmt die letzte SMART-Messung.
 
 Das Inventar verfolgt verschachtelte Geräte bis zum Root-Dateisystem und berücksichtigt Boot- und EFI-Mounts sowie ZFS-Root-Datasets. Eine fehlende Root-Zuordnung löst einen Hinweis aus. Die Systemmarkierung dient der Orientierung. Vor künftigen Schreiboperationen ist eine gesonderte Prüfung mit stabilen Gerätekennungen und erneuter Auflösung der gesamten Topologie erforderlich.
 
 ZFS-Signaturen können veraltet sein. Die Zuordnung über Namen ist nur ein Hinweis. Der aktuelle Mitgliedsstatus, die Redundanz und die nutzbare Poolkapazität benötigen in Schritt 1.2 eine getrennte Prüfung. Mount-Werte werden je Dataset angegeben. Snapshots und Reservierungen können zu Abweichungen von der Poolbelegung führen.
 
-SMART bleibt offen. Der Webdienst erhält keinen Rohzugriff auf Laufwerke. Ein separater, eng begrenzter Leseweg muss Schlafzustände berücksichtigen und auf passender Hardware getestet werden. Fehlende Werte dürfen keinen positiven Gesundheitsstatus erzeugen.
+Ab nas2 liest nexos-smart die Werte alle zehn Minuten. Die systemd-Unit läuft ohne Netzwerkzugriff mit eigener Gerätebeschränkung und CAP_SYS_RAWIO. Sie akzeptiert keine Argumente. Der Webdienst behält PrivateDevices und liest nur den aufbereiteten Stand unter /run/nexos-smart. Die Kernel-Gerätefolge diskseq wird vor und nach der Messung sowie bei der Zuordnung geprüft. Bei Abweichung verwirft NexOS die Messung. Nach 20 Minuten gilt sie als veraltet.
+
+Der Helfer verwendet smartctl ab Version 7.3. Für direkt angeschlossene ATA/SATA-Geräte wird der Typ SAT festgelegt und die Abfrage mit standby,3,5 bei Standby oder nicht unterstützter Energieabfrage abgebrochen. NVMe nutzt einen eigenen Abfragepfad. USB-Bridges, SAS, RAID-Controller und virtuelle Laufwerke werden übersprungen. Die Option zur Standby-Prüfung hat geräteabhängige Grenzen, siehe [smartctl-Handbuch](https://manpages.debian.org/trixie/smartmontools/smartctl.8.en.html). Das Debian-Paket bringt zusätzlich smartd mit. Dessen Einstellungen bleiben unverändert.
+
+Geräte mit positiven Fehlerzählern und NVMe-Verschleiß ab 100 Prozent erhalten einen Warnhinweis. Ein explizit fehlgeschlagener Gesundheitstest oder ein aktueller Schwellenfehler hat Vorrang. Unbekannte, unvollständige und alte Messungen ergeben kein OK. Die Abnahme mit echten SATA- und NVMe-Geräten, insbesondere Standby-Verhalten und Controllerzugriff, steht aus.
 
 Die Browserprüfung verwendet ein festes Inventar der Entwicklungs-VM mit zwei virtuellen Laufwerken ohne Seriennummern. Sie prüft auch den Wechsel von vorübergehender Nichterreichbarkeit zu verweigertem Zugriff.
 
