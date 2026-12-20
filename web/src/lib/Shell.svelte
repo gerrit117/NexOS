@@ -4,6 +4,7 @@
   import { notifications } from './notifications.svelte';
   import PluginHost from './PluginHost.svelte';
   import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
+  import Storage from '../pages/Storage.svelte';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
@@ -26,6 +27,7 @@
     (
       [
         { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
+        { id: 'storage', label: 'Speicher', show: can(me, PERM.storage) },
         { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
         { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
         { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
@@ -157,6 +159,8 @@
         <p class="muted" role="status">Lädt …</p>
       {:else if current.id === 'overview'}
         <Dashboard {me} onunauthorized={onlogout} />
+      {:else if current.id === 'storage'}
+        <Storage onunauthorized={onlogout} />
       {:else if current.id === 'jobs'}
         <Jobs {me} onunauthorized={onlogout} />
       {:else if current.id === 'notifications'}

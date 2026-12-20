@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~dockerui13
+VERSION ?= 0.2.2~nas1
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~dockerui13
 DOCKER_MIN_BROKER := 0.2.2~dockerui13
@@ -54,7 +54,7 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: adduser, systemd" \
+		"Depends: adduser, systemd, util-linux" \
 		"Recommends: restic" \
 		"Section: admin" \
 		"Priority: optional" \

@@ -5,11 +5,14 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
 ### 1.1 · Speicherübersicht und Datenträger
+- [x] nas1 · Speicherübersicht mit storage.read, Suche und Detailansicht auf nexos-dev. Zwei VirtIO-Laufwerke, Systemmarkierung, fünf Partitionen, ext4, Swap und ZFS mit drei eingehängten Datasets geprüft. Erkennung anderer Hardware ist noch nicht auf physischen Geräten abgenommen.
 - [ ] Lesende API und eigene Berechtigung. Datenträger, Modelle, Seriennummern, Kapazität, Anschluss, HDD/SSD, NVMe, USB und virtuelle Laufwerke unterscheiden.
 - [ ] Partitionen, Dateisysteme, Einhängepunkte, Belegung und verfügbaren Speicher anzeigen. Systemlaufwerke, verschlüsselte Schichten, bestehende Daten und Poolzugehörigkeit kennzeichnen. Unbekannte Werte und nicht zugeordnete Laufwerke niemals als leer einstufen.
 - [ ] Temperaturen und SMART-Zustand einschließlich Warnungen auf realen Geräten prüfen. Fehlende Sensoren und durch die VM nicht durchgereichte Daten kenntlich machen.
 
 ### 1.2 · Speicherpools und Dateisysteme
+- [x] nas1 · Rein lesende Vorprüfung für Unraid und andere ZFS-Systeme. Aktiven VM-Pool für die Auswahl gesperrt. Acht simulierte LUKS-Geräte im Browser geprüft. Kein Entsperren, Import oder Mounten.
+- [ ] Pflichtfall Unraid · Assistent mit Auswahl des Herkunftssystems und getrennten Pfaden für ZFS auf LUKS sowie direkt sichtbares ZFS. LUKS-Geräte über UUID identifizieren. Passphrase oder binäre Schlüsseldatei einmal anfordern, Laufwerke nacheinander öffnen und Einzelergebnisse anzeigen. Bei Fehlern anhalten. Nur ausgewählte Zuordnungen prüfen. Pool-GUID, vdevs und Vollständigkeit validieren. Vor einem schreibgeschützten Prüfimport ohne Mounts bestätigen lassen. Native ZFS-Schlüssel separat behandeln. Kein automatischer Zwangsimport, kein Upgrade, keine automatische Freigabe. Abnahme an isolierten Testmedien einschließlich fehlender und bereits offener Mitglieder, falschem Schlüssel, Abbruch, Systemlaufwerk und Namenskonflikt. Siehe ADR 0010.
 - [ ] ZFS, Btrfs, ext4, XFS, Einzellaufwerke, Verschlüsselung, Zustand, Redundanz und SSD/NVMe für Anwendungen abbilden. Physische Kapazität und nutzbaren Speicher auseinanderhalten.
 - [ ] Vorhandene Bestände einschließlich Unraid nach ADR 0004 erst erkennen und prüfen, dann gezielt importieren. Migration separat anbieten. Keine automatische Übernahme oder Pool-Upgrades.
 - [ ] Neue Pools mit Vorschau und Bestätigung auf Testmedien erstellen. System und vorhandene Daten schützen. ZFS-Datasets, Snapshots, Rollback und Replikation auf Testdaten prüfen.

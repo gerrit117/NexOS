@@ -249,3 +249,15 @@ Vorlagen des App-Katalogs stehen in [internal/api/catalog](../internal/api/catal
 GET und PUT /api/v1/system/docker/layout erfordern docker.read und das aktive Plugin. Die Ansicht gehört zum angemeldeten Benutzer. Die Antwort enthält revision, folders und cards. PUT übermittelt die vollständige Ansicht mit der zuletzt gelesenen Revision. Eine veraltete Revision ergibt 409. Ein Ordner enthält name, icon und closed. Die Karten sind nach technischem Docker-Namen indiziert und enthalten alias, icon, folder und tags. Ein leerer Ordnername an einer Karte bedeutet keine Zuordnung. Zulässig sind 128 Ordner, 2000 persönliche Karten und zwölf Tags je Karte. Symbole sind Text, keine URLs oder HTML.
 
 GET /api/v1/plugins/docker/networks kennzeichnet von NexOS verwaltete lokale Bridge-Netze mit managed. POST /api/v1/system/docker/network erfordert docker.admin und docker.read. Für create ist name mit dem Präfix nx- erforderlich. Für remove sind zusätzlich id (vollständig) und confirm (exakter Netzwerkname) erforderlich. Der Broker prüft Treiber, Geltungsbereich, Kennzeichen, ID und Belegung erneut. Fremde Netze bleiben schreibgeschützt. Im Installationsplan ist network entweder bridge, none oder der Name einer von NexOS angelegten Bridge. Die Wahl eines Netzes erzeugt keine Portbindung.
+
+## Lesende Speicherübersicht ab nas1
+
+GET /api/v1/storage erfordert storage.read oder Administratorrechte. Der Endpunkt hat keine Eingabeparameter und keine Schreibmethode. Die Antwort wird mit Cache-Control no-store ausgeliefert. Ohne Anmeldung gilt 401, ohne Berechtigung 403. Kann lsblk den Bestand nicht liefern, antwortet der Dienst mit 503.
+
+- at enthält den Messzeitpunkt in UTC. warnings enthält Hinweise auf unvollständige Erkennung.
+- disks enthält Laufwerke mit verschachtelten children, Typ, Anschluss, Gerätekennung, Modell, Seriennummer, system, ro, rm, pools und temperature in °C. size, fssize, fsused und fsavail sind Bytes. Unbekannte Messwerte bleiben null. Leere Texte sind fehlende Angaben.
+- pools enthält erkannte ZFS-Namen, state aus der Kernelstatistik, members anhand der Signatur und datasets mit source, target, used und avail. Nur eingehängte Datasets erscheinen. Die Werte für verfügbaren Platz dürfen nicht addiert werden.
+
+Ein Dateisystem ohne erkennbare Signatur kann weiterhin Daten enthalten. Ein Gerät ohne Systemmarkierung ist kein freigegebenes Installationsziel. Siehe ADR 0010.
+
+candidates enthält die lesende Vorauswahl für den Importassistenten. disk, device, size, layer, uuid, open, pool und blocked beschreiben das sichtbare Gerät. open betrifft die erkannte LUKS-Zuordnung. Bei geschlossenem LUKS bleibt pool leer. Eine leere Sperrbegründung erlaubt ausschließlich die Auswahl zur Vorprüfung. Ein Import- oder Schlüsselendpunkt existiert in nas1 nicht.

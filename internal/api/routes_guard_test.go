@@ -58,6 +58,7 @@ var routeGuards = map[string]routeGuard{
 	"GET /api/v1/system/docker/install/{id}": {kindPerm, "docker.admin"},
 	"GET /api/v1/system/docker":              {kindPerm, "docker.admin"},
 	"POST /api/v1/system/docker":             {kindPerm, "docker.admin"},
+	"GET /api/v1/storage":                    {kindPerm, rbac.StorageRead},
 	"GET /api/v1/system/status":              {kindPerm, rbac.SystemStatusRead},
 	"GET /api/v1/audit":                      {kindPerm, rbac.AuditRead},
 	"POST /api/v1/system/services/restart":   {kindPerm, rbac.SystemServicesManage},
@@ -116,7 +117,7 @@ var routeGuards = map[string]routeGuard{
 }
 
 var allPermissions = []string{
-	rbac.SystemStatusRead, rbac.AuditRead, rbac.SystemServicesManage, rbac.FritzboxRead,
+	rbac.StorageRead, rbac.SystemStatusRead, rbac.AuditRead, rbac.SystemServicesManage, rbac.FritzboxRead,
 	rbac.JobsRead, rbac.JobsManage, rbac.NotificationsRead, rbac.NotificationsManage,
 	rbac.PluginsRead, rbac.PluginsManage,
 }

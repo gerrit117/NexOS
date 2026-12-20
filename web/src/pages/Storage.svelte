@@ -1,0 +1,169 @@
+<script lang="ts">
+  import ImportPreview from '../lib/ImportPreview.svelte';
+  import { onMount } from 'svelte';
+  import { api, ApiError } from '../lib/api';
+  let { onunauthorized }: { onunauthorized:()=>void } = $props();
+
+  type Device = {
+    name:string; kname:string; kind:string; type:string; size:number; system:boolean;
+    model:string; serial:string; tran:string; temperature:number|null; ro:boolean; rm:boolean;
+    fstype:string; label:string; mountpoint:string; fsused:number|null; fsavail:number|null;
+    fssize:number|null; pools?:string[]; children?:Device[];
+  };
+  type Pool = { name:string; state:string; members:string[];
+    datasets:{source:string;target:string;used:number|null;avail:number|null}[] };
+  type Inventory = {candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
+  let preview=$state(false);
+  let data=$state<Inventory>(), busy=$state(false), error=$state(''), query=$state('');
+  const disks=$derived(data?.disks??[]);
+  const pools=$derived(data?.pools??[]);
+  const needle=$derived(query.trim().toLowerCase());
+  const shown=$derived(disks.filter(d=>!needle||[d.kind,d.tran,d.model,d.serial,...(d.pools??[]),
+    ...layers(d).flatMap(n=>[n.name,n.kname,n.label,n.fstype,n.mountpoint])].join(' ').toLowerCase().includes(needle)));
+  function layers(d:Device):Device[]{return [d,...(d.children??[]).flatMap(layers)]}
+  function size(v:number|null){
+    if(v==null)return '–';
+    const units=['B','KiB','MiB','GiB','TiB','PiB'];
+    let i=0;
+    while(v>=1024&&i<units.length-1){v/=1024;i++}
+    return v.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+units[i];
+  }
+  async function load(){
+    if(busy)return;
+    busy=true;error='';preview=false;
+    try{data=await api<Inventory>('GET','/storage')}
+    catch(e){
+      if(e instanceof ApiError&&e.status===401){onunauthorized();return}
+      if(e instanceof ApiError&&e.status===403)data=undefined;
+      error=e instanceof ApiError?e.message:'Speicherbestand nicht erreichbar.';
+    }finally{busy=false}
+  }
+  onMount(()=>{void load()});
+</script>
+
+<div class="titlebar">
+  <div><h1>Speicher</h1><p class="muted">Nur Anzeige{#if data} · Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
+  <div class="actions">
+  {#if data&&!error}<button class="btn" disabled={busy} onclick={()=>preview=!preview}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
+  <button class="btn" disabled={busy} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
+  </div>
+</div>
+{#if data&&preview}<ImportPreview candidates={data.candidates??[]} {size} close={()=>preview=false}/>{/if}
+{#if error}<div class="panel panelbody" role="alert">{error} {data?'Letzter gelesener Stand wird angezeigt.':''}</div>{/if}
+{#if data}
+  {#each data.warnings as warning}<div role="alert" class="warning">{warning}</div>{/each}
+  <section class="summary" aria-label="Speicherübersicht">
+    <div><span>Laufwerke</span><strong>{disks.length}</strong></div>
+    <div><span>Gerätegrößen gesamt</span><strong>{size(disks.reduce((n,d)=>n+d.size,0))}</strong></div>
+    <div><span>Systemlaufwerke</span><strong>{disks.filter(d=>d.system).length}</strong></div>
+    <div><span>Erkannte ZFS-Pools</span><strong>{pools.length}</strong></div>
+  </section>
+  <section class="stack" aria-label="Datenträger">
+    <div class="heading">
+      <h2>Datenträger</h2>
+      <input type="search" class="input" placeholder="Modell, Seriennummer oder Pool" aria-label="Datenträger suchen" bind:value={query}/>
+    </div>
+    <div class="drives">
+      {#each shown as d (d.kname)}
+        {@const volumes=layers(d).filter(n=>n.mountpoint&&n.fssize!=null)}
+        <article class="panel panelbody">
+          <div class="heading">
+            <div class="identity">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 14 5 5h14l3 9v5H2zM2 14h20M5 16.5h2m2 0h2"/></svg>
+              <div><h3>{d.model||'/dev/'+d.kname}</h3>
+                <span class="muted">{d.model?'/dev/'+d.kname+' · ':''}{d.kind}{d.tran&&d.tran.toLowerCase()!==d.kind.toLowerCase()?' · '+d.tran.toUpperCase():''}</span>
+              </div>
+            </div>
+            <strong>{size(d.size)}</strong>
+          </div>
+          <div class="actions">
+            {#if d.system}<span class="badge system">Systemlaufwerk</span>{/if}
+            {#each d.pools??[] as name}<span class="badge">ZFS · {name}</span>{/each}
+            {#if d.rm}<span class="badge">Wechselmedium</span>{/if}
+            {#if d.ro}<span class="badge">Schreibgeschützt</span>{/if}
+            {#if layers(d).some(n=>n.fstype==='crypto_LUKS'||n.type==='crypt')}<span class="badge">Verschlüsselt</span>{/if}
+            <span class="muted">{layers(d).filter(n=>n.type==='part').length} Partitionen</span>
+          </div>
+          {#each volumes as n}
+            <div>
+              <div class="heading"><b>{n.mountpoint} · {n.fstype}</b><span>{size(n.fsavail)} verfügbar</span></div>
+              {#if n.fsused!=null&&n.fssize}<progress aria-label={'Belegung '+n.name} value={n.fsused} max={n.fssize}></progress>{/if}
+              <small class="muted">{size(n.fsused)} belegt von {size(n.fssize)}</small>
+            </div>
+          {:else}
+            <div class="muted">{d.pools?.length?'Verfügbarer Speicher steht bei den ZFS-Datasets.':'Keine eingehängten Dateisysteme mit Belegungswerten erkannt.'}</div>
+          {/each}
+          <details>
+            <summary>Partitionen und Gerätedaten</summary>
+            <dl>
+              <dt>Seriennummer</dt><dd>{d.serial||'Nicht gemeldet'}</dd>
+              <dt>Temperatur</dt><dd>{d.temperature!=null?d.temperature+' °C':'Nicht gemeldet'}</dd>
+              <dt>SMART</dt><dd>Nicht ausgelesen</dd>
+            </dl>
+            {#each layers(d).filter(n=>n!==d||n.fstype||n.mountpoint) as n}
+              <div class="line">
+                <div><b>{n.name}</b> · {n.fstype||n.type}{n.label?' · '+n.label:''}
+                  {#if n.mountpoint}<div class="muted">{n.mountpoint}</div>{/if}
+                </div>
+                <span>{size(n.size)}</span>
+              </div>
+            {:else}<p class="muted">Keine Signatur erkannt. Vorhandene Daten sind möglich.</p>{/each}
+          </details>
+        </article>
+      {:else}<p class="muted">{needle?'Keine passenden Laufwerke.':'Keine Laufwerke erkannt.'}</p>{/each}
+    </div>
+  </section>
+  <section class="stack" aria-label="ZFS-Pools">
+    <h2>ZFS-Pools</h2>
+    {#each pools as p (p.name)}
+      <article class="panel panelbody">
+        <div class="heading">
+          <div class="actions"><h3>{p.name}</h3><span class="badge" class:good={p.state==='ONLINE'} class:warn={p.state!=='ONLINE'}>{p.state||'Status unbekannt'}</span></div>
+          <span class="muted">{p.members.length?'ZFS-Signatur auf '+p.members.join(', '):'Keine Laufwerke zugeordnet'}</span>
+        </div>
+        {#each p.datasets as ds}
+          <div class="line dataset">
+            <div><b>{ds.source}</b><div class="muted">{ds.target}</div></div>
+            <span>{size(ds.used)} belegt</span><span>{size(ds.avail)} verfügbar</span>
+          </div>
+        {:else}<p class="muted">Keine eingehängten Datasets sichtbar.</p>{/each}
+        {#if p.datasets.length>1}<small class="muted">Datasets teilen sich Speicher. Die verfügbaren Werte lassen sich nicht addieren.</small>{/if}
+      </article>
+    {:else}<p class="muted">Keine ZFS-Pools erkannt.</p>{/each}
+  </section>
+{/if}
+
+<style>
+  .stack,.drives,.summary{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+  .drives{grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));align-items:start}
+  .summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--nx-line);border:1px solid var(--nx-line);border-radius:var(--nx-radius);overflow:hidden}
+  .summary div{display:grid;gap:6px;padding:var(--nx-pad);background:var(--nx-panel);align-content:space-between}
+  .summary span{color:var(--nx-muted);font-size:.84rem}
+  .summary strong{font-size:1.4rem;letter-spacing:-.03em}
+  .heading,.identity,.line{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+  .identity{justify-content:flex-start;flex-wrap:nowrap;min-width:0}
+  svg{width:42px;height:42px;flex:none;padding:9px;color:var(--nx-accent);background:var(--nx-soft);border-radius:10px}
+  .input{width:min(100%,285px)}
+  article,.warning,.summary{overflow-wrap:anywhere}
+  article{font-size:.9rem}
+  h3{font-size:1.05rem;margin:0 0 3px}
+  .system{color:var(--nx-blue)}
+  .warning{background:var(--nx-amberbg);color:var(--nx-amber);padding:14px;border-radius:10px}
+  .badge{font-size:.8rem;white-space:normal}
+  progress{accent-color:var(--nx-accent);width:100%;height:10px;margin:6px 0}
+  details,.line{border-top:1px solid var(--nx-line);padding-top:12px}
+  summary{cursor:pointer;color:var(--nx-accent);font-weight:550;padding:4px 0}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px}
+  dd{margin:0;text-align:right}
+  dt{color:var(--nx-muted)}
+  details .line{margin-top:10px}
+  .dataset{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(155px,22%))}
+  .dataset span{text-align:right}
+  @media(max-width:750px){
+    .summary{grid-template-columns:1fr 1fr}
+    .summary div{padding:12px}
+    .dataset{grid-template-columns:1fr 1fr}
+    .dataset div{grid-column:span 2}
+    .dataset span{text-align:left}
+  }
+</style>

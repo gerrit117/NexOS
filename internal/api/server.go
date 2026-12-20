@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/me/2fa/enable", s.authed(s.handle2FAEnable))
 	mux.Handle("POST /api/v1/me/2fa/disable", s.authed(s.handle2FADisable))
 
+	mux.Handle("GET /api/v1/storage", s.perm(rbac.StorageRead, s.handleStorage))
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
 	mux.Handle("GET /api/v1/system/docker/managed", s.perm("docker.admin", s.handleDockerBrowse))

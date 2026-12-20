@@ -16,6 +16,7 @@ type Perm struct {
 }
 
 const (
+	StorageRead          = "storage.read"
 	SystemStatusRead     = "system.status.read"
 	AuditRead            = "audit.read"
 	SystemServicesManage = "system.services.manage"
@@ -31,6 +32,7 @@ const (
 // All listet alle Rechte des Kerns. Plugins ergänzen eigene Rechte zur Laufzeit
 // (SetPlugin); die Liste der Kernrechte selbst ändert sich dadurch nie.
 var All = []Perm{
+	{StorageRead, "Speicher ansehen", "Laufwerke, Seriennummern, Partitionen, Einhängepunkte und Poolstatus lesen."},
 	{SystemStatusRead, "Systemstatus ansehen", "CPU, Arbeitsspeicher, Speicherplatz und Laufzeit des Servers sehen."},
 	{AuditRead, "Protokoll ansehen", "Sehen, wer sich wann angemeldet und was geändert hat."},
 	{SystemServicesManage, "NexOS-Dienste neu starten", "Die NexOS-eigenen Dienste neu starten. Die Weboberfläche ist dabei kurz nicht erreichbar."},
