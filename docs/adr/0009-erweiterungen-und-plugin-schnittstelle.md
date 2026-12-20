@@ -280,3 +280,9 @@ Die lesende Plugin-API liefert nur die Verwaltungskennzeichen und die WebUI-Port
 Das Sicherungsformat nx-backup-<ID-Präfix>-<Regel>-<Name> bewahrt die Zuordnung und Neustartregel auch nach einem Neustart von NexOS. Die Kennzeichen n, a, u und f stehen für no, always, unless-stopped und on-failure. Die Wiederherstellung archiviert eine vorhandene verwaltete Instanz und übernimmt ihren Laufzustand. Beim alten Format ohne Zuordnung wird nur ein freier Name zugelassen. Ein fehlgeschlagener Wechsel löst einen Wiederherstellungsversuch aus. Es gibt weiterhin keine getrennte Kopie von Volume-Inhalten.
 
 App-Symbole sind lokal im Plugin integriert. WebUI-Links werden ausschließlich aus veröffentlichten TCP-Ports und dem NexOS-Host erzeugt. Die Auswahl ist im Installationsplan und in Vorlagen verfügbar.
+
+## Nachtrag – Image-Prüfungen und Katalog ab dockerui12
+
+Manuelle Einzel- und Gesamtprüfungen in der Docker-Übersicht und der Containerliste teilen sich einen Prüfprozess mit dem serverseitigen Zeitplan. Standardmäßig prüft der Dienst täglich um 04:00 Uhr Serverzeit. Bei Prüffehlern ist ein zweiter Versuch nach frühestens zwei Minuten vorgesehen. Er verwendet die lesende Plugin-Schnittstelle für den Bestand und Docker Hub für öffentliche Image-Metadaten. Übertragen werden Repository und Tag. Der Dienst lädt keine Image-Schichten und führt keine Installation aus. Konfiguration, Ergebnisse und letzter automatischer Lauf liegen in SQLite. Die Meldungszentrale führt pro Container einen Hinweis, solange ein neuer Stand bekannt ist.
+
+Der öffentliche Katalog wird aus geprüften JSON-Dateien unter internal/api/catalog im Codezweig gebaut. Beiträge können als Pull Request eingereicht werden. Das NAS benötigt weder GitHub-Zugangsdaten noch eine Verbindung zu GitHub. Eine Vorlage füllt nur Felder des regulären Assistenten aus. Eigene Vorlagen liegen weiterhin pro Benutzer in SQLite. Die freie Installation per Docker Hub bleibt separat verfügbar.
