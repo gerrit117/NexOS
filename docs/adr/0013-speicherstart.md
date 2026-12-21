@@ -13,3 +13,11 @@ NexOS hängt registrierte Ordner ein. Der SMB-Dienst erzeugt seine Konfiguration
 ## Grenzen
 
 Die Anzeige berücksichtigt bekannte verwaltete Container bei aktivem Docker. Bei abgeschaltetem Docker ist die Zuordnung unvollständig. Kein automatischer Stopp bei laufendem Betrieb und nachträglichem Geräteverlust. Ein späterer Aushängedialog muss die Abhängigkeiten erneut prüfen. Für die spätere Archivfunktion müssen auch Schreibaufträge bei fehlendem Ziel blockieren.
+
+## Abnahme auf nexos-dev am 21. Dezember 2026
+
+Vier neue Datei-VDEVs, zwei verschlüsselte Spiegel und ein lokaler Testordner. Die Pools wurden vor dem Neustart sauber exportiert. Ein temporärer Dienst stellte die Dateipools mit festgelegten GUIDs gesperrt bereit. Damit wurden weder die Erkennung physischer Geräte noch der Shutdown-Export oder LUKS und SMB beim Booten abgenommen.
+
+Beim angeforderten Neustart blieb das alte System während der Konsolenausgabe hängen. Das Kernelprotokoll zeigt PID 1 in do_con_write, fbcon_switch und drm_modeset_lock sowie QXL-Fehler bei der VRAM-Zuteilung. Nach einem freigegebenen Reset war die Boot-ID neu. Der genaue Auslöser des Grafikfehlers ist offen. Nächster VM-Test mit alternativer virtueller Grafik und regulärem Neustart nach Freigabe.
+
+Der Pool mit hinterlegtem Schlüssel war automatisch verfügbar. Die zweite Freigabe blieb ausgehängt, der Startzeitpunkt des Testcontainers unverändert. Die falsche Passphrase wurde abgelehnt. Mit richtiger Passphrase wurde der Ordner eingehängt. Ein expliziter Lauf des Wiederaufnahmedienstes startete den Container, der seine Prüfdatei lesen konnte. Alle temporären Ressourcen entfernt. nexdata ONLINE, beide bisherigen Webcontainer und NexOS per HTTP geprüft, Sicherungscontainer weiterhin gestoppt.

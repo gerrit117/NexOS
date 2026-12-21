@@ -6,11 +6,11 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ### Stand nas6 und nächste Schritte
 
-Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Die Abnahme des VM-Neustarts ist noch offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
+Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Nach dem einmaligen Reset der VM wurden automatische und manuelle ZFS-Entsperrung und Containerstart geprüft. Ein regulärer Neustart bleibt wegen einer Blockade der QXL-Konsole beim Herunterfahren offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
 1. Neustart und Entsperrung mit Abhängigkeitsprüfung für Datasets, SMB, Container und spätere Bibliotheken. Bei fehlendem Speicher Starts und schreibende Abgleiche blockieren. Betroffene Dienste vor dem Aushängen auflisten.
 2. Snapshot-Zeitpläne, Aufbewahrung, Wiederherstellungsprobe, Scrubs und Warnungen.
-3. Dateimanager für große Transfers und Aufträge zwischen Freigaben ausbauen. Wiederaufnahme und Zielprüfung für das spätere Archiv wiederverwenden.
+3. Dateimanager für große Transfers und Aufträge zwischen Freigaben ausbauen. Wiederaufnahme und Zielprüfung für den späteren [Downloadmanager](ERWEITERUNGEN.md#integrierter-downloadmanager--nach-der-transferverwaltung) und das Archiv wiederverwenden.
 4. Bestehende Docker-Vormerkungen abarbeiten. Die ISO-Planung bleibt bestehen.
 
 Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erweiterungen](ERWEITERUNGEN.md). Die Spielebibliothek ist kein Blocker für die laufenden Arbeiten.
@@ -27,7 +27,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [x] nas1 · Rein lesende Vorprüfung für Unraid und andere ZFS-Systeme. Aktiven VM-Pool für die Auswahl gesperrt. Acht simulierte LUKS-Geräte im Browser geprüft. Kein Entsperren, Import oder Mounten.
 - [x] nas3 · Poolkapazität und Gruppen, Suche und temporärer Prüfimport mit separater Bestätigung. Acht virtuelle LUKS2-Geräte auf nexos-dev, zwei RAIDZ1-Gruppen, Tests mit falschem Schlüssel und fehlendem Mitglied. Siehe ADR 0010.
 - [x] nas4 · Pooldetails mit Gruppen, Laufwerken, Temperaturzuordnung, Fehlerzählern und Dataset-Übersicht. Leseabfrage auf nexos-dev und responsive Darstellung mit Beispieldaten geprüft.
-- [ ] nas4 · Übernahme, native Entsperrung, RAID-Assistent, Dataset-Einstellungen und Snapshots implementiert. Die isolierten Schreibtests sind in nas5 erfolgt. Ein vollständiger Neustarttest steht aus. Siehe [ADR 0011](adr/0011-speicherverwaltung.md).
+- [ ] nas4 · Übernahme, native Entsperrung, RAID-Assistent, Dataset-Einstellungen und Snapshots implementiert. Die isolierten Schreibtests sind in nas5 erfolgt. Ein regulärer Neustart ohne Reset steht aus. Siehe [ADR 0011](adr/0011-speicherverwaltung.md).
 - [ ] Pflichtfall Unraid · Assistent mit Auswahl des Herkunftssystems und getrennten Pfaden für ZFS auf LUKS sowie direkt sichtbares ZFS. LUKS-Geräte über UUID identifizieren. Passphrase oder binäre Schlüsseldatei einmal pro Phase anfordern, Laufwerke nacheinander öffnen und Einzelergebnisse anzeigen. Bei Fehlern anhalten. Nur ausgewählte Zuordnungen prüfen. Pool-GUID, vdevs und Vollständigkeit validieren. Vor einem schreibgeschützten Prüfimport ohne Mounts bestätigen lassen. Native ZFS-Schlüssel separat behandeln. Kein automatischer Zwangsimport, kein Upgrade, keine automatische Freigabe. Abnahme an isolierten Testmedien einschließlich fehlender und bereits offener Mitglieder, falschem Schlüssel, Abbruch, Systemlaufwerk und Namenskonflikt. Siehe ADR 0010.
 - [ ] ZFS, Btrfs, ext4, XFS, Einzellaufwerke, Verschlüsselung, Zustand, Redundanz und SSD/NVMe für Anwendungen abbilden. Physische Kapazität und nutzbaren Speicher auseinanderhalten.
 - [ ] Vorhandene Bestände einschließlich Unraid nach ADR 0004 erst erkennen und prüfen, dann gezielt importieren. Migration separat anbieten. Keine automatische Übernahme oder Pool-Upgrades.

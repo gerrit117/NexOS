@@ -76,12 +76,24 @@ Die Leitfrage lautet „Welche meiner Dateien gibt es nur einmal, und wann habe 
 - [ ] Treiber und Firmware nach Hersteller, Modell und Hardware-Revision trennen. Zu einer Installation passende Treiber und Handbücher exportieren. ISO-Auswahl für KVM und später für die Installationsbibliothek wiederverwenden.
 - [ ] Testfall für Aktualisierungen für verschiedene Formate, etwa ein Linux-ISO, ein Anwendungspaket und eine Firmwaredatei. Pro Produkt zwei Versionen, einen fehlerhaften Download und eine angeheftete ältere Ausgabe prüfen. Die ältere Ausgabe bleibt unverändert. Ein fehlerhaftes Update darf die letzte geprüfte Ausgabe nicht verdrängen.
 
+## Integrierter Downloadmanager · nach der Transferverwaltung
+
+Eine gemeinsame Oberfläche für Links, NZB-Dateien, Torrents und Archivfunde. Der Dateimanager stellt die dauerhafte Warteschlange und die Zielprüfung bereit. Das Softwarearchiv übergibt ausgewählte Dateien mit Quelle und Prüfsummen an den Downloadmanager und übernimmt geprüfte Ergebnisse in den Katalog.
+
+1. **Grundfunktionen und Direktdownloads** · Links sammeln, Verfügbarkeit und Größe prüfen, Pakete bilden, Dubletten erkennen. Priorität, Zeitfenster, Bandbreite, Kategorien, Zielordner und Verlauf pro Nutzer. Unterbrochene Aufträge nach Möglichkeit fortsetzen. Ziel anhand seiner ID prüfen, bei gesperrtem Speicher warten und niemals in den leeren Mountpfad schreiben.
+2. **One-Click-Hoster** · Erweiterbare Anbindung pro Anbieter, mehrere Konten, Kontingente, Wartezeiten und parallele Verbindungen. Rückfragen und Captchas dem Nutzer vorlegen. Zuerst einen Anbieter vollständig testen.
+3. **Usenet** · NZB-Import und überwachte Ordner, NNTP über TLS, priorisierte Server und Ersatzserver, PAR2-Prüfung und Reparatur, mehrteilige Archive entpacken.
+4. **BitTorrent** · Magnetlinks und Torrent-Dateien, Dateiauswahl, getrennte Up- und Downloadlimits, Seeding nach Zeit oder Verhältnis und manuelles Beenden. Vor dem Start auf den Upload hinweisen.
+5. **Gemeinsamer Abschluss** · Speicherplatz für Download und Entpacken berücksichtigen. Prüfen und in einem begrenzten Arbeitsverzeichnis entpacken, erst vollständige Ergebnisse ans Ziel übergeben. Keine automatische Ausführung. Geheimnisse pro Nutzer trennen und aus Verlauf und Protokollen heraushalten.
+
+Erste Abnahme mit einem unterbrochenen Direktdownload auf einem gesperrten Dataset. Nach Freigabe am richtigen Ziel fortsetzen, Prüfsumme vergleichen und genau einen Katalogeintrag erzeugen.
+
 ### Internet Archive als optionale Quelle
 
 - [ ] Direkt in NexOS [suchen](https://archive.org/developers/internetarchive/cli.html) oder einen archive.org-Link einfügen. Nach Sammlung, Jahr und Dateiformat filtern. Suchaufträge für seltene Betas speichern und neue Treffer melden.
 - [ ] [Metadaten und Dateiliste](https://archive.org/developers/md-read.html) vor dem Download anzeigen. Einzelne Dateien oder ganze Einträge auswählen. Quelle, Kennung, Dateiname, Abrufdatum und verfügbare Prüfsummen festhalten. Community-Funde separat kennzeichnen und nie für automatische Herstellerupdates verwenden.
 - [ ] Öffentliche Suche ohne Konto. Optionale [Kontoanbindung](https://archive.org/developers/tutorial-get-ia-credentials.html) für berechtigte Abrufe. Anmeldeverfahren vor Umsetzung prüfen, Sitzungen pro Nutzer trennen und widerrufbar machen. Keine Zugangsdaten in Katalog oder Protokoll.
-- [ ] Direktdownload als Standard. [BitTorrent](https://help.archive.org/help/archive-bittorrents/) nur bei verfügbarem Torrent und bewusster Auswahl mit Hinweis auf Upload. Dateiauswahl vor dem Start, Bandbreitenlimit und Seeding-Regeln. Bei veraltetem Torrent Direktdownload anbieten. Gemeinsame Transferwarteschlange und Zielprüfung des Dateimanagers nutzen.
+- [ ] Direktdownload als Standard. [BitTorrent](https://help.archive.org/help/archive-bittorrents/) nur bei verfügbarem Torrent und bewusster Auswahl mit Hinweis auf Upload. Dateiauswahl vor dem Start, Bandbreitenlimit und Seeding-Regeln. Bei veraltetem Torrent Direktdownload anbieten. Die Auswahl direkt an den integrierten Downloadmanager übergeben.
 
 ## Weitere Ideen nach persönlichem Nutzen
 
