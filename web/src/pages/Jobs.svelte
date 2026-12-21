@@ -94,7 +94,7 @@
             {@const s = JOB_STATE[j.state] ?? { label: j.state, badge: '' }}
             <tr>
               <td>
-                {j.kind}
+                {j.kind==='files.copy'?'Datei kopieren':j.kind}
                 {#if j.message}<div class="tiny muted">{j.message}</div>{/if}
                 {#if j.error}<div class="tiny job-err">{j.error}</div>{/if}
               </td>

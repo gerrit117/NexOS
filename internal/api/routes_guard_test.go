@@ -59,6 +59,7 @@ var routeGuards = map[string]routeGuard{
 	"GET /api/v1/system/docker/install/{id}": {kindPerm, "docker.admin"},
 	"GET /api/v1/system/docker":              {kindPerm, "docker.admin"},
 	"POST /api/v1/system/docker":             {kindPerm, "docker.admin"},
+	"POST /api/v1/storage/transfers":         {kindAdmin, ""},
 	"POST /api/v1/storage/files":             {kindAdmin, ""},
 	"POST /api/v1/storage/manage":            {kindAdmin, ""},
 	"GET /api/v1/storage/options":            {kindAdmin, ""},

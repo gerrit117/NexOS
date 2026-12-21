@@ -4,6 +4,8 @@ Diese Seite beschreibt die Schnittstellen des Plugin-Kerns (ADR 0009, Phase 3a-1
 OpenAPI-Datei im Projekt; diese Seite ist die Beschreibung, bis eine solche Datei eingeführt wird.
 Alle Pfade verlangen eine Anmeldung (Sitzungs-Cookie). Ohne Sitzung antwortet der Kern mit 401.
 
+Die geplanten Agentenschnittstellen und der optionale MCP-Zugang sind im [NexAI-Plan](NEXAI.md) beschrieben. Die dort vorgeschlagenen Pfade sind noch nicht verfügbar.
+
 ## GET /api/v1/navigation
 
 Listet die Navigationseinträge der installierten Plugins, die der angemeldete Benutzer sehen darf. Die
@@ -291,6 +293,16 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 - folder und share verwenden folder mit name, description, icon und docker. share ordnet ein vorhandenes Unter-Dataset zu. unshare entfernt die Zuordnung. SMB und Docker werden dadurch nicht aktiviert.
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
+
+### Hintergrundkopien ab nas8
+
+`POST /api/v1/storage/transfers` erfordert eine HTTPS-Administratorsitzung. Beispiel für eine einzelne Datei zwischen bereits eingehängten gemeinsamen Ordnern.
+
+```json
+{"source":"123","target":"456","path":"Sommer/Bild.jpg","to":"Archiv/Bild.jpg"}
+```
+
+Quelle und Ziel verwenden Dataset-IDs als Zeichenketten. Pfade sind relativ, das Zielverzeichnis muss existieren. Antwort bei Annahme ist HTTP 202 mit `{"id":74}`. Den endgültigen Status über `GET /api/v1/jobs/74` oder die Ereignisse unter `/api/v1/jobs/events` prüfen. Abbruch über `POST /api/v1/jobs/74/cancel`. Annahme garantiert noch keine erfolgreiche Kopie. Siehe [ADR 0015](adr/0015-hintergrundkopien.md).
 
 ### Dateidienste ab nas5
 

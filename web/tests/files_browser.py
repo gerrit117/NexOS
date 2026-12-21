@@ -13,6 +13,10 @@ entries=[dict(name=n,directory=i<3,modified='2026-12-20T13:00:00Z',size=i*451981
 actions=[]
 def answer(route):
     path=urlparse(route.request.url).path
+    if path=='/api/v1/storage/transfers':
+        assert route.request.post_data_json==dict(source='1',target='2',path='Küste.jpg',to='Urlaub/Küste.jpg')
+        actions.append('transfer')
+        return route.fulfill(status=202,json=dict(id=74))
     if path=='/api/v1/storage/files':
         q=route.request.post_data_json
         op=q['op']
@@ -49,6 +53,18 @@ with sync_playwright() as pw:
     p.get_by_label('Dateien suchen').fill('Küste')
     assert not p.get_by_text('Bergsee.jpg',exact=True).count()
     p.get_by_label('Dateien suchen').fill('')
+    p.get_by_label('Küste.jpg auswählen').check()
+    click('Im Hintergrund kopieren')
+    dialog=p.get_by_role('dialog')
+    dialog.get_by_label('Unterordner').select_option('Urlaub')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        dialog.screenshot(path=out/('transfer-'+title+'.png'))
+    click('Kopie starten')
+    p.get_by_role('link',name='Kopierauftrag #74 ansehen').wait_for()
+    assert 'transfer' in actions
+    p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_label('Küste.jpg auswählen').check()
     click('Kopieren')
     click('Urlaub')

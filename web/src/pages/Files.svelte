@@ -100,7 +100,7 @@
         {/each}
       </aside>
       {#if view==='Dateimanager'}
-        {#key id}<FileBrowser {id} name={current.name} {onunauthorized}/>{/key}
+        {#key id}<FileBrowser shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
       {:else}
         <section class="panel panelbody">
           <h2>{current.name}</h2>

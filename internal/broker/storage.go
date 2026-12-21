@@ -48,6 +48,13 @@ func progressAction() Action {
 func ManageActions() map[string]Action {
 	return map[string]Action{
 		"storage.progress": progressAction(),
+		"storage.transfer": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			var q pool.CopyStep
+			if json.Unmarshal(p, &q) != nil {
+				return nil, errors.New("Ungültiger Kopierauftrag.")
+			}
+			return pool.Transfer(ctx, q)
+		}},
 		"storage.files": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			defer clear(p)
 			var q pool.FileRequest

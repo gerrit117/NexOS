@@ -1,15 +1,26 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {api,ApiError} from './api';
-  let {id,name,onunauthorized}:{id:string;name:string;onunauthorized:()=>void}=$props();
+  let {id,name,shares,onunauthorized}:{shares:{id:string;name:string}[];id:string;name:string;onunauthorized:()=>void}=$props();
   type Entry={name:string;size:number;directory:boolean;modified:string;mode:string};
   let cwd=$state(''),entries=$state<Entry[]>([]),busy=$state(false),problem=$state(''),query=$state(''),tiles=$state(false),bin=$state(false);
   let picked=$state<string[]>([]),clip=$state<string[]>([]),cut=$state(false),upload=$state<HTMLInputElement>(),progress=$state('');
   let dialog=$state<HTMLDialogElement>(),op=$state(''),value=$state(''),preview=$state(''),menu=$state('');
+  let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),queued=$state(0);
+  let request=0;
+  async function browse(v:string,p:string){
+    const seq=++request;
+    target=v;folder=p;dirs=[];loading=true;targetError='';
+    try{
+      const items=await api<Entry[]>('POST','/storage/files',{id:v,op:'list',path:p});
+      if(seq===request)dirs=items.filter(f=>f.directory).map(f=>f.name).sort();
+    }catch(e){if(seq===request)targetError=e instanceof Error?e.message:'Ziel nicht erreichbar.'}
+    finally{if(seq===request)loading=false}
+  }
   let favorites=$state<string[]>([]);
   const visible=$derived(entries.filter(e=>e.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(b.directory)-Number(a.directory)||a.name.localeCompare(b.name,'de',{numeric:true})));
   const item=$derived(entries.find(e=>e.name===picked[0]));
-  const titles:Record<string,string>={mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
+  const titles:Record<string,string>={transfer:'Im Hintergrund kopieren',mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
   const join=(p:string,s:string)=>p?p+'/'+s:s;
   const path=(n:string)=>join(cwd,n);
   const display=(s:string)=>bin?s.slice(13):s;
@@ -32,6 +43,9 @@
   }
   function ask(action:string){
     menu='';op=action;value=action==='move'?picked[0]:action==='restore'?display(picked[0]):'';
+    if(action==='transfer'){
+      value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
+    }
     dialog?.showModal()
   }
   function stash(move:boolean){cut=move;clip=picked.map(path);menu=''}
@@ -74,6 +88,10 @@
   function apply(){
     dialog?.close();
     void run(async()=>{
+      if(op==='transfer'){
+        const result=await api<{id:number}>('POST','/storage/transfers',{source:id,target,path:path(picked[0]),to:join(folder,value)});
+        queued=result.id;picked=[];return
+      }
       if(op==='trash'){for(const file of picked)await call('trash',{path:path(file)})}
       else if(op==='file')await put(new File([],value));
       else if(op==='mkdir')await call(op,{path:path(value)});
@@ -109,6 +127,7 @@
     {/if}
     <input class="input search" type="search" aria-label="Dateien suchen" placeholder="Hier suchen" bind:value={query}/>
   </div>
+  {#if queued}<div role="status" class="actions selected"><a href="#/jobs">Kopierauftrag #{queued} ansehen</a><button class="crumb" aria-label="Hinweis schließen" onclick={()=>queued=0}>×</button></div>{/if}
   {#if problem}<p role="alert">{problem}</p>{/if}
   {#if busy}<p role="status">{progress||'Lädt …'}</p>{/if}
   {#if picked.length&&!busy}
@@ -118,7 +137,7 @@
         {#if picked.length===1}<button class="btn" onclick={()=>ask('restore')}>Wiederherstellen</button>{/if}
       {:else}
         {#if picked.length===1}
-          {#if !item?.directory}<button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button>{/if}
+          {#if !item?.directory}<button class="btn" onclick={()=>ask('transfer')}>Im Hintergrund kopieren</button><button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button>{/if}
           <button class="btn" onclick={()=>ask('move')}>Umbenennen</button>
           <button class="btn" onclick={()=>ask('details')}>Eigenschaften</button>
         {/if}
@@ -151,12 +170,24 @@
 <dialog bind:this={dialog}>
   <form onsubmit={e=>{e.preventDefault();apply()}}>
     <h2>{titles[op]}</h2>
-    {#if op==='details'&&item}<strong>{item.name}</strong><span>{size(item.size)} · {new Date(item.modified).toLocaleString('de-DE')}</span><code>{item.mode}</code>
+    {#if op==='transfer'&&item}
+      <small>{name} / {path(item.name)} · {size(item.size)}</small>
+      <label>Zielordner<select class="input" value={target} onchange={e=>browse(e.currentTarget.value,'')}>{#each shares as share}<option value={share.id}>{share.name}</option>{/each}</select></label>
+      <label>Unterordner<select class="input" disabled={loading} value="" onchange={e=>browse(target,e.currentTarget.value==='..'?folder.split('/').slice(0,-1).join('/'):join(folder,e.currentTarget.value))}>
+        <option value="">{folder||'Hauptverzeichnis'}</option>
+        {#if folder}<option value="..">↑ Eine Ebene höher</option>{/if}
+        {#each dirs as dir}<option value={dir}>{dir}</option>{/each}
+      </select></label>
+      <label>Dateiname<input class="input" required maxlength="255" pattern="[^/]+" bind:value/></label>
+      {#if targetError}<span role="alert">{targetError}</span>
+      {:else if target===id&&join(folder,value)===path(item.name)}<small>Anderen Ordner oder Dateinamen wählen.</small>
+      {:else}<small>Vorhandene Dateien bleiben erhalten.</small>{/if}
+    {:else if op==='details'&&item}<strong>{item.name}</strong><span>{size(item.size)} · {new Date(item.modified).toLocaleString('de-DE')}</span><code>{item.mode}</code>
     {:else if op==='preview'}<pre>{preview}</pre>
     {:else if op==='trash'}<p>{picked.length} Einträge verschieben?</p>
     {:else}<label>Name<input class="input" required maxlength="240" bind:value/></label>{#if op==='restore'}<small>Ziel · {name}/{cwd}</small>{/if}{/if}
     <div class="actions"><button type="button" class="btn" onclick={()=>dialog?.close()}>Schließen</button>
-      {#if !['details','preview'].includes(op)}<button class="btn btn-primary">{titles[op]}</button>{/if}
+      {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={op==='transfer'&&(loading||!!targetError||target===id&&join(folder,value)===path(picked[0]))}>{op==='transfer'?'Kopie starten':titles[op]}</button>{/if}
     </div>
   </form>
 </dialog>
@@ -183,6 +214,8 @@
   small{color:var(--nx-muted)}
   dialog{border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-panel);color:inherit;width:min(92vw,480px)}
   dialog::backdrop{background:#10182055}
+  dialog{overflow-wrap:anywhere;box-sizing:border-box}
+  dialog .input{min-width:0;width:100%;box-sizing:border-box}
   form,label{display:grid;gap:14px;min-width:0}
   pre{white-space:pre-wrap;overflow:auto;max-height:55vh}
   [role=alert]{color:var(--nx-red)}
