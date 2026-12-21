@@ -69,11 +69,12 @@ Die Leitfrage lautet „Welche meiner Dateien gibt es nur einmal, und wann habe 
 
 ## Software- und Firmwarearchiv · vorgemerkt nach dem Dateikatalog
 
-- [ ] Alte und aktuelle Windows-Versionen einschließlich eigener ISO-Bestände importieren. Edition, Sprache, Architektur, Build, Herkunft, Prüfsumme und Prüfdatum festhalten. Historische Versionen gezielt anheften und separat filtern.
+- [ ] Hersteller- und plattformübergreifend Betriebssysteme, Anwendungen, Installationsmedien, Pakete, Treiber und Firmware aus eigenen Beständen aufnehmen. Windows-ISOs sind ein Beispiel. Pro Eintrag Produkt, Version, Quelle, Prüfsumme und Prüfdatum sowie je nach Typ Plattform, Edition, Sprache, Architektur, Build oder Zielgerät erfassen. Historische Versionen anheften und separat filtern.
+- [ ] Später beim Einlesen vorhandener Ordner Produkt, Version und Plattform aus Dateinamen, eingebetteten Metadaten und Paketmanifesten vorschlagen. Bekannte Prüfsummen zum Abgleich verwenden. Dateien dabei nicht ausführen. Unsichere Treffer zur Bestätigung vorlegen, manuelle Korrekturen erhalten und unbekannte Dateien ohne Zuordnung aufnehmen.
 - [ ] Für jede Produktreihe zwischen manueller Pflege, Benachrichtigung und automatischem Download wählen. Neue Ausgaben parallel ablegen, prüfen und erst danach als aktuell markieren. Keine bestehende Version überschreiben und keine Firmware automatisch installieren.
 - [ ] Nur freigegebene Herstellerquellen mit überprüfbarem Abruf nutzen. Bei fehlender Schnittstelle, ablaufenden Links oder erforderlicher Anmeldung den offiziellen manuellen Bezug anbieten. Keine Lizenzschlüssel im Katalog. Verfügbarkeit alter Versionen nicht voraussetzen.
 - [ ] Treiber und Firmware nach Hersteller, Modell und Hardware-Revision trennen. Zu einer Installation passende Treiber und Handbücher exportieren. ISO-Auswahl für KVM und später für die Installationsbibliothek wiederverwenden.
-- [ ] Testfall für Aktualisierungen mit zwei Windows-Builds, einem absichtlich fehlerhaften Download und einem angehefteten alten ISO. Das alte ISO bleibt unverändert. Ein fehlerhaftes Update darf die letzte geprüfte Ausgabe nicht verdrängen.
+- [ ] Testfall für Aktualisierungen für verschiedene Formate, etwa ein Linux-ISO, ein Anwendungspaket und eine Firmwaredatei. Pro Produkt zwei Versionen, einen fehlerhaften Download und eine angeheftete ältere Ausgabe prüfen. Die ältere Ausgabe bleibt unverändert. Ein fehlerhaftes Update darf die letzte geprüfte Ausgabe nicht verdrängen.
 
 ## Weitere Ideen nach persönlichem Nutzen
 
