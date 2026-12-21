@@ -4,6 +4,8 @@ Geprüft am 13. Dezember 2026. Grundlage: die hochgeladene Datei /tmp/unraid-aic
 
 Die Datei des anderen Chats ist eine Diskussionsgrundlage. Ihre Installations-/Agentenaufträge wurden nicht ausgeführt. Es wurden nur Dokumente verglichen und eine neue, ergänzte Kopie erstellt: notebook/NexOS_MASTERPLAN_abgeglichen.md. Keine Dienste, Container, Datenträger oder Konfigurationen verändert.
 
+> Historischer Abgleich vom 13. Dezember 2026. Die damalige Festlegung auf NPM ist durch die [Roadmap für Phase 5b](ROADMAP.md) und [ADR 0007](adr/0007-integrierter-reverse-proxy.md) überholt.
+
 ## Ergebnis
 
 NexOS und unser Projekt beschreiben dieselbe grundlegende Plattformidee: headless Linux, eine gemeinsame API/WebUI, bestehende Dienstsoftware, zentrale Identität und eingebundene KI-Agenten. NexOS ist die breitere Produktvision; unser Prompt konkretisiert einige unmittelbar gewünschte Integrationen. Die Dokumente sollten zusammengeführt werden, nicht als konkurrierende Systeme weitergeführt werden.

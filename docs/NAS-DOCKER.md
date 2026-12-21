@@ -4,6 +4,15 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
+### Nächste Schritte nach nas5
+
+1. Neustart und Entsperrung mit Abhängigkeitsprüfung für Datasets, SMB, Container und spätere Bibliotheken. Bei fehlendem Speicher Starts und schreibende Abgleiche blockieren. Betroffene Dienste vor dem Aushängen auflisten.
+2. Snapshot-Zeitpläne, Aufbewahrung, Wiederherstellungsprobe, Scrubs und Warnungen.
+3. Dateimanager für große Transfers und Aufträge zwischen Freigaben ausbauen. Wiederaufnahme und Zielprüfung für das spätere Archiv wiederverwenden.
+4. Bestehende Docker-Vormerkungen abarbeiten. Die ISO-Planung bleibt bestehen.
+
+Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erweiterungen](ERWEITERUNGEN.md). Die Spielebibliothek ist kein Blocker für die laufenden Arbeiten.
+
 ### 1.1 · Speicherübersicht und Datenträger
 - [x] nas1 · Speicherübersicht mit storage.read, Suche und Detailansicht auf nexos-dev. Zwei VirtIO-Laufwerke, Systemmarkierung, fünf Partitionen, ext4, Swap und ZFS mit drei eingehängten Datasets geprüft. Erkennung anderer Hardware ist noch nicht auf physischen Geräten abgenommen.
 - [ ] Lesende API und eigene Berechtigung. Datenträger, Modelle, Seriennummern, Kapazität, Anschluss, HDD/SSD, NVMe, USB und virtuelle Laufwerke unterscheiden.
@@ -65,6 +74,9 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 - [ ] Ungenutzte Images und Volumes mit Vorschau, Belegungsprüfung und ausdrücklicher Bestätigung bereinigen.
 
 ## 3 · Weiterer Serverausbau
+- [ ] NFS-Profile und bei tatsächlichem Gerätebedarf FTP-Transfer für die Spielebibliothek. Getrennte Zugriffsprüfungen je Protokoll.
+- [ ] Optionale Archivverwaltung mit Bestandsvergleich, Prüfsummen, Offline-Datenträgern und Wiederherstellungsproben. Spielesammlung und NexMedia sollen denselben Katalog nutzen können.
+- [ ] Integrierter Reverse-Proxy mit Zertifikatsverwaltung in Phase 5b. Spielebibliothek und Geräteprofile in Phase 7 gemäß [Erweiterungsplan](ERWEITERUNGEN.md).
 - [ ] VMs, Snapshots, Backups mit Wiederherstellung, Netzwerkverwaltung, Hardwareüberwachung, Energieverwaltung, USV, Benachrichtigungen, Aufgabenplanung, Systemupdates, Erweiterungen, Cloud und Synchronisation sowie konfigurierbare Dashboard-Widgets gemäß Roadmap.
 
 ## 4 · Installation und erste Beta

@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 20. Dezember 2026
+**Stand:** 21. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -13,6 +13,14 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.
 3. Weitere NAS- und Serverfunktionen gemäß Phasenplan ausbauen. Querschnittsthemen wie Sicherung und Hardwareüberwachung vertiefen.
 4. Phase 9 mit offlinefähiger Live-ISO, Webinstallation, lokaler Bedienung, Wiederherstellung und Hardwaretest vor der ersten Beta abschließen.
+
+## Vorgemerkte Erweiterungen · 21. Dezember 2026
+
+[Spielebibliothek, Archiv und native Dienste](ERWEITERUNGEN.md) ergänzt die Phasen um konkrete Aufgaben und Abnahmeszenarien. Gemeinsame Funktionen gehören in NexOS. Spezialisierte Funktionen sollen einzeln installierbare, abschaltbare NexOS-Pakete mit gemeinsamer Bedienung sein. Die Wahl der Software wird pro Dienst geprüft. Ein zusätzlicher Container ist für Standardaufgaben möglichst zu vermeiden.
+
+- Phase 4 berücksichtigt zuerst Startabhängigkeiten und Offline-Zustände. Nach den laufenden NAS-Aufgaben folgen Dateikatalog, Archivprüfung und NFS. FTP bleibt geräteabhängig.
+- Phase 5 führt native Erweiterungen im Katalog. Phase 5b integriert Proxy und Zertifikate direkt in NexOS. Ein Nginx-Proxy-Manager-Container ist keine Voraussetzung.
+- Phase 7 ergänzt die Spielebibliothek mit Geräteprofilen, getrennter Spielstandverwaltung und Offline-Auswahl. Die neuen Spezialmodule verschieben die ISO-Abnahme nicht.
 
 ## Leitprinzip der Reihenfolge
 
@@ -83,7 +91,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
-| **5b** | Nginx Proxy Manager | Route zu Testapp, Zertifikat per DNS-01, Verlängerung geprüft |
+| **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | KVM/libvirt-Verwaltung | VM aus der NexOS-UI erstellen und starten |
 | **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
 | **6** | NexAI: Provider, Modelle, MCP, persistente Agenten | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
@@ -99,7 +107,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 ```text
 VM ──> Core/API ──> UI ──┬─> TR-064 (2b)
                          ├─> Pakete/Backup (3)
-                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / NPM (5b) / VM (5c) / WG+DDNS (5d)
+                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / Proxy (5b) / VM (5c) / WG+DDNS (5d)
                          └─> NexAI (6) ──> NexMedia (7) ──> Mobile (8)
 ```
 
@@ -112,7 +120,7 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - Einzige Integration ohne Root-Rechte, ohne Container, ohne Datenverlust-Risiko.
 - Prüft die komplette Kette: verschlüsselter Secret-Store → Adapter → API → Berechtigung → UI → Audit.
 - Liefert sofort sichtbaren Nutzen (wer ist im Netz, ist das WAN up, welche Ports sind offen).
-- Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später NPM, Docker und Jellyfin.
+- Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später Proxy, Docker und Jellyfin.
 
 **Grenzen:** TR-064 ist kein vollständiger Ersatz für die Weboberfläche. Nicht jede Firmware stellt jeden Dienst bereit, Schreibzugriffe sind teils beschnitten, und die Box kann eine Bestätigung am Gerät verlangen. Der Adapter muss fehlende Dienste erkennen und sauber degradieren statt abzustürzen.
 
