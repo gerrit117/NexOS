@@ -176,6 +176,9 @@ func (s *Server) handleDockerBrowse(w http.ResponseWriter, r *http.Request, sub 
 		return
 	}
 	op := "docker.managed"
+	if strings.HasSuffix(r.URL.Path, "/shares") {
+		op = "docker.shares"
+	}
 	data := map[string]string{"id": r.URL.Query().Get("id")}
 	if strings.HasSuffix(r.URL.Path, "/folders") {
 		op = "docker.folders"

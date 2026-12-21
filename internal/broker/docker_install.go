@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/gerrit117/nexos/internal/dockerinstall"
+	"github.com/gerrit117/nexos/internal/pool"
 )
 
 var idPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -51,6 +52,18 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 	}
 	for _, m := range p.Mounts {
 		src := "nexos-" + p.Name + "-" + m.Source
+		if m.Type == "share" {
+			path, e := pool.SharePath(m.Source, true)
+			if e != nil {
+				return nil, "", e
+			}
+			spec := "type=bind,src=" + path + ",dst=" + m.Target
+			if m.ReadOnly {
+				spec += ",readonly"
+			}
+			args = append(args, "--mount", spec)
+			continue
+		}
 		if m.Type == "bind" {
 			src = dockerinstall.Root + m.Source
 			if err := safeFolder(m.Source); err != nil {

@@ -118,7 +118,11 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 			args = []string{"create", "-u", "-o", "mountpoint=legacy", "-o", "quota=" + quota, "-o", "compression=" + c.Compression, d.Name + "/" + c.Child}
 		}
 	case "mount":
-		return attach(ctx, d, call)
+		p, e := attach(ctx, d, call)
+		if e == nil && d.Folder != nil {
+			e = RefreshSMB()
+		}
+		return p, e
 	case "share", "unshare":
 		return share(ctx, c, d, call)
 	default:

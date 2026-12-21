@@ -45,7 +45,7 @@
       {#if d.folder}
         <div class="folder"><strong>{d.folder.icon} · {d.folder.name}</strong> {d.folder.description}
           <code>{d.folder.path}</code>
-          <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'} · SMB aus{d.folder.docker?' · Für Docker vorgemerkt':''}</small>
+          <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'} · SMB aus{d.folder.docker?' · Für Docker freigegeben':''}</small>
         </div>
       {/if}
       {#if d.snapshots?.length}<details><summary>Snapshots ({d.snapshots.length})</summary>{#each d.snapshots as snap}<div>{snap}</div>{/each}</details>{/if}
@@ -79,7 +79,7 @@
                 {#if op==='share'}<label>Anzeigename<input class="input" required bind:value={folder.name}/></label>{/if}
                 <label>Beschreibung<input class="input" maxlength="300" bind:value={folder.description}/></label>
                 <label>Symbol<select class="input" bind:value={folder.icon}>{#each ['Ordner','Medien','Fotos','Dokumente','Sicherungen'] as icon}<option>{icon}</option>{/each}</select></label>
-                <label class="choice"><input type="checkbox" bind:checked={folder.docker}/> Für Docker vormerken</label>
+                <label class="choice"><input type="checkbox" bind:checked={folder.docker}/> Für Docker freigeben</label>
                 <small>Lokaler Ordner. Kein Netzwerkzugriff.</small>
               {:else if op==='unshare'}<p>Der Ordner bleibt eingehängt. Dateien bleiben erhalten.</p>
               {:else if op==='unlock'}

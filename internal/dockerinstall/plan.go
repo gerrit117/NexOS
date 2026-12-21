@@ -10,6 +10,10 @@ import (
 	"strings"
 )
 
+const Shares = "/srv/nexos-volumes/"
+
+var shareID = regexp.MustCompile("^[1-9][0-9]{0,19}$")
+
 const Root = "/nexdata/appdata/"
 
 var (
@@ -123,7 +127,7 @@ func (p Plan) Validate() error {
 		}
 	}
 	for _, v := range p.Mounts {
-		if !(v.Type == "bind" && ValidFolder(v.Source) || v.Type == "volume" && nameRE.MatchString(v.Source)) {
+		if !(v.Type == "share" && shareID.MatchString(v.Source) || v.Type == "bind" && ValidFolder(v.Source) || v.Type == "volume" && nameRE.MatchString(v.Source)) {
 			return errors.New("Als Quelle einen relativen Ordnerpfad oder einen Volume-Namen angeben.")
 		}
 		if !targetRE.MatchString(v.Target) || v.Target != path.Clean(v.Target) || seen[v.Target] || strings.HasSuffix(v.Target, ".sock") {

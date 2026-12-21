@@ -77,7 +77,7 @@ func status(ctx context.Context, call command) ([]Status, map[string]detail, err
 		return nil, nil, errors.New("ZFS-Pools nicht lesbar.")
 	}
 	var info struct{ Pools map[string]detail }
-	if b, err := call(ctx, nil, "zpool", "status", "-jPpL"); err == nil {
+	if b, err := call(ctx, nil, "zpool", "status", "-jPp"); err == nil {
 		_ = json.Unmarshal([]byte(b), &info)
 	}
 	rows := []Status{}

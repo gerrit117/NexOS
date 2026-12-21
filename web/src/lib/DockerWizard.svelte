@@ -9,6 +9,11 @@
   type Job = { state: string; message: string; error?: string; progress: number };
   type Binding = { host?: number; container?: number; ip: string; protocol: string };
   type Mount = { type: string; source: string; target: string; readOnly: boolean };
+  let shares=$state<{id:string;name:string}[]>([]);
+  async function loadShares(){
+    try{shares=await api('GET','/system/docker/shares')}catch{shares=[]}
+  }
+  $effect(()=>{if(step===1&&mounts.some(m=>m.type==='share'))void loadShares()});
   let webUI=$state('');
   type Plan = {webUI?:string;name:string;repo:string;tag:string;digest:string;replace?:string;network:string;restart:string;cpus:number;memory:number;env:{key:string;value:string;keep?:boolean}[];ports:Binding[];mounts:Mount[]};
   let managed=$state<{id:string;name:string;state:string}[]>([]);
@@ -397,8 +402,11 @@
         <p class="muted">Ordner liegen unter /nexdata/appdata/. Benannte Volumes erhalten das Präfix nexos-{name}-. Fehlende Quellen werden beim Erstellen angelegt.</p>
         {#each mounts as m,i}
           <div class="fields">
-            <label class="field">Typ<select class="input" bind:value={m.type}><option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option></select></label>
-            <label class="field">Quelle<input class="input" required maxlength={m.type==='bind'?240:63} placeholder="z. B. mediendaten" bind:value={m.source}/></label>
+            <label class="field">Typ<select class="input" bind:value={m.type} onchange={e=>{m.source='';m.readOnly=e.currentTarget.value==='share'}}><option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option><option value="share">Gemeinsamer Ordner</option></select></label>
+            {#if m.type==='share'}
+              <label class="field">Freigabe<select class="input" required bind:value={m.source}><option value="">Ordner wählen</option>{#each shares as s}<option value={s.id}>{s.name}</option>{/each}</select></label>
+              {#if !shares.length}<small>Keine für Docker freigegebenen Ordner eingehängt.</small>{/if}
+            {:else}<label class="field">Quelle<input class="input" required maxlength={m.type==='bind'?240:63} placeholder="z. B. mediendaten" bind:value={m.source}/></label>{/if}
             {#if m.type==='bind'}<button type="button" class="btn" disabled={busy} onclick={()=>browse(m)}>Durchsuchen</button>{/if}
             <label class="field">Pfad im Container<input class="input" required placeholder="/data" bind:value={m.target}/></label>
             <label class="check"><input type="checkbox" bind:checked={m.readOnly}/> Nur lesen</label>
@@ -456,7 +464,7 @@
         <dt>CPU / RAM</dt><dd>{cpus ?? 'Unbegrenzt'} / {memory ? memory + ' MiB' : 'Unbegrenzt'}</dd>
         <dt>Ports</dt><dd>{#each published as p}<div class="mono">{p.ip}:{p.host} → {p.container}/{p.protocol}</div>{:else}Keine veröffentlicht{/each}</dd>
         <dt>WebUI</dt><dd>{webUI==='none'?'Kein Link':webUI || 'Automatisch'}</dd>
-        <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type === 'bind' ? '/nexdata/appdata/' : 'nexos-' + name + '-'}{m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
+        <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type==='share'?shares.find(s=>s.id===m.source)?.name??m.source:(m.type==='bind'?'/nexdata/appdata/':'nexos-'+name+'-')+m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
         <dt>Variablen</dt><dd>{env.map(v=>v.key).join(', ') || 'Keine Änderungen'}</dd>
       </dl>
       {#if published.some(p => p.ip === '0.0.0.0')}<p class="alert alert-warn">Mindestens ein Port ist über alle IPv4-Adressen des Servers erreichbar. Prüfe, wer darauf zugreifen kann.</p>{/if}

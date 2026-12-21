@@ -4,6 +4,7 @@ set -e
 # Benutzer und Gruppe nexos-web legt das Paket nexos-web an (Abhängigkeit).
 if [ "$1" = "configure" ]; then
 	if [ -d /run/systemd/system ]; then
+		getent passwd nexos-files >/dev/null || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin --home-dir /nonexistent nexos-files
 		systemctl daemon-reload
 		systemctl enable --now nexos-manage.socket nexos-storage.socket >/dev/null
 		systemctl try-restart nexos-manage.service nexos-storage.service

@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/me/2fa/enable", s.authed(s.handle2FAEnable))
 	mux.Handle("POST /api/v1/me/2fa/disable", s.authed(s.handle2FADisable))
 
+	mux.Handle("POST /api/v1/storage/files", s.admin(s.handleFiles))
 	mux.Handle("POST /api/v1/storage/manage", s.admin(s.handleManage))
 	mux.Handle("GET /api/v1/storage/options", s.admin(s.handleOptions))
 	mux.Handle("GET /api/v1/storage/progress", s.admin(s.handleProgress))
@@ -109,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/docker/catalog", s.perm("docker.admin", s.handleDockerCatalog))
 	mux.Handle("GET /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
 	mux.Handle("POST /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
+	mux.Handle("GET /api/v1/system/docker/shares", s.perm("docker.admin", s.handleDockerBrowse))
 	mux.Handle("GET /api/v1/system/docker/folders", s.perm("docker.admin", s.handleDockerBrowse))
 	mux.Handle("GET /api/v1/system/docker/hub", s.perm("docker.admin", s.handleHub))
 	mux.Handle("POST /api/v1/system/docker/install", s.perm("docker.admin", s.handleDockerInstall))

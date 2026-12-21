@@ -45,6 +45,9 @@ func attach(ctx context.Context, d Dataset, call command) (string, error) {
 			return "", invalid
 		}
 	}
+	if e := os.Chmod(volumeDir, 0711); e != nil {
+		return "", e
+	}
 	files, e := os.ReadDir(target)
 	if e != nil || len(files) != 0 {
 		return "", invalid
@@ -88,8 +91,21 @@ func share(ctx context.Context, c Change, d Dataset, call command) (any, error) 
 		if d.Folder == nil {
 			return nil, invalid
 		}
+		n, e := readNAS()
+		if e != nil {
+			return nil, e
+		}
+		if _, exists := n.Rules[d.ID]; exists {
+			delete(n.Rules, d.ID)
+			if e = save("nas.json", n); e != nil {
+				return nil, failure("Rechte entfernen")
+			}
+		}
 		if os.Remove(filepath.Join(stateDir, file)) != nil {
 			return nil, failure("Freigabe aufheben")
+		}
+		if e := RefreshSMB(); e != nil {
+			return nil, e
 		}
 		return true, nil
 	}
@@ -100,12 +116,20 @@ func share(ctx context.Context, c Change, d Dataset, call command) (any, error) 
 	if e != nil {
 		return nil, e
 	}
+	if c.Op == "folder" {
+		if e := prepare(path); e != nil {
+			return nil, failure("Dateidienst vorbereiten")
+		}
+	}
 	f := c.Folder
 	f.ID = d.ID
 	f.Path = path
 	f.Dataset = d.Name
 	if save(file, f) != nil {
 		return nil, failure("Ordnerzuordnung")
+	}
+	if e := RefreshSMB(); e != nil {
+		return nil, e
 	}
 	return f, nil
 }

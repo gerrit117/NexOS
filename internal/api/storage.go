@@ -122,3 +122,32 @@ func (s *Server) handleManage(w http.ResponseWriter, r *http.Request, sub *rbac.
 	}
 	s.audit(r, sub, op, c.GUID, outcome, detail)
 }
+
+func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	var q pool.FileRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&q) != nil || dec.Decode(new(any)) != io.EOF || len(q.ID) > 20 || len(q.Op) > 16 {
+		writeError(w, 400, "Ungültige Dateianfrage.")
+		return
+	}
+	defer clear(q.Data)
+	switch q.Op {
+	case "info", "list", "read", "bin":
+		s.storageCall(w, r, sub, pool.ManageSocket, "storage.files", q)
+		return
+	case "account", "group", "network", "policy", "prepare", "mkdir", "upload", "copy", "move", "restore", "trash":
+	default:
+		writeError(w, 400, "Unbekannte Aktion.")
+		return
+	}
+	ok := s.storageCall(w, r, sub, pool.ManageSocket, "storage.files", q)
+	if q.Op == "upload" && ok && !q.Final {
+		return
+	}
+	outcome := "fehler"
+	if ok {
+		outcome = "ok"
+	}
+	s.audit(r, sub, "files."+q.Op, q.ID, outcome, "")
+}

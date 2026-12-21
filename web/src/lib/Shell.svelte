@@ -4,6 +4,7 @@
   import { notifications } from './notifications.svelte';
   import PluginHost from './PluginHost.svelte';
   import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
+  import Files from '../pages/Files.svelte';
   import Storage from '../pages/Storage.svelte';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
@@ -28,6 +29,7 @@
       [
         { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
         { id: 'storage', label: 'Speicher', show: can(me, PERM.storage) },
+        { id: 'files', label: 'Dateien', show: me.isAdmin },
         { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
         { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
         { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
@@ -161,6 +163,8 @@
         <Dashboard {me} onunauthorized={onlogout} />
       {:else if current.id === 'storage'}
         <Storage onunauthorized={onlogout} />
+      {:else if current.id === 'files'}
+        <Files onunauthorized={onlogout}/>
       {:else if current.id === 'jobs'}
         <Jobs {me} onunauthorized={onlogout} />
       {:else if current.id === 'notifications'}

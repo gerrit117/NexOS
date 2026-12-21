@@ -42,6 +42,14 @@ func progressAction() Action {
 func ManageActions() map[string]Action {
 	return map[string]Action{
 		"storage.progress": progressAction(),
+		"storage.files": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			defer clear(p)
+			var q pool.FileRequest
+			if json.Unmarshal(p, &q) != nil {
+				return nil, errors.New("Anfrage ungültig.")
+			}
+			return pool.Files(ctx, q)
+		}},
 		"storage.options": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			if err := NoParams(p); err != nil {
 				return nil, err

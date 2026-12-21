@@ -1,6 +1,6 @@
 # Verbindliche Aufgaben für NAS und Docker
 
-Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker bleibt auf dem Funktionsstand dockerui13, bis der NAS-Grundausbau steht. Abhaken erst nach funktionaler Prüfung einschließlich Rechteprüfung und Dokumentation. Testdaten und echte Hardware getrennt ausweisen.
+Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die Anbindung gemeinsamer Ordner wurde für nas5 vorgezogen. Der weitere Docker-Ausbau folgt dem NAS-Grundausbau. Abhaken erst nach funktionaler Prüfung einschließlich Rechteprüfung und Dokumentation. Testdaten und echte Hardware getrennt ausweisen.
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
@@ -16,24 +16,29 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker
 - [x] nas1 · Rein lesende Vorprüfung für Unraid und andere ZFS-Systeme. Aktiven VM-Pool für die Auswahl gesperrt. Acht simulierte LUKS-Geräte im Browser geprüft. Kein Entsperren, Import oder Mounten.
 - [x] nas3 · Poolkapazität und Gruppen, Suche und temporärer Prüfimport mit separater Bestätigung. Acht virtuelle LUKS2-Geräte auf nexos-dev, zwei RAIDZ1-Gruppen, Tests mit falschem Schlüssel und fehlendem Mitglied. Siehe ADR 0010.
 - [x] nas4 · Pooldetails mit Gruppen, Laufwerken, Temperaturzuordnung, Fehlerzählern und Dataset-Übersicht. Leseabfrage auf nexos-dev und responsive Darstellung mit Beispieldaten geprüft.
-- [ ] nas4 · Übernahme, native Entsperrung, RAID-Assistent, Dataset-Einstellungen und Snapshots implementiert. Schreibtests an freigegebenen isolierten Medien und Prüfung nach Neustart stehen aus. Siehe [ADR 0011](adr/0011-speicherverwaltung.md).
+- [ ] nas4 · Übernahme, native Entsperrung, RAID-Assistent, Dataset-Einstellungen und Snapshots implementiert. Die isolierten Schreibtests sind in nas5 erfolgt. Ein vollständiger Neustarttest steht aus. Siehe [ADR 0011](adr/0011-speicherverwaltung.md).
 - [ ] Pflichtfall Unraid · Assistent mit Auswahl des Herkunftssystems und getrennten Pfaden für ZFS auf LUKS sowie direkt sichtbares ZFS. LUKS-Geräte über UUID identifizieren. Passphrase oder binäre Schlüsseldatei einmal pro Phase anfordern, Laufwerke nacheinander öffnen und Einzelergebnisse anzeigen. Bei Fehlern anhalten. Nur ausgewählte Zuordnungen prüfen. Pool-GUID, vdevs und Vollständigkeit validieren. Vor einem schreibgeschützten Prüfimport ohne Mounts bestätigen lassen. Native ZFS-Schlüssel separat behandeln. Kein automatischer Zwangsimport, kein Upgrade, keine automatische Freigabe. Abnahme an isolierten Testmedien einschließlich fehlender und bereits offener Mitglieder, falschem Schlüssel, Abbruch, Systemlaufwerk und Namenskonflikt. Siehe ADR 0010.
 - [ ] ZFS, Btrfs, ext4, XFS, Einzellaufwerke, Verschlüsselung, Zustand, Redundanz und SSD/NVMe für Anwendungen abbilden. Physische Kapazität und nutzbaren Speicher auseinanderhalten.
 - [ ] Vorhandene Bestände einschließlich Unraid nach ADR 0004 erst erkennen und prüfen, dann gezielt importieren. Migration separat anbieten. Keine automatische Übernahme oder Pool-Upgrades.
 - [ ] Neue Pools mit Vorschau und Bestätigung auf Testmedien erstellen. System und vorhandene Daten schützen. ZFS-Datasets, Snapshots, Rollback und Replikation auf Testdaten prüfen.
 
+- [x] nas5 · Zwei RAIDZ1-Testpools auf acht temporären Laufwerken. LUKS und native ZFS-Verschlüsselung, Prüfimport und Übernahme, Export und erneuter Import, Dataset-Anlage, Limit, Kompression, Snapshot und Wiederherstellung des Zugriffs nach erneutem Entsperren geprüft. [Testumfang und Grenzen](adr/0012-dateidienste.md).
+
 ### 1.3 · Gemeinsame Ordner
-- [ ] nas4 · Lokale Zuordnung zu Unter-Datasets und Aufheben ohne Löschen implementiert. Abnahme mit echten Mounts, Dateirechte und Richtlinien stehen aus.
+- [ ] nas4 · Lokale Zuordnung zu Unter-Datasets und Aufheben ohne Löschen implementiert. Ein- und Aushängen sowie Aufheben der Zuordnung bei Datenerhalt in nas5 geprüft. Erweiterte Richtlinien stehen aus.
 - [ ] Feste ID, Name, Beschreibung, Icon, Pool, Pfad, optionales Limit und erweiterte Optionen. Netzwerkzugriff, Docker, Papierkorb, Snapshot- und Sicherungsrichtlinien getrennt zuordnen. Eine Freigabe aufheben erhält die Daten.
 
 ### 1.4 · Benutzer und Gruppen
+- [x] nas5 · Getrennte Dateikonten, Gruppen, Kontosperren und effektive Zugriffsregeln. Verweigerung wurde mit drei isolierten SMB-Konten geprüft.
 - [ ] Dateirechte von administrativen Rechten trennen. Gruppen und individuelle Rechte, Verweigerung, Lese- und Schreibzugriff sowie effektive Rechte testen. Dateizugriff ohne Administrationszugang ermöglichen.
 
 ### 1.5 · SMB und Dateidienste
+- [x] nas5 · Zentraler Schalter, Autostart-Option, Name und Arbeitsgruppe, testparm, individuelle Freigaben ohne Gastzugriff. Schreib- und Lesezugriff mit smbclient im isolierten Netzwerk geprüft.
 - [ ] Samba zentral schaltbar, Autostart, Servername und Arbeitsgruppe. Freigabe pro Ordner, Gastzugriff nur explizit. Konfiguration vor Übernahme prüfen, Zugriffe auf macOS und Windows testen.
 - [ ] Verbindungen, offene Dateien und kopierbare Netzwerkpfade anzeigen. Time Machine und NFS anschließend erweitern.
 
 ### 1.6 · Nativer Dateimanager
+- [x] nas5 · Listen und Kacheln, Suche im Ordner, lokale Favoriten, Textvorschau, Eigenschaften, Mehrfachauswahl und Dateiaktionen innerhalb einer Freigabe. Blockweiser Transfer, Ordnerkopie und Papierkorb auf verschlüsseltem Testpool geprüft.
 - [ ] Wiederverwendbarer Verzeichnisbrowser, Listen und Kacheln, Suche, Favoriten, Vorschau, Eigenschaften und Rechte. Pfadgrenzen, Symlinks und Berechtigungen serverseitig prüfen.
 - [ ] Ordner und Dateien erstellen, Upload, Download, Kopieren, Ausschneiden, Einfügen, Verschieben, Umbenennen, Mehrfachauswahl, Kontextmenü, Drag-and-drop, Fortschritt, Konfliktbehandlung, Papierkorb und Wiederherstellung. Zwei-Fenster-Modus als späterer Ausbau.
 
@@ -48,6 +53,7 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker
 - [ ] Mittlere Priorität · Zeitpläne, Duplizieren, Konfiguration exportieren und importieren. Geheimnisse schützen.
 
 ### NAS-Integration
+- [x] nas5 · Für Docker markierte, eingehängte Ordner als Mount-Quelle. Schreibschutz als Vorauswahl. Separater Lesetest mit temporärem Container erfolgreich.
 - [ ] Hohe Priorität · Gemeinsame Ordner und Unterordner im Assistenten auswählen und erstellen. Schreibzugriff explizit wählen, Rechte vor Start prüfen und Auswirkungen späterer Änderungen auf Mounts ausweisen.
 - [ ] Hohe Priorität · Appdata zentral konfigurieren und verschieben, Docker-Datenverzeichnis auswählen und migrieren, Appdata sichern und wiederherstellen, Zugriffsrechte verwalten. Container-Sicherungen allein sichern keine Volume-Daten.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.

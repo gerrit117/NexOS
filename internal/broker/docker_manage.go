@@ -114,6 +114,10 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 	}
 	for _, m := range c.Mounts {
 		src, ok := strings.CutPrefix(m.Source, di.Root)
+		if m.Type == "bind" && strings.HasPrefix(m.Source, di.Shares) {
+			src, ok = strings.CutPrefix(m.Source, di.Shares)
+			m.Type = "share"
+		}
 		if m.Type == "volume" {
 			src, ok = strings.CutPrefix(m.Name, "nexos-"+p.Name+"-")
 		}

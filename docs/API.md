@@ -286,3 +286,14 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 - folder und share verwenden folder mit name, description, icon und docker. share ordnet ein vorhandenes Unter-Dataset zu. unshare entfernt die Zuordnung. SMB und Docker werden dadurch nicht aktiviert.
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
+
+### Dateidienste ab nas5
+
+POST /api/v1/storage/files ist auf Webadministratoren über HTTPS beschränkt. Der Broker prüft die Rolle erneut. Die Antwort wird nicht zwischengespeichert.
+
+- info liefert shares, users, groups, rules, effective, network, active und available. account speichert account mit name, groups, disabled sowie optionalem password für eine Änderung. group legt account.name als Gruppe an.
+- policy speichert für id ein Objekt policy mit smb und rights. Die Schlüssel enthalten u: gefolgt vom Kontonamen oder g: gefolgt vom Gruppennamen. Gültige Rechte sind deny, ro und rw. Ein Verbot hat Vorrang. network erwartet network mit server, workgroup, enabled und auto.
+- list, bin und read liefern Dateieinträge, Papierkorbinhalte oder einen Base64-Block ab offset. Pfade sind relativ zur Freigabe id. mkdir, move, copy, trash und restore verwenden path und für Ziele to. prepare richtet einen leeren Ordner für das Dienstkonto ein. upload verwendet path, eine zufällige 36-stellige hexadezimale Kennung token, offset in Bytes, Base64-Daten data sowie final. Jeder Block enthält höchstens 512 KiB. Ein vorhandenes Ziel wird nicht ersetzt.
+- GET /api/v1/system/docker/shares erfordert docker.admin und die aktive Docker-Verwaltung. Die Antwort enthält id und name freigegebener Mount-Quellen. Der Installationsplan verwendet type share und die ID als source. Die Prüfung erfolgt vor der Containeranlage erneut.
+
+Siehe [ADR 0012](adr/0012-dateidienste.md).

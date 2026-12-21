@@ -10,6 +10,7 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
+api['/system/docker/shares']=[dict(id='42',name='Fotos')]
 board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
 api['/plugins/docker/images']=[]
@@ -120,6 +121,10 @@ with sync_playwright() as pw:
     fill('Name','TZ')
     fill('Wert','Europe/Berlin')
     click('+ Mount')
+    page.get_by_role('combobox',name='Typ').select_option('share')
+    page.get_by_role('combobox',name='Freigabe').select_option('42')
+    assert page.get_by_label('Nur lesen').is_checked()
+    page.get_by_role('combobox',name='Typ').select_option('bind')
     click('Durchsuchen')
     click('webtest ›')
     page.get_by_text('/nexdata/appdata/webtest',exact=True).wait_for()
