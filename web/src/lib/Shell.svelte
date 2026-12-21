@@ -6,6 +6,8 @@
   import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
   import Files from '../pages/Files.svelte';
   import Storage from '../pages/Storage.svelte';
+  import JobProgress from './JobProgress.svelte';
+  import {activity} from './activity.svelte';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
@@ -49,6 +51,7 @@
   const pendingPlugin = $derived(!navLoaded && (hash.startsWith('plugin/') || routeId === 'settings'));
 
   // Meldungen laufen ohne Recht gar nicht erst an: keine Abfrage, keine Verbindung.
+  $effect(()=>{if(can(me,PERM.jobs))return activity.start(onlogout)});
   const canNotify = $derived(can(me, PERM.notifications));
   $effect(() => {
     if (!canNotify) return;
@@ -132,6 +135,7 @@
     <header class="topbar">
       <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
       <div class="actions">
+        {#if can(me,PERM.jobs)}<JobProgress compact/>{/if}
         {#if canNotify}
           {@const s = notifications.summary}
           {@const crit = (s?.unacked_critical ?? 0) > 0}
