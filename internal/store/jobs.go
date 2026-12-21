@@ -106,10 +106,17 @@ func (s *Store) JobByID(ctx context.Context, id int64) (*Job, error) {
 
 // ListJobs liefert die neuesten Aufträge zuerst (höchstens limit, 1..500).
 func (s *Store) ListJobs(ctx context.Context, limit int) ([]Job, error) {
+	return s.JobHistory(ctx, limit, false)
+}
+func (s *Store) JobHistory(ctx context.Context, limit int, includeActive bool) ([]Job, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+jobCols+` FROM jobs ORDER BY id DESC LIMIT ?`, limit)
+	query := `SELECT ` + jobCols + ` FROM jobs ORDER BY id DESC LIMIT ?`
+	if includeActive {
+		query = `SELECT ` + jobCols + ` FROM jobs WHERE state IN ('running','queued') OR id IN (SELECT id FROM jobs ORDER BY id DESC LIMIT ?) ORDER BY id DESC`
+	}
+	rows, err := s.db.QueryContext(ctx, query, limit)
 	if err != nil {
 		return nil, err
 	}

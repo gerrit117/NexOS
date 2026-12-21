@@ -1,35 +1,22 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import {activity,jobLabel} from '../lib/activity.svelte';
   import { api, ApiError, can, dateTime, jobDone, jobPct, JOB_STATE, PERM, type Job, type Me } from '../lib/api';
-  import { openJobStream, type StreamState } from '../lib/jobStream';
+
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
 
-  let jobs = $state<Record<number, Job>>({});
-  let loaded = $state(false);
+  const list=$derived(activity.list);
+  const live=$derived(activity.live);
+  const loaded=$derived(activity.loaded);
   let error = $state('');
   let info = $state('');
-  let live = $state<StreamState>('reconnecting');
+
   let canceling = $state<Record<number, boolean>>({});
 
-  const list = $derived(Object.values(jobs).sort((a, b) => b.id - a.id));
   const canManage = $derived(can(me, PERM.jobsManage));
 
-  async function load() {
-    try {
-      const arr = await api<Job[]>('GET', '/jobs');
-      jobs = Object.fromEntries((arr ?? []).map((j) => [j.id, j]));
-      error = '';
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) onunauthorized();
-      else error = (e as Error).message;
-    } finally {
-      loaded = true;
-    }
-  }
-
   async function cancel(j: Job) {
-    if (!confirm(`Auftrag „${j.kind}“ wirklich abbrechen?`)) return;
+    if (!confirm(`Auftrag „${jobLabel(j)}“ wirklich abbrechen?`)) return;
     canceling[j.id] = true;
     info = '';
     try {
@@ -39,7 +26,7 @@
       if (e instanceof ApiError && e.status === 401) return onunauthorized();
       if (e instanceof ApiError && e.status === 409) {
         info = 'Der Auftrag ist bereits beendet.';
-        jobs[j.id] = await api<Job>('GET', `/jobs/${j.id}`).catch(() => j);
+        activity.jobs[j.id] = await api<Job>('GET', `/jobs/${j.id}`).catch(() => j);
       } else if (e instanceof ApiError && e.status === 403) {
         error = 'Dir fehlt das Recht, Aufträge abzubrechen.';
       } else {
@@ -50,28 +37,19 @@
     }
   }
 
-  onMount(() => {
-    load();
-    return openJobStream({
-      onjob: (j) => (jobs[j.id] = j),
-      onstate: (s) => (live = s),
-      onresync: load,
-      onunauthorized,
-    });
-  });
 </script>
 
 <div class="titlebar">
   <div>
     <h1>Aufträge</h1>
-    <p class="muted">Laufende und abgeschlossene Hintergrundaufgaben.</p>
+
   </div>
   {#if live === 'live'}<span class="badge good">Live</span>
   {:else if live === 'reconnecting'}<span class="badge warn">Verbindung wird wiederhergestellt …</span>
   {:else}<span class="badge bad">Keine Live-Daten</span>{/if}
 </div>
 
-{#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
+{#if error||activity.error}<div class="alert alert-error" role="alert">{error||activity.error}</div>{/if}
 {#if info}<div class="alert alert-ok" role="status">{info}</div>{/if}
 
 <section class="panel">
@@ -94,7 +72,7 @@
             {@const s = JOB_STATE[j.state] ?? { label: j.state, badge: '' }}
             <tr>
               <td>
-                {j.kind==='files.copy'?'Datei kopieren':j.kind}
+                {jobLabel(j)}
                 {#if j.message}<div class="tiny muted">{j.message}</div>{/if}
                 {#if j.error}<div class="tiny job-err">{j.error}</div>{/if}
               </td>
@@ -108,7 +86,7 @@
                   aria-valuemin="0"
                   aria-valuemax="100"
                   aria-valuenow={jobPct(j)}
-                  aria-label="Fortschritt {j.kind}"
+                  aria-label="Fortschritt {jobLabel(j)}"
                 >
                   <span style:width="{jobPct(j)}%"></span>
                 </div>

@@ -11,12 +11,17 @@ api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[
 info=dict(users={u:dict(name=u,groups=['Familie'.lower()],disabled=False) for u in ['anna','max']},groups=['familie','studio'],shares=[dict(id=str(i+1),name=n,path='/srv/nexos-volumes/'+str(i+1),description='Gemeinsame Aufnahmen') for i,n in enumerate(['Fotos','Dokumente','Filme','Sicherung'])],rules={'1':dict(smb=True,rights={'g:familie':'ro','u:anna':'rw'})},network=dict(enabled=False,auto=False,server='NEXOS',workgroup='WORKGROUP'),active=False,available=True,effective={'1':dict(anna='rw',max='ro')})
 entries=[dict(name=n,directory=i<3,modified='2026-12-20T13:00:00Z',size=i*451981,mode='-rw-------') for i,n in enumerate(['Urlaub','Familie','Rohdaten','Bergsee.jpg','Küste.jpg','Projektplan.pdf','Notizen.txt'])]
 actions=[]
+api['/jobs']=[]
+api['/system/status']=dict(hostname='nexos-dev',os='Debian',cpuPercent=8,cpuCount=4,memTotal=8589934592,memAvailable=6442450944,diskTotal=128849018880,diskFree=85899345920,uptimeSeconds=49000,broker=dict(reachable=True))
 def answer(route):
     path=urlparse(route.request.url).path
     if path=='/api/v1/storage/transfers':
-        assert route.request.post_data_json==dict(source='1',target='2',path='Küste.jpg',to='Urlaub/Küste.jpg')
+        n=actions.count('transfer')
+        expected=[('2','skip'),('1','keep')][n]
+        assert route.request.post_data_json==dict(source='1',target=expected[0],path='Küste.jpg',to='Urlaub/Küste.jpg',directory=False,conflict=expected[1]),route.request.post_data_json
         actions.append('transfer')
-        return route.fulfill(status=202,json=dict(id=74))
+        api['/jobs']=[dict(id=74+n,kind='files.copy',state='running',progress=42,message='32 / 76 MiB · 8 MiB/s · ca. 6s',created_at='2026-12-21T11:00:00Z')]
+        return route.fulfill(status=202,json=dict(id=74+n))
     if path=='/api/v1/storage/files':
         q=route.request.post_data_json
         op=q['op']
@@ -24,6 +29,9 @@ def answer(route):
         if op=='info':return route.fulfill(json=info)
         if op=='list':return route.fulfill(json=entries if not q['path'] else [])
         if op=='bin':return route.fulfill(json=[])
+        if op=='mkdir':
+            assert q['queue']
+            return route.fulfill(status=202,json=dict(id=80))
         if op=='policy':assert q['policy']['rights']['u:max']=='deny'
         if op=='upload':assert q['data']=='YWJj' and q['final']
         return route.fulfill(json=True)
@@ -36,6 +44,18 @@ with sync_playwright() as pw:
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.route('**/*',answer)
+    p.add_init_script('''{
+        const Native=window.EventSource;
+        window.EventSource=class extends EventTarget {
+            constructor(url){
+                super();
+                if(!url.includes('/jobs/events')) return new Native(url);
+                window.jobsFeed=this;
+                queueMicrotask(()=>this.dispatchEvent(new Event('open')));
+            }
+            close(){}
+        }
+    }''')
     p.set_default_timeout(4000)
     p.goto('http://nexos.test/#/files')
     def click(name):p.get_by_role('button',name=name,exact=True).click()
@@ -54,21 +74,24 @@ with sync_playwright() as pw:
     assert not p.get_by_text('Bergsee.jpg',exact=True).count()
     p.get_by_label('Dateien suchen').fill('')
     p.get_by_label('Küste.jpg auswählen').check()
-    click('Im Hintergrund kopieren')
+    click('Kopieren nach …')
     dialog=p.get_by_role('dialog')
     dialog.get_by_label('Unterordner').select_option('Urlaub')
     for width,title in [(1320,'breit'),(375,'schmal')]:
         p.set_viewport_size(dict(width=width,height=920))
         assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
         dialog.screenshot(path=out/('transfer-'+title+'.png'))
-    click('Kopie starten')
-    p.get_by_role('link',name='Kopierauftrag #74 ansehen').wait_for()
+    assert dialog.get_by_label('Bei gleichem Namen').input_value()=='keep'
+    dialog.get_by_label('Bei gleichem Namen').select_option('skip')
+    dialog.get_by_role('button',name='Kopieren',exact=True).click()
+    p.get_by_role('link',name='Kopieren · 42 %').wait_for()
     assert 'transfer' in actions
     p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_label('Küste.jpg auswählen').check()
     click('Kopieren')
     click('Urlaub')
     click('Einfügen (1)')
+    assert p.get_by_label('Bei gleichem Namen').count()==0 or p.get_by_label('Bei gleichem Namen').input_value()=='keep'
     click('Favorit')
     click('+ Ordner')
     p.get_by_role('dialog').get_by_label('Name').fill('Sommer')
@@ -85,7 +108,26 @@ with sync_playwright() as pw:
     capture('konten')
     click('SMB')
     capture('smb')
-    assert all(op in actions for op in ['upload','copy','mkdir','policy']),actions
+    assert all(op in actions for op in ['upload','mkdir','policy']) and actions.count('transfer')==2,actions
+    p.goto('http://nexos.test/#/overview')
+    card=p.get_by_role('region',name='Aktive Aufträge')
+    card.get_by_role('progressbar').wait_for()
+    assert card.get_by_role('progressbar').get_attribute('aria-valuenow')=='42'
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        p.screenshot(path=out/('auftraege-'+title+'.png'))
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'running',progress:81,created_at:'2026-12-21T11:00:00Z'})}))''')
+    card.get_by_text('81 %').wait_for()
+    p.get_by_role('link',name='Kopieren · 81 %').click()
+    p.get_by_role('heading',name='Aufträge').wait_for()
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
+    p.get_by_role('link',name='Kopieren · 81 %').wait_for(state='detached')
+    p.goto('http://nexos.test/#/files')
+    p.get_by_label('Urlaub auswählen').check()
+    click('Kopieren nach …')
+    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen']
+    click('Schließen')
     me['isAdmin']=False
     p.reload()
     p.get_by_role('navigation',name='Hauptnavigation').wait_for()

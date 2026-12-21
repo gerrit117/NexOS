@@ -18,7 +18,7 @@ func TestTransferSafety(t *testing.T) {
 	for _, mode := range []string{"copy", "conflict", "changed", "collision", "cancel", "empty", "symlink", "owner", "folder", "outside"} {
 		t.Run(mode, func(t *testing.T) {
 			a, b := t.TempDir(), t.TempDir()
-			q := CopyRequest{"1", "2", "source", "target"}
+			q := CopyRequest{Source: "1", Target: "2", Path: "source", To: "target"}
 			value := "nexos-transfer"
 			if mode == "empty" {
 				value = ""
@@ -115,9 +115,89 @@ func TestTransferSafety(t *testing.T) {
 	}
 }
 func TestInvalidCopyTargets(t *testing.T) {
-	for _, q := range []CopyRequest{{"1", "1", "a", "a"}, {"2", "1", ".zfs/snapshot/a", "a"}, {"1", "2", "x", "/tmp/x"}, {"0", "1", "a", "a"}, {"1", "2", "x", ".nx-upload-abc"}} {
+	for _, q := range []CopyRequest{{Source: "1", Target: "1", Path: "a", To: "a"}, {Source: "2", Target: "1", Path: ".zfs/snapshot/a", To: "a"}, {Source: "1", Target: "2", Path: "x", To: "/tmp/x"}, {Source: "0", Target: "1", Path: "a", To: "a"}, {Source: "1", Target: "2", Path: "x", To: ".nx-upload-abc"}} {
 		if q.Valid() {
 			t.Fatal(q)
 		}
+	}
+}
+
+func TestConflictPolicies(t *testing.T) {
+	for _, policy := range []string{"keep", "skip", "replace", "changed", "late", "unknown"} {
+		t.Run(policy, func(t *testing.T) {
+			a, b := t.TempDir(), t.TempDir()
+			q := CopyRequest{Source: "1", Target: "2", Path: "foto.jpg", To: "foto.jpg", Conflict: policy}
+			if policy == "changed" || policy == "late" {
+				q.Conflict = "replace"
+			}
+			write := func(file, val string) {
+				if e := os.WriteFile(file, []byte(val), 0600); e != nil {
+					t.Fatal(e)
+				}
+			}
+			write(a+"/foto.jpg", "new")
+			if policy != "late" {
+				write(b+"/foto.jpg", "original")
+			}
+			tr, e := beginCopy(q, a, b)
+			if policy == "unknown" {
+				if e == nil {
+					t.Fatal("invalid conflict")
+				}
+				return
+			}
+			if policy == "skip" {
+				if !errors.Is(e, skipped) {
+					t.Fatal(e)
+				}
+				return
+			}
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer tr.close()
+			if policy == "changed" || policy == "late" {
+				write(b+"/foto.jpg", "changed value")
+			}
+			p, e := tr.advance(t.Context(), 20, func(*os.File) error { return nil })
+			tr.close()
+			read := func(name string) string {
+				s, e := os.ReadFile(b + "/" + name)
+				if e != nil {
+					t.Fatal(e)
+				}
+				return string(s)
+			}
+			if policy == "changed" || policy == "late" {
+				if e == nil || read("foto.jpg") != "changed value" {
+					t.Fatal(e)
+				}
+				return
+			}
+			if e != nil || !p.Done {
+				t.Fatal(p, e)
+			}
+			if policy == "keep" && (read("foto.jpg") != "original" || read("foto (2).jpg") != "new") {
+				t.Fatal("rename")
+			}
+			if policy == "replace" && read("foto.jpg") != "new" {
+				t.Fatal("replace")
+			}
+		})
+	}
+	if nextName(".env", 1, false) != ".env (2)" || nextName("ord.ner", 1, true) != "ord.ner (2)" {
+		t.Fatal("extension")
+	}
+	q := CopyRequest{Source: "1", Target: "1", Path: "dir", To: "dir/sub", Directory: true, Conflict: "keep"}
+	if q.Valid() {
+		t.Fatal("recursive target")
+	}
+	q.To = "dir"
+	if !q.Valid() {
+		t.Fatal("same folder duplicate")
+	}
+	q.Conflict = "replace"
+	if q.Valid() {
+		t.Fatal("folder overwrite")
 	}
 }

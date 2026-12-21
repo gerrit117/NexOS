@@ -7,6 +7,8 @@
   type Policy={smb:boolean;rights:Record<string,string>};
   type Net={enabled:boolean;auto:boolean;server:string;workgroup:string};
   type Data={shares:{name:string;id:string;description:string;docker:boolean;path:string}[];users:Record<string,Account>;groups:string[];rules:Record<string,Policy>;network:Net;active:boolean;available:boolean;effective:Record<string,Record<string,string>>};
+  let cut=$state(false);
+  let clip=$state<{source:string;path:string;directory:boolean}[]>([]);
   let view=$state('Dateimanager'),data=$state<Data>(),busy=$state(false),message=$state(''),error=$state('');
   let id=$state(''),policy=$state<Policy>({smb:false,rights:{}}),net=$state<Net>({server:'',workgroup:'',enabled:false,auto:false});
   let group=$state(''),account=$state<Account>({name:'',groups:[],disabled:false}),editing=$state(false),password=$state<HTMLInputElement>();
@@ -100,7 +102,7 @@
         {/each}
       </aside>
       {#if view==='Dateimanager'}
-        {#key id}<FileBrowser shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
+        {#key id}<FileBrowser bind:clip bind:cut shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
       {:else}
         <section class="panel panelbody">
           <h2>{current.name}</h2>

@@ -335,3 +335,21 @@ func TestJobEventsEndWhenPermissionRevoked(t *testing.T) {
 		t.Fatal("strom endet nicht nach rechteentzug")
 	}
 }
+func TestActiveOutsideJobHistory(t *testing.T) {
+	e, _, _ := jobsEnv(t)
+	old, err := e.store.CreateJob(t.Context(), "files.copy", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, err := e.store.CreateJob(t.Context(), "files.move", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.store.FinishJob(t.Context(), latest, store.JobDone, ""); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := e.store.JobHistory(t.Context(), 1, true)
+	if err != nil || len(rows) != 2 || rows[1].ID != old {
+		t.Fatal(rows, err)
+	}
+}

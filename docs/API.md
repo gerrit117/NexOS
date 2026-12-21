@@ -294,6 +294,12 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Dateiaktionen ab nas9
+
+- `POST /api/v1/storage/transfers` akzeptiert zusätzlich `directory: true` für einen Ordnerbaum und `conflict` mit `keep` (nummerieren), `skip` (überspringen) oder `replace` (nur Dateien). Ohne Angabe bleibt der bisherige Fehler bei Namenskonflikt erhalten. Die WebUI sendet standardmäßig `keep`.
+- `POST /api/v1/storage/files` mit `queue: true` unterstützt `mkdir`, `move`, `trash` und `restore`. Bei move und restore sind keep und skip möglich. Antwort bei Annahme ist HTTP 202 mit Auftrags-ID.
+- `GET /api/v1/jobs?limit=100&active=1` liefert neben der Historie alle wartenden und laufenden Aufträge ohne Duplikate. Die Rechte für Abfrage und Abbruch bleiben unverändert.
+
 ### Hintergrundkopien ab nas8
 
 `POST /api/v1/storage/transfers` erfordert eine HTTPS-Administratorsitzung. Beispiel für eine einzelne Datei zwischen bereits eingehängten gemeinsamen Ordnern.

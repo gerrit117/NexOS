@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/gerrit117/nexos/internal/brokerclient"
+	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/pool"
 	"io"
 	"net/http"
@@ -139,6 +140,43 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	case "account", "group", "network", "policy", "prepare", "mkdir", "upload", "copy", "move", "restore", "trash":
 	default:
 		writeError(w, 400, "Unbekannte Aktion.")
+		return
+	}
+	if q.Queue {
+		if r.TLS == nil || s.cfg.Broker == nil {
+			writeError(w, 403, "HTTPS erforderlich.")
+			return
+		}
+		if !s.jobsReady(w) {
+			return
+		}
+		switch q.Op {
+		case "move", "restore", "trash", "mkdir":
+		default:
+			writeError(w, 400, "Ungültiger Auftrag.")
+			return
+		}
+		if q.Conflict != "" && q.Conflict != "keep" && q.Conflict != "skip" {
+			writeError(w, 400, "Ungültige Konfliktregel.")
+			return
+		}
+		req := pool.FileRequest{Conflict: q.Conflict, ID: q.ID, Path: q.Path, To: q.To, Op: q.Op}
+		uid, user := sub.UserID, sub.Username
+		id, err := s.cfg.Jobs.SubmitFunc(r.Context(), "files."+q.Op, uid, func(ctx context.Context, report jobs.Report) error {
+			client := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 200 * time.Second}
+			var changed bool
+			err := client.Call(ctx, "storage.files", uid, user, req, &changed)
+			if err == nil && !changed {
+				report(100, "Übersprungen")
+			}
+			return err
+		})
+		if err != nil {
+			writeError(w, 503, "Auftrag nicht verfügbar.")
+			return
+		}
+		s.audit(r, sub, "files."+q.Op+".queue", q.ID, "ok", strconv.FormatInt(id, 10))
+		writeJSON(w, 202, map[string]int64{"id": id})
 		return
 	}
 	ok := s.storageCall(w, r, sub, pool.ManageSocket, "storage.files", q)

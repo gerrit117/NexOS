@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError, bytes, can, celsius, duration, dateTime, kbit, PERM, type Me, type RouterHost, type RouterPort, type RouterStatus, type RouterTraffic, type Status } from '../lib/api';
+  import JobProgress from '../lib/JobProgress.svelte';
   import { notifications } from '../lib/notifications.svelte';
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
@@ -191,6 +192,7 @@
   {#if st}<span class="badge good">Live · alle 5 Sekunden</span>{/if}
 </div>
 
+{#if can(me,PERM.jobs)}<JobProgress/>{/if}
 {#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
 
 {#if can(me, PERM.notifications) && (notifications.summary?.unacked_critical ?? 0) > 0}

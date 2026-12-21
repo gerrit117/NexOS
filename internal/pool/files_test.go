@@ -73,3 +73,24 @@ func TestFilesConfined(t *testing.T) {
 		t.Fatal("overwritten")
 	}
 }
+func TestMoveConflicts(t *testing.T) {
+	root := t.TempDir()
+	for _, file := range []string{"a", "b"} {
+		if e := os.WriteFile(root+"/"+file, []byte(file), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	q := FileRequest{Op: "move", Path: "a", To: "b", Conflict: "skip"}
+	if changed, e := filesAt(t.Context(), root, q); e != nil || changed != false {
+		t.Fatal(changed, e)
+	}
+	q.Conflict = "keep"
+	if _, e := filesAt(t.Context(), root, q); e != nil {
+		t.Fatal(e)
+	}
+	for name, want := range map[string]string{"b": "b", "b (2)": "a"} {
+		if data, e := os.ReadFile(root + "/" + name); e != nil || string(data) != want {
+			t.Fatal(name, e)
+		}
+	}
+}

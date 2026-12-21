@@ -37,7 +37,7 @@ func (s *Server) handleJobs(w http.ResponseWriter, r *http.Request, _ *rbac.Subj
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	list, err := s.cfg.Store.ListJobs(r.Context(), limit)
+	list, err := s.cfg.Store.JobHistory(r.Context(), limit, r.URL.Query().Get("active") == "1")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "aufträge nicht lesbar")
 		return

@@ -17,14 +17,22 @@ import (
 )
 
 type CopyRequest struct {
-	Source string `json:"source"`
-	Target string `json:"target"`
-	Path   string `json:"path"`
-	To     string `json:"to"`
+	Conflict  string `json:"conflict,omitempty"`
+	Directory bool   `json:"directory,omitempty"`
+	Source    string `json:"source"`
+	Target    string `json:"target"`
+	Path      string `json:"path"`
+	To        string `json:"to"`
 }
 
 func (q CopyRequest) Valid() bool {
-	return number.MatchString(q.Source) && number.MatchString(q.Target) && relative(q.Path) && relative(q.To) && q.Path != "" && q.To != "" && (q.Source != q.Target || q.Path != q.To)
+	if q.Conflict != "" && q.Conflict != "keep" && q.Conflict != "skip" && (q.Conflict != "replace" || q.Directory) {
+		return false
+	}
+	if q.Source == q.Target && q.Directory && strings.HasPrefix(q.To, q.Path+"/") {
+		return false
+	}
+	return number.MatchString(q.Source) && number.MatchString(q.Target) && relative(q.Path) && relative(q.To) && q.Path != "" && q.To != "" && (q.Source != q.Target || q.Path != q.To || q.Conflict == "keep")
 }
 
 type CopyStep struct {
@@ -33,6 +41,8 @@ type CopyStep struct {
 	Cancel bool
 }
 type CopyProgress struct {
+	Skipped      bool
+	Destination  string
 	Token        string
 	Total, Bytes int64
 	Done         bool
@@ -45,6 +55,7 @@ type transfer struct {
 	request       CopyRequest
 	src, dir, out *os.File
 	original      os.FileInfo
+	replace       os.FileInfo
 	temp          string
 	copied        int64
 	timer         *time.Timer
@@ -140,8 +151,23 @@ func beginCopy(q CopyRequest, source, target string) (*transfer, error) {
 		return nil, e
 	}
 	if f, e := inside(t.dir, path.Base(q.To), unix.O_PATH, 0); e == nil {
+		info, err := f.Stat()
 		f.Close()
-		return nil, errors.New("Zieldatei bereits vorhanden.")
+		if err != nil {
+			return nil, err
+		}
+		switch q.Conflict {
+		case "skip":
+			return nil, skipped
+		case "keep":
+		case "replace":
+			if !info.Mode().IsRegular() || os.SameFile(info, t.original) {
+				return nil, invalid
+			}
+			t.replace = info
+		default:
+			return nil, errors.New("Zieldatei bereits vorhanden.")
+		}
 	} else if !errors.Is(e, unix.ENOENT) {
 		return nil, e
 	}
@@ -213,11 +239,11 @@ func (t *transfer) advance(ctx context.Context, block int64, owner func(*os.File
 	if !t.matches() || ctx.Err() != nil {
 		return p, invalid
 	}
-	fd := int(t.dir.Fd())
-	if e = unix.Renameat2(fd, t.temp, fd, path.Base(t.request.To), unix.RENAME_NOREPLACE); e != nil {
-		return p, errors.New("Ziel konnte nicht angelegt werden. Namen und Platz prüfen.")
+	if e = t.publish(); errors.Is(e, skipped) {
+		p.Skipped = true
+	} else if e != nil {
+		return p, e
 	}
-	t.temp = ""
 	p.Done = true
 	return p, nil
 }
@@ -267,7 +293,23 @@ func Transfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 		if e != nil {
 			return p, e
 		}
+		if q.Directory {
+			root, err := os.Open(src)
+			if err != nil {
+				return p, err
+			}
+			defer root.Close()
+			dir, err := inside(root, q.Path, unix.O_DIRECTORY, 0)
+			if err != nil {
+				return p, err
+			}
+			dir.Close()
+			return copyDirectory(dst, q.CopyRequest)
+		}
 		t, e = beginCopy(q.CopyRequest, src, dst)
+		if errors.Is(e, skipped) {
+			return CopyProgress{Skipped: true, Done: true}, nil
+		}
 		if e != nil {
 			return p, e
 		}

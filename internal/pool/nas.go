@@ -43,6 +43,8 @@ type Info struct {
 	Effective map[string]map[string]string `json:"effective"`
 }
 type FileRequest struct {
+	Conflict string  `json:"conflict,omitempty"`
+	Queue    bool    `json:"queue,omitempty"`
 	Token    string  `json:"token"`
 	Final    bool    `json:"final"`
 	Op       string  `json:"op"`

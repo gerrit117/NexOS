@@ -26,6 +26,10 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 [Verbindlicher Plan für NexAI](NEXAI.md) konkretisiert Phase 6. Ab nas8 werden neue Aufträge mit stabilen IDs, serverseitiger Rechteprüfung und nachvollziehbarem Ergebnis vorbereitet. Das optionale KI-Menü, mehrere Chats, kontrollierte Systemaktionen, MCP in beiden Richtungen und isolierte Projektumgebungen mit gemeinsamem SDK-Bestand folgen in Phase 6.
 
+## Bedienung und Texte
+
+Längere serverseitige Aktionen laufen nach Bestätigung als Auftrag. Die Kopfzeile zeigt den Fortschritt im gesamten System, die Übersicht die einzelnen laufenden Aufträge. Schaltflächen benennen die Handlung direkt, etwa „Kopieren“. Bei Konflikten bietet die Oberfläche die tatsächlich verfügbaren Entscheidungen an. Interne Projektregeln und technische Selbstverständlichkeiten gehören nicht in die Bedienoberfläche. Konkrete Folgen einer riskanten Entscheidung müssen vor der Bestätigung erkennbar sein.
+
 ## Leitprinzip der Reihenfolge
 
 1. **Erst der senkrechte Schnitt, dann die Breite.** Login → erlaubte Statusabfrage → UI → Audit → Paket. Wenn dieser eine Weg nicht sauber ist, hilft kein zweites Modul.

@@ -91,7 +91,7 @@ func entry(f *os.File, name string) (Entry, error) {
 	}
 	return Entry{name, i.IsDir(), i.Size(), i.ModTime(), i.Mode().String()}, nil
 }
-func listDir(f *os.File) ([]Entry, error) {
+func listDir(f *os.File, strict bool) ([]Entry, error) {
 	out := []Entry{}
 	names, e := f.Readdirnames(10001)
 	if e != nil && e != io.EOF {
@@ -102,14 +102,23 @@ func listDir(f *os.File) ([]Entry, error) {
 	}
 	for _, name := range names {
 		if !relative(name) {
+			if strict {
+				return nil, invalid
+			}
 			continue
 		}
 		a, e := inside(f, name, unix.O_PATH, 0)
 		if e != nil {
+			if strict {
+				return nil, e
+			}
 			continue
 		}
 		item, e := entry(a, name)
 		a.Close()
+		if e != nil && strict {
+			return nil, e
+		}
 		if e == nil {
 			out = append(out, item)
 		}
@@ -209,13 +218,13 @@ func filesAt(ctx context.Context, root string, q FileRequest) (result any, err e
 			q.Path = trash
 		}
 	}
-	if q.Op == "list" || q.Op == "bin" {
+	if q.Op == "list" || q.Op == "bin" || q.Op == "tree" {
 		d, e := inside(base, q.Path, unix.O_DIRECTORY, 0)
 		if e != nil {
 			return nil, e
 		}
 		defer d.Close()
-		return listDir(d)
+		return listDir(d, q.Op == "tree")
 	}
 	if q.Path == "" {
 		return nil, invalid
@@ -317,7 +326,20 @@ func filesAt(ctx context.Context, root string, q FileRequest) (result any, err e
 		if q.Op == "copy" {
 			return true, copyItem(ctx, parent, dest, name, path.Base(q.To), 0)
 		}
-		return true, unix.Renameat2(int(parent.Fd()), name, int(dest.Fd()), path.Base(q.To), unix.RENAME_NOREPLACE)
+		for i := 0; i < 10000; i++ {
+			dst := nextName(path.Base(q.To), i, info.Directory)
+			e = unix.Renameat2(int(parent.Fd()), name, int(dest.Fd()), dst, unix.RENAME_NOREPLACE)
+			if errors.Is(e, unix.EEXIST) && (q.Op == "move" || q.Op == "restore") {
+				switch q.Conflict {
+				case "keep":
+					continue
+				case "skip":
+					return false, nil
+				}
+			}
+			return true, e
+		}
+		return nil, invalid
 	}
 	return nil, invalid
 }

@@ -33,3 +33,28 @@ func TestCopyJob(t *testing.T) {
 		}
 	}
 }
+
+func TestTreeCopy(t *testing.T) {
+	q := pool.CopyRequest{Source: "1", Target: "2", Path: "photos", To: "album", Directory: true, Conflict: "keep"}
+	var visited []string
+	list := func(ctx context.Context, p string) ([]pool.Entry, error) {
+		if p == "photos" {
+			return []pool.Entry{{Name: "empty", Directory: true}, {Name: "nested", Directory: true}}, nil
+		}
+		if p == "photos/nested" {
+			return []pool.Entry{{Name: "a.jpg"}}, nil
+		}
+		return nil, nil
+	}
+	step := func(ctx context.Context, s pool.CopyStep) (pool.CopyProgress, error) {
+		visited = append(visited, s.To)
+		return pool.CopyProgress{Done: true, Destination: "album (2)"}, nil
+	}
+	end := 0
+	if err := folderJob(q, step, list)(t.Context(), func(n int, _ string) { end = n }); err != nil {
+		t.Fatal(err)
+	}
+	if len(visited) != 4 || visited[1] != "album (2)/empty" || visited[3] != "album (2)/nested/a.jpg" || end != 100 {
+		t.Fatal(visited, end)
+	}
+}

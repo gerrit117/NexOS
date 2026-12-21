@@ -1,13 +1,36 @@
 <script lang="ts">
-  import {onMount} from 'svelte';
+  import {onMount,untrack} from 'svelte';
   import {api,ApiError} from './api';
-  let {id,name,shares,onunauthorized}:{shares:{id:string;name:string}[];id:string;name:string;onunauthorized:()=>void}=$props();
+  import {activity} from './activity.svelte';
+  import {jobDone} from './api';
+  type Clip={source:string;path:string;directory:boolean};
+  let {id,name,shares,onunauthorized,clip=$bindable([]),cut=$bindable(false)}:{clip:Clip[];cut:boolean;shares:{id:string;name:string}[];id:string;name:string;onunauthorized:()=>void}=$props();
   type Entry={name:string;size:number;directory:boolean;modified:string;mode:string};
   let cwd=$state(''),entries=$state<Entry[]>([]),busy=$state(false),problem=$state(''),query=$state(''),tiles=$state(false),bin=$state(false);
-  let picked=$state<string[]>([]),clip=$state<string[]>([]),cut=$state(false),upload=$state<HTMLInputElement>(),progress=$state('');
+  let picked=$state<string[]>([]),upload=$state<HTMLInputElement>(),progress=$state('');
   let dialog=$state<HTMLDialogElement>(),op=$state(''),value=$state(''),preview=$state(''),menu=$state('');
-  let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),queued=$state(0);
+  let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),pending=$state<number[]>([]),conflict=$state("keep");
+  const selection=()=>picked.map(n=>({source:id,path:path(n),directory:!!entries.find(e=>e.name===n)?.directory}));
+  const queue=async (fields:object,copy=false)=>{
+    const row=await api<{id:number}>('POST',copy?'/storage/transfers':'/storage/files',copy?fields:{...fields,id,queue:true});
+    pending.push(row.id);
+    void activity.refresh();
+  };
+  $effect(()=>{
+    const finished=pending.map(n=>activity.jobs[n]).filter(j=>j&&jobDone(j));
+    if(!finished.length||busy||editing)return;
+    untrack(()=>{
+      pending=pending.filter(n=>!finished.some(j=>j.id===n));
+      const failed=finished.find(j=>j.state==='failed');
+      if(failed)problem=failed.error||'Dateiaktion fehlgeschlagen.';
+      const folder=cwd,trash=bin;
+      void call<Entry[]>(trash?'bin':'list',{path:folder}).then(rows=>{
+        if(cwd===folder&&bin===trash&&!busy){entries=rows;picked=picked.filter(n=>rows.some(r=>r.name===n))}
+      }).catch(()=>{});
+    });
+  });
   let request=0;
+  let editing=$state(false);
   async function browse(v:string,p:string){
     const seq=++request;
     target=v;folder=p;dirs=[];loading=true;targetError='';
@@ -20,7 +43,7 @@
   let favorites=$state<string[]>([]);
   const visible=$derived(entries.filter(e=>e.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(b.directory)-Number(a.directory)||a.name.localeCompare(b.name,'de',{numeric:true})));
   const item=$derived(entries.find(e=>e.name===picked[0]));
-  const titles:Record<string,string>={transfer:'Im Hintergrund kopieren',mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
+  const titles:Record<string,string>={transfer:'Kopieren nach …',mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
   const join=(p:string,s:string)=>p?p+'/'+s:s;
   const path=(n:string)=>join(cwd,n);
   const display=(s:string)=>bin?s.slice(13):s;
@@ -43,18 +66,21 @@
   }
   function ask(action:string){
     menu='';op=action;value=action==='move'?picked[0]:action==='restore'?display(picked[0]):'';
+    if(action==='restore'||action==='move')conflict='keep';
     if(action==='transfer'){
-      value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
+      conflict='keep';value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
     }
-    dialog?.showModal()
+    editing=true;dialog?.showModal()
   }
-  function stash(move:boolean){cut=move;clip=picked.map(path);menu=''}
+  function stash(move:boolean){cut=move;clip=selection();conflict='keep';menu=''}
   async function paste(){
     for(const src of [...clip]){
-      await call(cut?'move':'copy',{path:src,to:path(src.split('/').pop()!)});
-      clip=clip.filter(s=>s!==src);
+      const to=path(src.path.split('/').pop()!);
+      if(cut)await queue({op:'move',path:src.path,to,conflict:conflict==='replace'?'keep':conflict});
+      else await queue({...src,target:id,to,conflict},true);
+      clip=clip.slice(1);
     }
-    await load()
+    cut=false;conflict='keep'
   }
   function token(){return Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')}
   async function put(file:File){
@@ -89,18 +115,29 @@
     dialog?.close();
     void run(async()=>{
       if(op==='transfer'){
-        const result=await api<{id:number}>('POST','/storage/transfers',{source:id,target,path:path(picked[0]),to:join(folder,value)});
-        queued=result.id;picked=[];return
+        for(const src of selection()){
+          await queue({...src,target,to:join(folder,picked.length===1?value:src.path.split('/').pop()!),conflict},true)
+        }
+        picked=[];return
       }
-      if(op==='trash'){for(const file of picked)await call('trash',{path:path(file)})}
-      else if(op==='file')await put(new File([],value));
-      else if(op==='mkdir')await call(op,{path:path(value)});
-      else if(op==='restore')await call(op,{path:picked[0],to:path(value)});
-      else if(op==='move')await call(op,{path:path(picked[0]),to:path(value)});
-      await load()
+      if(op==='trash'){for(const file of picked)await queue({op:'trash',path:path(file)})}
+      else if(op==='file'){await put(new File([],value));await load()}
+      else if(op==='mkdir')await queue({op,path:path(value)});
+      else if(op==='restore')await queue({op,path:picked[0],to:path(value),conflict});
+      else if(op==='move')await queue({op,path:path(picked[0]),to:path(value),conflict});
+      picked=[]
     })
   }
 </script>
+{#snippet policy(folders:boolean)}
+  <label class="policy">Bei gleichem Namen
+    <select class="input" bind:value={conflict}>
+      <option value="keep">Beide behalten</option>
+      <option value="skip">Überspringen</option>
+      {#if !folders}<option value="replace">Ersetzen</option>{/if}
+    </select>
+  </label>
+{/snippet}
 <section class="panel panelbody" aria-label="Dateimanager" ondragover={e=>e.preventDefault()} ondrop={e=>{e.preventDefault();send(Array.from(e.dataTransfer?.files??[]))}}>
   <div class="line">
     <div class="actions">
@@ -122,12 +159,15 @@
         <input bind:this={upload} type="file" multiple hidden onchange={e=>{send(Array.from(e.currentTarget.files??[]));e.currentTarget.value=''}}/>
         <button class="btn" disabled={busy} onclick={()=>ask('mkdir')}>+ Ordner</button>
         <button class="btn" disabled={busy} onclick={()=>ask('file')}>+ Datei</button>
-        {#if clip.length}<button class="btn" disabled={busy} onclick={()=>run(paste)}>Einfügen ({clip.length})</button>{/if}
+        {#if clip.length&&(!cut||clip[0].source===id)}
+          {@render policy(cut||clip.some(x=>x.directory))}
+          <button class="btn btn-primary" disabled={busy} onclick={()=>run(paste)}>Einfügen ({clip.length})</button>
+          <button class="crumb" aria-label="Zwischenablage leeren" onclick={()=>clip=[]}>×</button>
+        {/if}
       </div>
     {/if}
     <input class="input search" type="search" aria-label="Dateien suchen" placeholder="Hier suchen" bind:value={query}/>
   </div>
-  {#if queued}<div role="status" class="actions selected"><a href="#/jobs">Kopierauftrag #{queued} ansehen</a><button class="crumb" aria-label="Hinweis schließen" onclick={()=>queued=0}>×</button></div>{/if}
   {#if problem}<p role="alert">{problem}</p>{/if}
   {#if busy}<p role="status">{progress||'Lädt …'}</p>{/if}
   {#if picked.length&&!busy}
@@ -137,11 +177,12 @@
         {#if picked.length===1}<button class="btn" onclick={()=>ask('restore')}>Wiederherstellen</button>{/if}
       {:else}
         {#if picked.length===1}
-          {#if !item?.directory}<button class="btn" onclick={()=>ask('transfer')}>Im Hintergrund kopieren</button><button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button>{/if}
+          {#if !item?.directory}<button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button>{/if}
           <button class="btn" onclick={()=>ask('move')}>Umbenennen</button>
           <button class="btn" onclick={()=>ask('details')}>Eigenschaften</button>
         {/if}
         <button class="btn" onclick={()=>stash(false)}>Kopieren</button>
+        <button class="btn" onclick={()=>ask('transfer')}>Kopieren nach …</button>
         <button class="btn" onclick={()=>stash(true)}>Ausschneiden</button>
         <button class="btn" onclick={()=>ask('trash')}>In den Papierkorb</button>
       {/if}
@@ -167,27 +208,28 @@
   </div>
   <small>{visible.length} Einträge</small>
 </section>
-<dialog bind:this={dialog}>
+<dialog bind:this={dialog} onclose={()=>editing=false}>
   <form onsubmit={e=>{e.preventDefault();apply()}}>
     <h2>{titles[op]}</h2>
     {#if op==='transfer'&&item}
-      <small>{name} / {path(item.name)} · {size(item.size)}</small>
+      <small>{#if picked.length>1}{picked.length} Einträge{:else}{name} / {path(item.name)}{#if !item.directory} · {size(item.size)}{/if}{/if}</small>
       <label>Zielordner<select class="input" value={target} onchange={e=>browse(e.currentTarget.value,'')}>{#each shares as share}<option value={share.id}>{share.name}</option>{/each}</select></label>
       <label>Unterordner<select class="input" disabled={loading} value="" onchange={e=>browse(target,e.currentTarget.value==='..'?folder.split('/').slice(0,-1).join('/'):join(folder,e.currentTarget.value))}>
         <option value="">{folder||'Hauptverzeichnis'}</option>
         {#if folder}<option value="..">↑ Eine Ebene höher</option>{/if}
         {#each dirs as dir}<option value={dir}>{dir}</option>{/each}
       </select></label>
-      <label>Dateiname<input class="input" required maxlength="255" pattern="[^/]+" bind:value/></label>
+      {#if picked.length===1}<label>{item.directory?'Ordnername':'Dateiname'}<input class="input" required maxlength="255" pattern="[^/]+" bind:value/></label>{/if}
+      {@render policy(selection().some(x=>x.directory))}
       {#if targetError}<span role="alert">{targetError}</span>
-      {:else if target===id&&join(folder,value)===path(item.name)}<small>Anderen Ordner oder Dateinamen wählen.</small>
-      {:else}<small>Vorhandene Dateien bleiben erhalten.</small>{/if}
+      {:else if picked.length===1&&conflict!=='keep'&&target===id&&join(folder,value)===path(item.name)}<small>Anderen Ordner oder Dateinamen wählen.</small>
+      {/if}
     {:else if op==='details'&&item}<strong>{item.name}</strong><span>{size(item.size)} · {new Date(item.modified).toLocaleString('de-DE')}</span><code>{item.mode}</code>
     {:else if op==='preview'}<pre>{preview}</pre>
     {:else if op==='trash'}<p>{picked.length} Einträge verschieben?</p>
-    {:else}<label>Name<input class="input" required maxlength="240" bind:value/></label>{#if op==='restore'}<small>Ziel · {name}/{cwd}</small>{/if}{/if}
+    {:else}<label>Name<input class="input" required maxlength="240" bind:value/></label>{#if op==='restore'||op==='move'}{@render policy(true)}{/if}{/if}
     <div class="actions"><button type="button" class="btn" onclick={()=>dialog?.close()}>Schließen</button>
-      {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={op==='transfer'&&(loading||!!targetError||target===id&&join(folder,value)===path(picked[0]))}>{op==='transfer'?'Kopie starten':titles[op]}</button>{/if}
+      {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={op==='transfer'&&(loading||!!targetError||picked.length===1&&conflict!=='keep'&&target===id&&join(folder,value)===path(picked[0]))}>{op==='transfer'?'Kopieren':titles[op]}</button>{/if}
     </div>
   </form>
 </dialog>
@@ -214,6 +256,8 @@
   small{color:var(--nx-muted)}
   dialog{border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-panel);color:inherit;width:min(92vw,480px)}
   dialog::backdrop{background:#10182055}
+  .actions .policy{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--nx-muted)}
+  .actions .policy select{width:auto;flex:none}
   dialog{overflow-wrap:anywhere;box-sizing:border-box}
   dialog .input{min-width:0;width:100%;box-sizing:border-box}
   form,label{display:grid;gap:14px;min-width:0}
