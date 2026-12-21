@@ -22,6 +22,10 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 - Phase 5 führt native Erweiterungen im Katalog. Phase 5b integriert Proxy und Zertifikate direkt in NexOS. Ein Nginx-Proxy-Manager-Container ist keine Voraussetzung.
 - Phase 7 ergänzt die Spielebibliothek mit Geräteprofilen, getrennter Spielstandverwaltung und Offline-Auswahl. Die neuen Spezialmodule verschieben die ISO-Abnahme nicht.
 
+## NexAI und externe Clients
+
+[Verbindlicher Plan für NexAI](NEXAI.md) konkretisiert Phase 6. Ab nas8 werden neue Aufträge mit stabilen IDs, serverseitiger Rechteprüfung und nachvollziehbarem Ergebnis vorbereitet. Das optionale KI-Menü, mehrere Chats, kontrollierte Systemaktionen, MCP in beiden Richtungen und isolierte Projektumgebungen mit gemeinsamem SDK-Bestand folgen in Phase 6.
+
 ## Leitprinzip der Reihenfolge
 
 1. **Erst der senkrechte Schnitt, dann die Breite.** Login → erlaubte Statusabfrage → UI → Audit → Paket. Wenn dieser eine Weg nicht sauber ist, hilft kein zweites Modul.
@@ -94,7 +98,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | KVM/libvirt-Verwaltung | VM aus der NexOS-UI erstellen und starten |
 | **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
-| **6** | NexAI: Provider, Modelle, MCP, persistente Agenten | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
+| **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
 | **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
 | **9** | Installer/ISO, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
