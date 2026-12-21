@@ -1,5 +1,6 @@
 <script lang="ts">
   import StartupPanel from '../lib/Startup.svelte';
+  import Protection from '../lib/Protection.svelte';
   import NewPool,{type Options} from '../lib/NewPool.svelte';
   import Datasets from '../lib/Datasets.svelte';
   import PoolDetail,{type PoolStatus} from '../lib/PoolDetail.svelte';
@@ -174,6 +175,9 @@
           <progress aria-label="Poolbelegung" value={stats.alloc} max={stats.size||1}></progress>
           <div class="muted">{size(stats.alloc)} von {size(stats.size)} belegt · {size(stats.free)} frei</div>
           <PoolDetail {stats} {disks} {size}/>
+          {#if !error&&options?.pools?.some(r=>r.guid===stats.guid&&r.name===p.name)&&!stats.readonly&&stats.health==='ONLINE'}
+            <Protection name={p.name} guid={stats.guid} plan={stats.scrubPlan} scan={stats.scan} bind:working reload={load}/>
+          {/if}
           {#if stats.errors&&stats.errors!=='0'}<div class="warning">ZFS-Fehler · {stats.errors}</div>{/if}
         {/if}
         {#if stats?.filesystems?.length}

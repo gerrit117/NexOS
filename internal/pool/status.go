@@ -18,7 +18,18 @@ type Group struct {
 	State   string `json:"state"`
 	Devices []node `json:"devices"`
 }
+type Scan struct {
+	Function string `json:"function"`
+	State    string `json:"state"`
+	End      string `json:"end_time"`
+	Examined string `json:"examined"`
+	Total    string `json:"to_examine"`
+	Errors   string `json:"errors"`
+	Pause    string `json:"scrub_pause"`
+}
 type Status struct {
+	Scan        *Scan     `json:"scan,omitempty"`
+	ScrubPlan   *Schedule `json:"scrubPlan,omitempty"`
 	Filesystems []Dataset `json:"filesystems"`
 	Layout      []Group   `json:"layout"`
 	Name        string    `json:"name"`
@@ -43,6 +54,7 @@ type node struct {
 	Children map[string]node `json:"vdevs"`
 }
 type detail struct {
+	Scan   *Scan           `json:"scan_stats"`
 	GUID   string          `json:"pool_guid"`
 	State  string          `json:"state"`
 	Errors string          `json:"error_count"`
@@ -94,6 +106,7 @@ func status(ctx context.Context, call command) ([]Status, map[string]detail, err
 			*n, _ = strconv.ParseUint(f[i+3], 10, 64)
 		}
 		if d, ok := info.Pools[p.Name]; ok && d.GUID == p.GUID {
+			p.Scan = d.Scan
 			p.Errors = d.Errors
 			for _, root := range d.Nodes {
 				for _, v := range root.Children {
@@ -132,6 +145,10 @@ func List(ctx context.Context) ([]Status, error) {
 	s, _, err := status(ctx, run)
 	for i := range s {
 		s[i].Filesystems, _ = datasets(ctx, run, s[i].Name)
+		s[i].ScrubPlan = schedule(s[i].GUID, "scrub")
+		for k, d := range s[i].Filesystems {
+			s[i].Filesystems[k].Plan = schedule(s[i].GUID, d.ID)
+		}
 	}
 	return s, err
 }

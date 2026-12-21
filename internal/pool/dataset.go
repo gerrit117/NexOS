@@ -9,48 +9,65 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Dataset struct {
-	Name        string   `json:"name"`
-	ID          string   `json:"id"`
-	Used        uint64   `json:"used"`
-	Available   uint64   `json:"available"`
-	Limit       uint64   `json:"limit"`
-	Compression string   `json:"compression"`
-	Root        string   `json:"root"`
-	KeyState    string   `json:"keyState"`
-	Format      string   `json:"format"`
-	Mounted     bool     `json:"mounted"`
-	Snapshots   []string `json:"snapshots"`
-	Folder      *Folder  `json:"folder,omitempty"`
+	Plan          *Schedule         `json:"plan,omitempty"`
+	SnapshotIDs   map[string]string `json:"snapshotIds,omitempty"`
+	SnapshotBytes uint64            `json:"snapshotBytes"`
+	Name          string            `json:"name"`
+	ID            string            `json:"id"`
+	Used          uint64            `json:"used"`
+	Available     uint64            `json:"available"`
+	Limit         uint64            `json:"limit"`
+	Compression   string            `json:"compression"`
+	Root          string            `json:"root"`
+	KeyState      string            `json:"keyState"`
+	Format        string            `json:"format"`
+	Mounted       bool              `json:"mounted"`
+	Snapshots     []string          `json:"snapshots"`
+	Folder        *Folder           `json:"folder,omitempty"`
 }
 
 func datasets(ctx context.Context, call command, name string) ([]Dataset, error) {
 	if !safeName.MatchString(name) {
 		return nil, invalid
 	}
-	raw, e := call(ctx, nil, "zfs", "list", "-Hpr", "-o", "name,guid,used,avail,quota,compression,encryptionroot,keystatus,keyformat,mounted", "-t", "filesystem", name)
+	raw, e := call(ctx, nil, "zfs", "list", "-Hpr", "-o", "name,guid,used,avail,quota,compression,encryptionroot,keystatus,keyformat,mounted,usedbysnapshots", "-t", "filesystem", name)
 	if e != nil {
 		return nil, failure("Dataset-Abfrage")
 	}
-	snaps, e := call(ctx, nil, "zfs", "list", "-Hr", "-o", "name", "-t", "snapshot", name)
+	snaps, e := call(ctx, nil, "zfs", "list", "-Hpr", "-o", "name,guid", "-t", "snapshot", name)
 	if e != nil {
 		return nil, failure("Snapshot-Abfrage")
 	}
 	index := map[string][]string{}
+	ids := map[string]map[string]string{}
 	for _, s := range strings.Split(snaps, "\n") {
 		if ds, snap, ok := strings.Cut(s, "@"); ok {
-			index[ds] = append(index[ds], snap)
+			n, g, ok := strings.Cut(snap, "\t")
+			if !ok || !number.MatchString(g) {
+				return nil, invalid
+			}
+			if ids[ds] == nil {
+				ids[ds] = map[string]string{}
+			}
+			ids[ds][n] = g
+			index[ds] = append(index[ds], n)
 		}
 	}
 	var out []Dataset
 	for _, row := range strings.Split(strings.TrimSpace(raw), "\n") {
 		f := strings.Split(row, "\t")
-		if len(f) != 10 || !number.MatchString(f[1]) {
+		if len(f) != 11 || !number.MatchString(f[1]) {
 			return nil, invalid
 		}
-		d := Dataset{Name: f[0], ID: f[1], Compression: f[5], Root: f[6], KeyState: f[7], Format: f[8], Mounted: f[9] == "yes", Snapshots: index[f[0]]}
+		d := Dataset{Name: f[0], ID: f[1], Compression: f[5], Root: f[6], KeyState: f[7], Format: f[8], Mounted: f[9] == "yes", Snapshots: index[f[0]], SnapshotIDs: ids[f[0]]}
+		d.SnapshotBytes, e = strconv.ParseUint(f[10], 10, 64)
+		if e != nil {
+			return nil, invalid
+		}
 		for i, n := range []*uint64{&d.Used, &d.Available, &d.Limit} {
 			*n, e = strconv.ParseUint(f[i+2], 10, 64)
 			if e != nil {
@@ -84,6 +101,17 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 	var args []string
 	var key []byte
 	switch c.Op {
+	case "plan":
+		return true, configure(c, time.Now())
+	case "recover":
+		if d.KeyState == "unavailable" || !ValidAction(c) || d.SnapshotIDs[c.Snapshot] != c.SnapshotID {
+			return nil, invalid
+		}
+		src := d.Name + "@" + c.Snapshot
+		if zID(ctx, call, "zfs", src) != c.SnapshotID {
+			return nil, invalid
+		}
+		args = []string{"clone", "-o", "readonly=on", "-o", "mountpoint=legacy", src, c.Name + "/" + c.Child}
 	case "unlock":
 		if d.KeyState != "unavailable" || d.Root != d.Name || len(c.Key) == 0 || len(c.Key) > 1048576 {
 			return nil, invalid

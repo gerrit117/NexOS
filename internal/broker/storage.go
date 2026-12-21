@@ -12,6 +12,12 @@ import (
 func StorageActions() map[string]Action {
 	return map[string]Action{
 		"storage.progress": progressAction(),
+		"storage.alerts": {Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			if e := NoParams(p); e != nil {
+				return nil, e
+			}
+			return pool.Alerts(ctx)
+		}},
 		"storage.list": {Perm: rbac.StorageRead, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			if err := NoParams(p); err != nil {
 				return nil, err

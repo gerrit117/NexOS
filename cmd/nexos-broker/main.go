@@ -36,6 +36,8 @@ func main() {
 		defer cancel()
 		var err error
 		switch *task {
+		case "maintain":
+			err = pool.Maintain(ctx)
 		case "boot":
 			err = pool.Boot(ctx)
 		case "shutdown":

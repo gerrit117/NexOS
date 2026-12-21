@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/gerrit117/nexos/internal/pool"
 	"os"
 	"testing"
 
@@ -21,5 +22,19 @@ func TestStorageReader(t *testing.T) {
 	}
 	if status, _, _ := e.do("POST", "/api/v1/storage", admin, map[string]string{}); status >= 200 && status < 300 {
 		t.Fatal("Schreibzugriff")
+	}
+}
+
+func TestProtectionNotifications(t *testing.T) {
+	if len(protectionWarnings(pool.ProtectionAlerts{})) != 0 {
+		t.Fatal("healthy")
+	}
+	f := protectionWarnings(pool.ProtectionAlerts{Schedule: true, Scrub: true})
+	if len(f) != 2 || f[0].Key != "zfs.schedule" || f[1].Key != "zfs.scrub" || f[1].Preserve {
+		t.Fatal(f)
+	}
+	f = protectionWarnings(pool.ProtectionAlerts{Unknown: true})
+	if len(f) != 1 || !f[0].Preserve {
+		t.Fatal("lost scrub warning")
 	}
 }

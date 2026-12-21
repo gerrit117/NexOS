@@ -49,10 +49,10 @@ func TestChanges(t *testing.T) {
 			t.Fatal(tool)
 		}
 		if args[0] == "list" {
-			if args[2] == "-o" && args[3] == "name" {
-				return "archiv@vorher", nil
+			if args[2] == "-o" && args[3] == "name,guid" {
+				return "archiv@vorher\t555", nil
 			}
-			return "archiv\t123\t800\t2000\t0\tlz4\t-\t-\tnone\tno\narchiv/privat\t456\t0\t1000\t0\tzstd\tarchiv/privat\tunavailable\tpassphrase\tno", nil
+			return "archiv\t123\t800\t2000\t0\tlz4\t-\t-\tnone\tno\t123\narchiv/privat\t456\t0\t1000\t0\tzstd\tarchiv/privat\tunavailable\tpassphrase\tno\t0", nil
 		}
 		commandLine = strings.Join(args, " ")
 		return "", nil

@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type {FS} from './Datasets.svelte';
   type Leaf={path:string;state:string;guid:string;read_errors:string;write_errors:string;checksum_errors:string};
-  export type PoolStatus={filesystems?:FS[];health:string;name:string;guid:string;size:number;alloc:number;free:number;readonly:boolean;groups:string[];errors:string;layout?:{label:string;state:string;devices:Leaf[]}[]};
+  export type PoolStatus={scan?:import("./Protection.svelte").Scan;scrubPlan?:import("./Protection.svelte").Schedule;filesystems?:FS[];health:string;name:string;guid:string;size:number;alloc:number;free:number;readonly:boolean;groups:string[];errors:string;layout?:{label:string;state:string;devices:Leaf[]}[]};
   type Layer={kname:string;name:string;children?:Layer[]};
 </script>
 <script lang="ts">

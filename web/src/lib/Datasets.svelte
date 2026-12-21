@@ -1,8 +1,9 @@
 <script module lang="ts">
   type Folder={name:string;description:string;icon:string;docker:boolean;path:string};
-  export type FS={name:string;id:string;used:number;available:number;limit:number;compression:string;root:string;keyState:string;format:string;mounted:boolean;snapshots:string[]|null;folder?:Folder};
+  export type FS={plan?:import("./Protection.svelte").Schedule;snapshotIds?:Record<string,string>;snapshotBytes?:number;name:string;id:string;used:number;available:number;limit:number;compression:string;root:string;keyState:string;format:string;mounted:boolean;snapshots:string[]|null;folder?:Folder};
 </script>
 <script lang="ts">
+  import Protection from './Protection.svelte';
   import {api} from './api';
   let {items,name,guid,manage,size,reload,working=$bindable(false)}:{items:FS[];name:string;guid:string;manage:boolean;size:(n:number)=>string;reload:()=>Promise<void>;working?:boolean}=$props();
   const labels:Record<string,string>={dataset:'Dataset anlegen',settings:'Einstellungen speichern',snapshot:'Snapshot erstellen',unlock:'ZFS entsperren',mount:'Einhängen',folder:'Gemeinsamen Ordner anlegen',share:'Ordner speichern',unshare:'Freigabe aufheben'};
@@ -48,8 +49,9 @@
           <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'} · SMB aus{d.folder.docker?' · Für Docker freigegeben':''}</small>
         </div>
       {/if}
-      {#if d.snapshots?.length}<details><summary>Snapshots ({d.snapshots.length})</summary>{#each d.snapshots as snap}<div>{snap}</div>{/each}</details>{/if}
+      {#if d.snapshots?.length}<details><summary>Snapshots ({d.snapshots.length}) · {size(d.snapshotBytes??0)}</summary>{#each d.snapshots as snap}<div>{snap}</div>{/each}</details>{/if}
       {#if manage}
+        <Protection {name} {guid} {d} plan={d.plan} bind:working {reload}/>
         <div class="actions">
           {#if d.keyState==='unavailable'}
             {#if d.root===d.name}<button class="btn" disabled={working} onclick={()=>start(d,'unlock')}>Entsperren</button>{:else}<span>Schlüssel von {d.root} erforderlich</span>{/if}

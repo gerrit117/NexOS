@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/gerrit117/nexos/internal/brokerclient"
+	"github.com/gerrit117/nexos/internal/pool"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/fritzbox"
@@ -15,6 +17,7 @@ import (
 func (s *Server) NotifyChecks() []notify.Check {
 	checks := []notify.Check{notify.DiskCheck("/")}
 	if s.cfg.Broker != nil {
+		checks = append(checks, notify.Check{Prefix: "zfs.", Run: s.protectionFindings})
 		checks = append(checks, notify.BrokerCheck(func(ctx context.Context) error {
 			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()
@@ -68,4 +71,25 @@ func (s *Server) checkFritzbox(ctx context.Context) ([]notify.Finding, error) {
 			Recommendation: "Stromversorgung und Netzwerkverbindung der Box prüfen.",
 		}}, nil
 	}
+}
+
+func (s *Server) protectionFindings(ctx context.Context) ([]notify.Finding, error) {
+	client := brokerclient.Client{Socket: pool.Socket, Timeout: 4 * time.Second}
+	var a pool.ProtectionAlerts
+	if e := client.Call(ctx, "storage.alerts", 0, "", nil, &a); e != nil {
+		return nil, e
+	}
+	return protectionWarnings(a), nil
+}
+func protectionWarnings(a pool.ProtectionAlerts) []notify.Finding {
+	var out []notify.Finding
+	if a.Schedule {
+		out = append(out, notify.Finding{Key: "zfs.schedule", Resource: "ZFS", Severity: store.SeverityWarning, Title: "ZFS-Zeitplan prüfen", Diagnosis: "Ein Speicherauftrag ist fehlgeschlagen oder überfällig.", Recommendation: "Unter Speicher die Poolverfügbarkeit und die Zeitpläne prüfen."})
+	}
+	if a.Scrub {
+		out = append(out, notify.Finding{Key: "zfs.scrub", Resource: "ZFS", Severity: store.SeverityCritical, Title: "ZFS-Prüfung unvollständig oder fehlerhaft", Diagnosis: "Ein Scrub meldet Fehler oder wurde abgebrochen.", Recommendation: "Poolstatus und Datensicherung prüfen."})
+	} else if a.Unknown {
+		out = append(out, notify.Finding{Key: "zfs.scrub", Preserve: true})
+	}
+	return out
 }

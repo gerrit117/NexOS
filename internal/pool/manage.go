@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/gerrit117/nexos/internal/storage"
 )
@@ -121,6 +122,10 @@ func registered(name, id string) bool {
 }
 
 type Change struct {
+	Rule        Rule    `json:"rule"`
+	Prune       bool    `json:"prune"`
+	SnapshotID  string  `json:"snapshotId"`
+	Snapshot    string  `json:"snapshot"`
 	Auto        bool    `json:"auto"`
 	Remember    bool    `json:"remember"`
 	Op          string  `json:"op"`
@@ -185,6 +190,15 @@ func Manage(ctx context.Context, c Change) (any, error) {
 	}
 	for _, p := range active {
 		if p.Name == c.Name && p.GUID == c.GUID && p.Health == "ONLINE" && !p.ReadOnly {
+			if c.Op == "scrub" {
+				if p.Scan != nil && p.Scan.State == "SCANNING" {
+					return nil, errors.New("Poolprüfung läuft bereits.")
+				}
+				return true, startScrub(ctx, run, c.Name)
+			}
+			if c.Op == "scrubPlan" {
+				return true, configure(c, time.Now())
+			}
 			if !validDataset(c.Name, c.Dataset) {
 				return nil, invalid
 			}
@@ -221,6 +235,12 @@ func ValidAction(c Change) bool {
 		return c.GUID == "" && len(c.Drives) > 0
 	case "import":
 		return number.MatchString(c.GUID) && c.Input.Valid() && c.Input.Confirm == c.Name && c.Input.GUID == c.GUID
+	case "scrub", "scrubPlan":
+		return number.MatchString(c.GUID) && (c.Op == "scrub" || c.Rule.valid(true))
+	case "plan":
+		return number.MatchString(c.GUID) && number.MatchString(c.DatasetID) && validDataset(c.Name, c.Dataset) && c.Rule.valid(false) && (c.Rule.Keep == 0 || c.Prune)
+	case "recover":
+		return number.MatchString(c.GUID) && number.MatchString(c.DatasetID) && validDataset(c.Name, c.Dataset) && safeName.MatchString(c.Snapshot) && number.MatchString(c.SnapshotID) && safeName.MatchString(c.Child)
 	case "mount", "settings", "dataset", "snapshot", "unlock", "share", "unshare", "folder":
 		return number.MatchString(c.GUID) && number.MatchString(c.DatasetID) && validDataset(c.Name, c.Dataset)
 	}

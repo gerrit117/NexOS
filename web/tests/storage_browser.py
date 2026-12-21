@@ -22,6 +22,12 @@ def answer(route):
             body=route.request.post_data_json
             assert body['confirm']==body['op']+' '+body['name']
             actions.append(body['op'])
+            if body['op']=='plan':
+                assert body['prune'] and body['rule']==dict(every='daily',hour=2,keep=7)
+            if body['op']=='recover':
+                assert body['snapshotId']=='111' and body['child']=='Probe'
+            if body['op']=='scrubPlan':
+                assert body['rule']==dict(every='weekly',hour=2,keep=0)
             if body['op']=='resume':
                 assert body['key']=='dGVzdA==' and body['datasetId']=='123' and not body['remember']
             if body['op']=='import':
@@ -274,6 +280,40 @@ with sync_playwright() as pw:
     dialog.get_by_role('button',name='Bestätigen').click()
     dialog.wait_for(state='hidden')
     assert actions[-1]=='resume'
+    fs.update(snapshotIds={'gestern':'111'},snapshotBytes=12345678,plan=dict(every='daily',hour=2,keep=0,last=1797818400,next=1797904800))
+    data['stats'][0]['scan']=dict(function='SCRUB',state='FINISHED',end_time='1797818400',errors='0')
+    page.reload()
+    protect=page.get_by_role('group',name='Snapshot-Schutz archiv')
+    protect.get_by_role('button',name='Snapshot-Zeitplan').click()
+    protect.get_by_label('Letzte Snapshots behalten').fill('7')
+    check=protect.get_by_role('checkbox')
+    assert not check.is_checked()
+    protect.get_by_role('button',name='Zeitplan speichern').click()
+    assert actions[-1]=='resume'
+    check.check()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        protect.screenshot(path=out/('zeitplan-'+title+'.png'))
+    def send(region,button,op):
+        region.get_by_role('button',name=button).click()
+        region.get_by_role('button',name=button).wait_for(state='detached')
+        assert actions[-1]==op
+    send(protect,'Zeitplan speichern','plan')
+    protect.get_by_role('button',name='Als Klon wiederherstellen').click()
+    protect.get_by_label('Neues Dataset').fill('Probe')
+    send(protect,'Klon erstellen','recover')
+    poolcheck=page.get_by_role('group',name='Poolprüfung archiv')
+    poolcheck.get_by_role('button',name='Scrub-Zeitplan').click()
+    poolcheck.get_by_label('Intervall').select_option('weekly')
+    send(poolcheck,'Zeitplan speichern','scrubPlan')
+    poolcheck.get_by_role('button',name='Jetzt prüfen').click()
+    send(poolcheck,'Scrub starten','scrub')
+    data['stats'][0]['scan'].update(state='SCANNING',examined='4',to_examine='10',errors='1')
+    page.reload()
+    poolcheck.get_by_text('1 Fehler').wait_for()
+    assert poolcheck.get_by_role('button',name='Jetzt prüfen').is_disabled()
+    assert poolcheck.get_by_role('progressbar').get_attribute('value')=='40'
     assert not errors,errors
     browser.close()
     print('Speicher erfolgreich')
