@@ -34,6 +34,8 @@ func OpenDBAuth(path string) (*DBAuth, error) {
 
 func (a *DBAuth) Close() error { return a.db.Close() }
 
+const adminOnly = "@admin"
+
 func (a *DBAuth) Can(ctx context.Context, userID int64, perm string) (bool, error) {
 	var isAdmin, disabled int
 	err := a.db.QueryRowContext(ctx,
@@ -49,6 +51,9 @@ func (a *DBAuth) Can(ctx context.Context, userID int64, perm string) (bool, erro
 	}
 	if isAdmin != 0 {
 		return true, nil
+	}
+	if perm == adminOnly {
+		return false, nil
 	}
 	var one int
 	err = a.db.QueryRowContext(ctx,

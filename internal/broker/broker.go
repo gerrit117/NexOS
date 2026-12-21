@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"regexp"
+	"sync"
 	"time"
 )
 
@@ -59,6 +60,8 @@ var actionName = regexp.MustCompile(`^[a-z]+(\.[a-z]+){1,3}$`)
 
 // Serve nimmt Verbindungen an, bis der Listener geschlossen wird.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	var running sync.WaitGroup
+	defer running.Wait()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -67,7 +70,8 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			}
 			return err
 		}
-		go s.handle(ctx, c)
+		running.Add(1)
+		go func() { defer running.Done(); s.handle(ctx, c) }()
 	}
 }
 
@@ -114,6 +118,10 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			replyTimeout += 20 * time.Second
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
+	}
+	if req.Action == "storage.check" {
+		timeout = 170 * time.Second
+		_ = c.SetDeadline(time.Now().Add(205 * time.Second))
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

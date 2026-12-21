@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS users (
 	disabled      INTEGER NOT NULL DEFAULT 0,
 	created_at    INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS smart_samples (
+ device TEXT NOT NULL, stamp INTEGER NOT NULL, reading TEXT NOT NULL,
+ PRIMARY KEY(device,stamp)
+);
+CREATE INDEX IF NOT EXISTS smart_age ON smart_samples(stamp);
 CREATE TABLE IF NOT EXISTS docker_layout (
  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  revision INTEGER NOT NULL,

@@ -2,8 +2,10 @@ package smart
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
@@ -48,13 +50,27 @@ func collectOne(ctx context.Context, driver, name string) Reading {
 }
 func Collect(ctx context.Context) (Snapshot, error) {
 	var d struct {
-		Blockdevices []struct{ Kname, Type, Tran string }
+		Blockdevices []struct{ Kname, Type, Tran, Model, Serial, WWN string }
 	}
-	raw, err := exec.CommandContext(ctx, "/usr/bin/lsblk", "-Jd", "-o", "KNAME,TYPE,TRAN").Output()
+	raw, err := exec.CommandContext(ctx, "/usr/bin/lsblk", "-Jd", "-o", "KNAME,TYPE,TRAN,MODEL,SERIAL,WWN").Output()
 	if err != nil || json.Unmarshal(raw, &d) != nil {
 		return nil, errors.New("Geräteliste nicht lesbar")
 	}
 	out := Snapshot{}
+	boot, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	identities := map[string]int{}
+	ids := map[string]string{}
+	for _, d := range d.Blockdevices {
+		if Driver(d.Kname, d.Tran) == "" {
+			continue
+		}
+		key := strings.TrimSpace(d.WWN)
+		if key == "" && strings.TrimSpace(d.Serial) != "" {
+			key = d.Model + "|" + d.Serial
+		}
+		identities[key]++
+		ids[d.Kname] = key
+	}
 	for _, disk := range d.Blockdevices {
 		name := disk.Kname
 		driver := Driver(name, disk.Tran)
@@ -66,6 +82,14 @@ func Collect(ctx context.Context) (Snapshot, error) {
 			continue
 		}
 		r := collectOne(ctx, driver, name)
+		key := ids[name]
+		if key == "" || identities[key] != 1 {
+			if len(boot) == 0 {
+				continue
+			}
+			key = string(boot) + ":" + seq
+		}
+		r.ID = fmt.Sprintf("%x", sha256.Sum256([]byte("nexos/smart/"+key)))
 		if Sequence(name) == seq {
 			out[name] = Entry{Seq: seq, Reading: r}
 		}

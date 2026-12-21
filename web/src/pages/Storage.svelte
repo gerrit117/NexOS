@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SmartHistory from '../lib/SmartHistory.svelte';
   import LockStatus from '../lib/LockStatus.svelte';
   import ImportPreview from '../lib/ImportPreview.svelte';
   import { onMount } from 'svelte';
@@ -11,7 +12,7 @@
     ['pending','Schwebende Sektoren'],['offline','Nicht korrigierbare Sektoren'],['mediaErrors','Medienfehler'],
     ['used','Verschleiß'],['spare','Verfügbare Reserve'],['critical','NVMe-Warnbits']
   ] as const;
-  type Smart={state:string;at:string}&Partial<Record<typeof metrics[number][0],number>>;
+  type Smart={id?:string;state:string;at:string}&Partial<Record<typeof metrics[number][0],number>>;
   type Device = {
     smart?:Smart;
     name:string; kname:string; kind:string; type:string; size:number; system:boolean;
@@ -21,7 +22,8 @@
   };
   type Pool = { name:string; state:string; members:string[];
     datasets:{source:string;target:string;used:number|null;avail:number|null}[] };
-  type Inventory = {candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
+  let working=$state(false);
+  type Inventory = {canCheck?:boolean;stats?:{name:string;size:number;alloc:number;free:number;readonly:boolean;groups:string[];errors:string}[];candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
   let preview=$state(false);
   let data=$state<Inventory>(), busy=$state(false), error=$state(''), query=$state('');
   const disks=$derived(data?.disks??[]);
@@ -53,11 +55,11 @@
 <div class="titlebar">
   <div><h1>Speicher</h1><p class="muted">{#if data}Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
   <div class="actions">
-  {#if data&&!error}<button class="btn" disabled={busy} onclick={()=>preview=!preview}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
-  <button class="btn" disabled={busy} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
+  {#if data&&!error}<button class="btn" disabled={busy||working} onclick={()=>preview=!preview}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
+  <button class="btn" disabled={busy||working} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
   </div>
 </div>
-{#if data&&preview}<ImportPreview candidates={data.candidates??[]} {size} close={()=>preview=false}/>{/if}
+{#if data&&preview}<ImportPreview bind:working {onunauthorized} canCheck={data.canCheck} candidates={data.candidates??[]} {size} close={()=>preview=false}/>{/if}
 {#if error}<div class="panel panelbody" role="alert">{error} {data?'Letzter gelesener Stand wird angezeigt.':''}</div>{/if}
 {#if data}
   {#each data.warnings as warning}<div role="alert" class="warning">{warning}</div>{/each}
@@ -108,6 +110,7 @@
           {:else}
             {#if !d.pools?.length&&!d.smart}<span class="muted">Belegung unbekannt</span>{/if}
           {/each}
+          {#if d.smart?.id}{#key d.smart.at}<SmartHistory id={d.smart.id} {onunauthorized}/>{/key}{/if}
           <details>
             <summary>Partitionen und Gerätedaten</summary>
             <dl>
@@ -139,11 +142,18 @@
   <section class="stack" aria-label="ZFS-Pools">
     <h2>ZFS-Pools</h2>
     {#each pools as p (p.name)}
+      {@const stats=data.stats?.find(s=>s.name===p.name)}
       <article class="panel panelbody">
         <div class="heading">
           <div class="actions"><h3>{p.name}</h3><span class="badge" class:good={p.state==='ONLINE'} class:warn={p.state!=='ONLINE'}>{p.state||'Status unbekannt'}</span></div>
           <span class="muted">{p.members.length?'ZFS-Signatur auf '+p.members.join(', '):'Keine Laufwerke zugeordnet'}</span>
         </div>
+        {#if stats}
+          <div>{stats.groups?.join(' · ')}{stats.readonly?' · Schreibgeschützt':''}</div>
+          <progress aria-label="Poolbelegung" value={stats.alloc} max={stats.size||1}></progress>
+          <div class="muted">{size(stats.alloc)} von {size(stats.size)} belegt · {size(stats.free)} frei</div>
+          {#if stats.errors&&stats.errors!=='0'}<div class="warning">ZFS-Fehler · {stats.errors}</div>{/if}
+        {/if}
         {#each p.datasets as ds}
           <div class="line dataset">
             <div><b>{ds.source}</b><div class="muted">{ds.target}</div></div>
@@ -157,6 +167,7 @@
 {/if}
 
 <style>
+  progress{width:100%;height:8px;accent-color:var(--nx-accent)}
   .stack,.drives,.summary{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
   .drives{grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));align-items:start}
   .summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--nx-line);border:1px solid var(--nx-line);border-radius:var(--nx-radius);overflow:hidden}

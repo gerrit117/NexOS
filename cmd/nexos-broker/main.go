@@ -19,6 +19,7 @@ import (
 )
 
 var version = "dev"
+var storageMode = flag.Bool("storage", false, "Nur Speicherprüfung")
 
 func main() {
 	socket := flag.String("socket", "", "eigener Socket statt systemd-Aktivierung (nur für Tests)")
@@ -65,6 +66,10 @@ func run(log *slog.Logger, socket, dbPath, clientUser string) error {
 		Auth:       auth,
 		AllowedUID: uint32(uid),
 		Log:        log,
+	}
+	if *storageMode {
+		s.Actions = broker.StorageActions()
+		s.MaxRequest = 2 << 20
 	}
 	log.Info("nexos-broker gestartet", "version", version, "client_uid", uid)
 	return s.Serve(ctx, ln)

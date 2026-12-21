@@ -263,3 +263,11 @@ Ein Dateisystem ohne erkennbare Signatur kann weiterhin Daten enthalten. Ein Ger
 candidates enthält die lesende Vorauswahl für den Importassistenten. disk, device, size, layer, uuid, open, pool und blocked beschreiben das sichtbare Gerät. open betrifft die erkannte LUKS-Zuordnung. Bei geschlossenem LUKS bleibt pool leer. Eine leere Sperrbegründung erlaubt ausschließlich die Auswahl zur Vorprüfung. Ein Import- oder Schlüsselendpunkt existiert in nas1 nicht.
 
 Ab nas2 kann jedes Gerät in GET /api/v1/storage ein Objekt smart mit state und at (UTC) enthalten. Mögliche Zustände sind passed, warning, failed, standby, unsupported, stale und unknown. Bei unknown ohne Messung ist at der Go-Nullzeitpunkt. Für nicht unterstützte Anschlüsse fehlt smart. Fehlende Zähler sind unbekannt. Die Felder hours, cycles, reallocated, pending, offline, mediaErrors, used, spare und critical hängen vom Gerät ab. used und spare sind Prozentwerte. temperature ist die Temperatur in °C. GET liest den letzten Stand und führt keine SMART-Befehle aus.
+
+### Speicher ab nas3
+
+GET /api/v1/storage ergänzt stats mit Name, GUID als Text, Zustand, Rohkapazität, Belegung und freiem Platz in Bytes, Schreibschutz, Gruppen und Fehlerzahl. canCheck gilt für Administratoren über HTTPS mit konfiguriertem Broker. Jede Anfrage wird erneut autorisiert.
+
+GET /api/v1/storage/history?id=… erfordert storage.read und die hexadezimale Kennung smart.id. Die Antwort enthält bis zu 30 Tage Messwerte. Fehlende Messwerte werden nicht ergänzt.
+
+POST /api/v1/storage/check erfordert HTTPS und Administratorrechte. devices enthält 1 bis 32 Objekte mit device und uuid aus dem Inventar. key enthält die gemeinsamen Schlüsselbytes in Base64, bei unverschlüsselten Geräten einen leeren String. Maximal 1 MiB Schlüsselmaterial. Die erste Anfrage mit leeren Feldern guid und confirm sucht den Pool. Für den Prüfimport sind dieselbe Auswahl, erneut der Schlüssel, die zurückgegebene guid und der exakte Poolname als confirm erforderlich. Die Antwort enthält name, guid, count, checked sowie nach dem Prüfimport groups, datasets und encrypted. 400 bedeutet ungültige Eingabe, 409 einen Prüfkonflikt und 503 fehlende Dienstverbindung. Keine dauerhafte Übernahme.

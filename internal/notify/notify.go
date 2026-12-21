@@ -24,6 +24,8 @@ const (
 
 // Finding ist ein festgestelltes Problem, das gerade besteht.
 type Finding struct {
+	Renew                                                     bool // Neue Fehler seit der letzten Messung.
+	Preserve                                                  bool // Bereits gemeldet oder aktuell keine verlässliche Messung.
 	Key, Severity, Resource, Title, Diagnosis, Recommendation string
 }
 
@@ -128,7 +130,7 @@ func (s *Service) publish(n *store.Notification) {
 func (s *Service) Raise(ctx context.Context, f Finding, once bool) error {
 	n, changed, err := s.st.RaiseNotification(ctx, store.NewNotification{
 		Key: f.Key, Severity: f.Severity, Resource: f.Resource, Title: f.Title,
-		Diagnosis: f.Diagnosis, Recommendation: f.Recommendation, Once: once,
+		Diagnosis: f.Diagnosis, Recommendation: f.Recommendation, Once: once, Renew: f.Renew,
 	})
 	if err != nil {
 		return err
@@ -175,6 +177,9 @@ func (s *Service) Sweep(ctx context.Context) {
 		seen := map[string]bool{}
 		for _, f := range findings {
 			seen[f.Key] = true
+			if f.Preserve {
+				continue
+			}
 			if err := s.Raise(ctx, f, false); err != nil {
 				s.log.Warn("meldung nicht gespeichert", "key", f.Key, "fehler", err)
 			}

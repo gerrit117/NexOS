@@ -11,6 +11,7 @@ import (
 const Cache = "/run/nexos-smart/status.json"
 
 type Reading struct {
+	ID          string    `json:"id,omitempty"`
 	State       string    `json:"state"`
 	At          time.Time `json:"at"`
 	Temperature *int      `json:"temperature,omitempty"`

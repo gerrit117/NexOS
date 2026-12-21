@@ -1,0 +1,34 @@
+[Unit]
+Description=NexOS ZFS-Inventar und Prüfimport
+Requires=nexos-storage.socket
+After=nexos-storage.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nexos-broker --storage
+TimeoutStopSec=220
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_ADMIN CAP_IPC_LOCK CAP_SYS_RESOURCE CAP_MKNOD
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+UMask=0077
+RuntimeDirectory=nexos-pool-check
+ReadWritePaths=-/run/lock
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+DeviceAllow=/dev/mapper/control rw
+DeviceAllow=block-sd r
+DeviceAllow=block-blkext r
+DeviceAllow=block-virtblk r
+DeviceAllow=block-device-mapper rw

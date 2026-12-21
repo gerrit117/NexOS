@@ -38,7 +38,7 @@ type Notification struct {
 // Once: einmaliges Ereignis, das nicht von selbst verschwindet; die Bestätigung schließt es.
 type NewNotification struct {
 	Key, Severity, Resource, Title, Diagnosis, Recommendation string
-	Once                                                      bool
+	Once, Renew                                               bool
 }
 
 // NotificationSummary sind die Zähler für Glocke und Cockpit.
@@ -129,9 +129,9 @@ func (s *Store) RaiseNotification(ctx context.Context, in NewNotification) (*Not
 		return nil, false, err
 	default:
 		id = cur.ID
-		changed = cur.Severity != in.Severity
+		changed = cur.Severity != in.Severity || in.Renew
 		q := `UPDATE notifications SET severity = ?, resource = ?, title = ?, diagnosis = ?, recommendation = ?, count = count + 1, last_seen = ?`
-		if SeverityRank(in.Severity) > SeverityRank(cur.Severity) {
+		if in.Renew || SeverityRank(in.Severity) > SeverityRank(cur.Severity) {
 			q += `, acked_at = 0, acked_by = ''`
 		}
 		if _, err := tx.ExecContext(ctx, q+` WHERE id = ?`, in.Severity, in.Resource, in.Title, in.Diagnosis, in.Recommendation, now, id); err != nil {

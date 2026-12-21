@@ -8,6 +8,7 @@ data=json.loads(Path(__file__).with_name('storage_vm.json').read_text())
 me=dict(username='Anna',isAdmin=True,permissions=[])
 api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[],
      '/notifications/summary':{},'/storage':data}
+data['stats']=[dict(name='nexdata',size=213674622976,alloc=6838286848,free=206836336128,readonly=False,groups=['Einzellaufwerk'],errors='0')]
 calls=[]
 errors=[]
 code=200
@@ -16,6 +17,11 @@ def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         key=path[7:]
+        if key=='/storage/check':
+            body=route.request.post_data_json
+            assert route.request.method=='POST' and body['key']=='dGVzdA=='
+            assert (body['guid'],body['confirm']) in [('',''),('42','archiv')]
+            return route.fulfill(json=dict(name='archiv',guid='42',count=1,checked=bool(body['guid']),groups=['Einzellaufwerk'],datasets=2,encrypted=0))
         if key=='/storage':
             calls.append(route.request.method)
             if code!=200:
@@ -114,6 +120,27 @@ with sync_playwright() as pw:
     click('Auswahl prüfen')
     page.get_by_text('8 ausgewählt · 7 noch zu entsperren').wait_for()
     click('Fertig')
+    data['canCheck']=True
+    page.reload()
+    click('Import vorbereiten')
+    click('Geräte anzeigen')
+    wizard.get_by_role('checkbox').nth(1).check()
+    click('Auswahl prüfen')
+    password=wizard.locator('[type=password]')
+    password.fill('test')
+    click('Entsperren und Pool suchen')
+    confirm=wizard.get_by_label('Poolname zur Bestätigung')
+    confirm.wait_for()
+    assert not password.input_value()
+    assert wizard.get_by_text('Prüfimport starten').is_disabled()
+    confirm.fill('archiv')
+    wizard.screenshot(path=out/'pruefimport.png')
+    password.fill('test')
+    click('Prüfimport starten')
+    wizard.get_by_text('Prüfung abgeschlossen',exact=False).wait_for()
+    assert not password.count()
+    click('Fertig')
+    data['canCheck']=False
     # Simulierte Messwerte für SATA und NVMe.
     a,b=data['disks'][1:3]
     data.update(candidates=[],disks=[a,b])
@@ -130,6 +157,23 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=width,height=950))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out/('smart-'+title+'.png'),full_page=True)
+    from datetime import datetime,timezone,timedelta
+    import math
+    now=datetime.now(timezone.utc)
+    a['smart']['id']='b'*64
+    api['/storage/history']=[dict(at=(now-timedelta(minutes=i*10)).isoformat(),temperature=round(36+3*math.sin(i/9)),pending=0 if i>52 else 2) for i in range(200)]
+    page.reload()
+    page.get_by_text('SMART-Verlauf',exact=True).click()
+    page.get_by_text('Max. 39 °C').wait_for()
+    page.get_by_label('Zeitraum').select_option(label='7 Tage')
+    page.get_by_label('Messwert',exact=True).select_option(label='Schwebende Sektoren')
+    page.get_by_text('Max. 2',exact=True).wait_for()
+    page.get_by_label('Messzeitpunkt').press('Home')
+    page.get_by_label('Messwert',exact=True).select_option(label='Temperatur')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=out/('verlauf-'+title+'.png'),full_page=True)
     a.update(temperature=None,smart=dict(state='standby',at=data['at']))
     b.update(temperature=None,smart=dict(state='stale',at=data['at']))
     page.reload()

@@ -1,7 +1,8 @@
 <script lang="ts">
   import LockStatus from "./LockStatus.svelte";
+  import PoolCheck from "./PoolCheck.svelte";
   type Candidate={disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string};
-  let { candidates,size,close }:{candidates:Candidate[];size:(n:number)=>string;close:()=>void}=$props();
+  let { candidates,size,close,canCheck=false,onunauthorized,working=$bindable(false) }:{canCheck?:boolean;onunauthorized:()=>void;working?:boolean;candidates:Candidate[];size:(n:number)=>string;close:()=>void}=$props();
   let identifiers=$state(false);
   let step=$state(1),source=$state('Unraid'),chosen=$state<string[]>([]);
   const selected=$derived(candidates.filter(c=>chosen.includes(c.device)&&!c.blocked));
@@ -9,7 +10,7 @@
 </script>
 <section class="panel panelbody" aria-label="Importvorprüfung">
   <div class="actions"><span class="badge">Schritt {step} von 3</span><h2>Import vorbereiten</h2></div>
-  <p class="muted">Vorprüfung ohne Änderungen</p>
+
   {#if step===1}
     <fieldset>
       <legend>Herkunft</legend>
@@ -41,19 +42,25 @@
     {/each}
     </div>
   {:else}
-    <h3>{source} · Vorprüfung</h3>
+    <h3>{source}</h3>
     <p>{selected.length} ausgewählt · {locked.length} noch zu entsperren</p>
     {#each selected as c}
       <div class="disk"><b>/dev/{c.device}{c.pool?' · '+c.pool:''}</b>
         {#if c.layer==='LUKS'}<LockStatus open={c.open} device={c.device}/>{:else}<span class="badge">ZFS</span>{/if}
       </div>
     {/each}
-    <p>Poolzugehörigkeit ungeprüft. Entsperren und Import sind noch nicht verfügbar.</p>
+    {#if !canCheck}
+      <p>Poolzugehörigkeit ungeprüft. Für den Prüfimport sind Administratorrechte und HTTPS erforderlich.</p>
+    {:else if selected.some(c=>c.open||!c.uuid)}
+      <p>Nur geschlossene Geräte mit eindeutiger Kennung auswählen.</p>
+    {:else}
+      <PoolCheck devices={selected.map(({device,uuid})=>({device,uuid}))} locked={locked.length} {onunauthorized} bind:working/>
+    {/if}
   {/if}
   <div class="actions">
-    {#if step>1}<button class="btn" onclick={()=>step--}>Zurück</button>{/if}
+    {#if step>1}<button class="btn" disabled={working} onclick={()=>step--}>Zurück</button>{/if}
     {#if step<3}<button class="btn btn-primary" disabled={step===2&&!selected.length} onclick={()=>step++}>{step===1?'Geräte anzeigen':'Auswahl prüfen'}</button>
-    {:else}<button class="btn" onclick={close}>Fertig</button>{/if}
+    {:else}<button class="btn" disabled={working} onclick={close}>Fertig</button>{/if}
   </div>
 </section>
 <style>
