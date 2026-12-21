@@ -40,7 +40,10 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 	if err := p.Validate(); err != nil {
 		return nil, "", err
 	}
-	args := []string{"create", "--pull=never", "--name", p.Name, "--network", p.Network, "--restart", p.Restart, "--security-opt=no-new-privileges", "--label", "nexos.managed=true"}
+	args := []string{"create", "--pull=never", "--name", p.Name, "--network", p.Network, "--restart", nativePolicy(p), "--security-opt=no-new-privileges", "--label", "nexos.managed=true"}
+	if guarded(p) {
+		args = append(args, "--label", policyLabel+"="+p.Restart)
+	}
 	if p.Memory > 0 {
 		args = append(args, "--memory", strconv.Itoa(p.Memory)+"m")
 	}

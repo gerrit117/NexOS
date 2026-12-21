@@ -1,0 +1,28 @@
+[Unit]
+Description=NexOS registrierte Speicher wiederherstellen
+After=local-fs.target zfs.target zfs-mount.service
+Before=docker.service nexos-smb.service nexos-manage.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nexos-broker --storage-task=boot
+ExecStop=/usr/bin/nexos-broker --storage-task=shutdown
+TimeoutStartSec=10min
+TimeoutStopSec=180
+StateDirectory=nexos-storage
+StateDirectoryMode=0700
+RuntimeDirectory=nexos-restore
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_ADMIN CAP_IPC_LOCK CAP_SYS_RESOURCE CAP_MKNOD
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+DeviceAllow=/dev/mapper/control rw
+DeviceAllow=block-sd rw
+DeviceAllow=block-blkext rw
+DeviceAllow=block-virtblk rw
+DeviceAllow=block-device-mapper rw
+[Install]
+WantedBy=multi-user.target

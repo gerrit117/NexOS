@@ -121,6 +121,8 @@ func registered(name, id string) bool {
 }
 
 type Change struct {
+	Auto        bool    `json:"auto"`
+	Remember    bool    `json:"remember"`
 	Op          string  `json:"op"`
 	Name        string  `json:"name"`
 	GUID        string  `json:"guid"`
@@ -148,6 +150,9 @@ func Manage(ctx context.Context, c Change) (any, error) {
 		return nil, e
 	}
 	defer done()
+	if c.Op == "resume" || c.Op == "auto" || c.Op == "forget" {
+		return startupChange(ctx, c)
+	}
 	inv, e := storage.Read(ctx)
 	if e != nil {
 		return nil, e
@@ -210,6 +215,8 @@ func ValidAction(c Change) bool {
 		return false
 	}
 	switch c.Op {
+	case "resume", "auto", "forget":
+		return number.MatchString(c.GUID) && len(c.Key) <= 1048576 && (c.DatasetID == "" || c.DatasetID == "luks" || number.MatchString(c.DatasetID))
 	case "create":
 		return c.GUID == "" && len(c.Drives) > 0
 	case "import":

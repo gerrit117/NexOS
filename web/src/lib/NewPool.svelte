@@ -1,6 +1,6 @@
 <script module lang="ts">
   type Drive={device:string;seq:string;serial:string;size:number};
-  export type Options={drives:Drive[]|null;pools:{name:string;guid:string}[]|null};
+  export type Options={unknown?:boolean;startup?:import("./Startup.svelte").Startup[];drives:Drive[]|null;pools:{name:string;guid:string}[]|null};
 </script>
 <script lang="ts">
   import {api} from './api';

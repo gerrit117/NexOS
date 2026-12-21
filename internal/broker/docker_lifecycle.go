@@ -11,11 +11,21 @@ import (
 	di "github.com/gerrit117/nexos/internal/dockerinstall"
 )
 
-func lifecycleInspect(ctx context.Context, id, name, state string) (string, error) {
+func lifecycleInspect(ctx context.Context, id, name, state, action string) (string, error) {
 	var c inspected
 	raw, err := dockerCommand(ctx, "", "container", "inspect", "--format", "{{json .}}", id)
 	if err != nil || json.Unmarshal([]byte(raw), &c) != nil || c.ID != id || c.Name != "/"+name || c.State.Status != state || c.Config.Labels["nexos.managed"] != "true" {
 		return "", errors.New("Container oder Status hat sich geändert. Liste aktualisieren.")
+	}
+	if action == "start" || action == "restart" || action == "restore" {
+		if e := canStart(c); e != nil {
+			return "", e
+		}
+	}
+	if c.Config.Labels[policyLabel] != "" && len(dependencies(c)) > 0 && action == "stop" {
+		if e := markStop(id, true); e != nil {
+			return "", e
+		}
 	}
 	return c.HostConfig.RestartPolicy.Name, nil
 }
@@ -30,7 +40,7 @@ func lifecycleAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	if err := q.Validate(); err != nil {
 		return nil, err
 	}
-	if _, err := lifecycleInspect(ctx, q.ID, q.Name, q.State); err != nil {
+	if _, err := lifecycleInspect(ctx, q.ID, q.Name, q.State, q.Action); err != nil {
 		return nil, err
 	}
 	var err error
@@ -47,6 +57,9 @@ func lifecycleAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, errors.New("Docker konnte die Aktion nicht ausführen. Status und Portbelegung prüfen.")
 	}
+	if q.Action == "start" || q.Action == "restart" || q.Action == "remove" || q.Action == "discard" {
+		_ = markStop(q.ID, false)
+	}
 	return true, nil
 }
 
@@ -59,7 +72,7 @@ func restoreContainer(ctx context.Context, q di.Command) (any, error) {
 	ok := true
 	if q.Current != "" {
 		var err error
-		previous, err = lifecycleInspect(ctx, q.Current, q.Target, q.CurrentState)
+		previous, err = lifecycleInspect(ctx, q.Current, q.Target, q.CurrentState, "restore")
 		if err != nil {
 			return nil, err
 		}
@@ -88,6 +101,9 @@ func restoreContainer(ctx context.Context, q di.Command) (any, error) {
 		ok = run("start", q.ID)
 	}
 	if ok {
+		if running {
+			_ = markStop(q.ID, false)
+		}
 		return true, nil
 	}
 

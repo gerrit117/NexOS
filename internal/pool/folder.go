@@ -104,7 +104,7 @@ func share(ctx context.Context, c Change, d Dataset, call command) (any, error) 
 		if os.Remove(filepath.Join(stateDir, file)) != nil {
 			return nil, failure("Freigabe aufheben")
 		}
-		if e := RefreshSMB(); e != nil {
+		if e := refreshActiveSMB(ctx); e != nil {
 			return nil, e
 		}
 		return true, nil
@@ -128,7 +128,7 @@ func share(ctx context.Context, c Change, d Dataset, call command) (any, error) 
 	if save(file, f) != nil {
 		return nil, failure("Ordnerzuordnung")
 	}
-	if e := RefreshSMB(); e != nil {
+	if e := refreshActiveSMB(ctx); e != nil {
 		return nil, e
 	}
 	return f, nil

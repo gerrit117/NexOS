@@ -102,6 +102,9 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 	h := c.HostConfig
 	p.Network = h.NetworkMode
 	p.Restart = h.RestartPolicy.Name
+	if v := c.Config.Labels[policyLabel]; v != "" && len(dependencies(c)) > 0 {
+		p.Restart = v
+	}
 	p.Memory = int(h.Memory >> 20)
 	p.CPUs = float64(h.NanoCpus) / 1e9
 	for key, bindings := range h.PortBindings {
@@ -174,7 +177,7 @@ func preserve(p *di.Plan, old di.Plan) error {
 // Den Ersatz vor dem Stopp vorbereiten. Die alte Schreibschicht bleibt erhalten.
 func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, env string) (any, error) {
 	id := old.Replace
-	backup := di.BackupName(id, old.Name, old.Restart)
+	backup := di.BackupName(id, old.Name, nativePolicy(old))
 	if backup == "" {
 		return nil, errManaged
 	}
@@ -192,7 +195,12 @@ func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, 
 		ok = run("rename", id, backup)
 	}
 	if ok {
-		ok = run("rename", candidate, old.Name)
+		if !running && strings.Contains(strings.Join(args, " "), policyLabel+"=") {
+			ok = markStop(candidate, true) == nil
+		}
+		if ok {
+			ok = run("rename", candidate, old.Name)
+		}
 	}
 	if ok && running {
 		ok = run("start", candidate)
@@ -210,7 +218,7 @@ func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, 
 	}
 	current, e := dockerCommand(recovery, "", "inspect", "--format", "{{.Name}}", id)
 	restored := e == nil && (current == "/"+old.Name || restore("rename", id, old.Name))
-	policy := restore("update", "--restart="+old.Restart, id)
+	policy := restore("update", "--restart="+nativePolicy(old), id)
 	if restored && policy && (!running || restore("start", id)) {
 		return nil, errors.New("Wechsel fehlgeschlagen. Original wiederhergestellt.")
 	}

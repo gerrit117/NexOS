@@ -22,6 +22,8 @@ def answer(route):
             body=route.request.post_data_json
             assert body['confirm']==body['op']+' '+body['name']
             actions.append(body['op'])
+            if body['op']=='resume':
+                assert body['key']=='dGVzdA==' and body['datasetId']=='123' and not body['remember']
             if body['op']=='import':
                 assert body['input']['guid']=='42'
                 return route.fulfill(json=dict(name='archiv',guid='42',count=1,checked=True,groups=['Einzellaufwerk'],datasets=2,encrypted=0))
@@ -254,6 +256,24 @@ with sync_playwright() as pw:
     click('Gemeinsamen Ordner anlegen')
     page.get_by_label('Ordnername').wait_for(state='detached')
     assert actions==['import','create','dataset','snapshot','folder'],actions
+    api['/storage/options']['startup']=[dict(guid='42',name='archiv',state='locked',auto=True,
+        keys=[dict(id='123',name='archiv',format='passphrase',saved=False,locked=True)],
+        links=[dict(id='234',name='Fotos',dataset='archiv/Fotos',mounted=False,docker=True,smb=True,containers=['immich'])])]
+    page.reload()
+    start=page.get_by_role('region',name='Poolstart')
+    start.get_by_text('immich').wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        start.screenshot(path=out/('poolstart-'+title+'.png'))
+    start.get_by_role('button',name='Entsperren').click()
+    dialog=page.get_by_role('dialog')
+    assert not dialog.get_by_role('checkbox').is_checked()
+    dialog.get_by_label('Passphrase').fill('test')
+    dialog.get_by_label('Poolname zur Bestätigung').fill('archiv')
+    dialog.get_by_role('button',name='Bestätigen').click()
+    dialog.wait_for(state='hidden')
+    assert actions[-1]=='resume'
     assert not errors,errors
     browser.close()
     print('Speicher erfolgreich')

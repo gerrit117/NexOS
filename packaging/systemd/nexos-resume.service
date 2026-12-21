@@ -1,0 +1,17 @@
+[Unit]
+Description=NexOS Container mit Speicherabhängigkeiten
+After=nexos-restore.service docker.service
+ConditionPathExists=/run/docker.sock
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nexos-broker --storage-task=containers
+TimeoutStartSec=45
+StateDirectory=nexos-containers
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX

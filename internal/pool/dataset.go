@@ -120,7 +120,7 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 	case "mount":
 		p, e := attach(ctx, d, call)
 		if e == nil && d.Folder != nil {
-			e = RefreshSMB()
+			e = refreshActiveSMB(ctx)
 		}
 		return p, e
 	case "share", "unshare":
@@ -150,8 +150,10 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 }
 
 type Overview struct {
-	Drives []Drive        `json:"drives"`
-	Pools  []Registration `json:"pools"`
+	Unknown bool           `json:"unknown"`
+	Startup []Startup      `json:"startup"`
+	Drives  []Drive        `json:"drives"`
+	Pools   []Registration `json:"pools"`
 }
 
 func Options(ctx context.Context) (Overview, error) {
@@ -160,19 +162,25 @@ func Options(ctx context.Context) (Overview, error) {
 		return Overview{}, e
 	}
 	o := Overview{Drives: eligible(ctx, inv, run)}
-	files, e := os.ReadDir(stateDir)
+	o.Pools, e = registrations()
 	if e != nil {
 		return o, e
 	}
-	for _, file := range files {
-		if !strings.HasPrefix(file.Name(), "pool-") {
-			continue
-		}
-		var r Registration
-		b, e := os.ReadFile(filepath.Join(stateDir, file.Name()))
-		if e == nil && json.Unmarshal(b, &r) == nil && file.Name() == "pool-"+r.GUID {
-			o.Pools = append(o.Pools, r)
-		}
+	if len(o.Pools) == 0 {
+		return o, nil
 	}
+	pools, _, e := status(ctx, run)
+	if e != nil {
+		return o, e
+	}
+	for _, r := range o.Pools {
+		s, err := plan(ctx, r, inv, pools)
+		if err != nil {
+			s.State = "blocked"
+			s.Problem = err.Error()
+		}
+		o.Startup = append(o.Startup, s)
+	}
+	ordered(o.Startup)
 	return o, nil
 }

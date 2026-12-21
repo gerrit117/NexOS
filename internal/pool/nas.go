@@ -364,7 +364,7 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 			return nil, failure("SMB-Autostart")
 		}
 	}
-	if n.Network.Enabled {
+	if n.Network.Enabled && (q.Op == "network" || smbUnit(ctx, "is-active") == nil) {
 		e = smbUnit(ctx, "restart")
 
 	}

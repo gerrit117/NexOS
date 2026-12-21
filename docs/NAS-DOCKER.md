@@ -4,7 +4,9 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
-### Nächste Schritte nach nas5
+### Stand nas6 und nächste Schritte
+
+Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Die Abnahme des VM-Neustarts ist noch offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
 1. Neustart und Entsperrung mit Abhängigkeitsprüfung für Datasets, SMB, Container und spätere Bibliotheken. Bei fehlendem Speicher Starts und schreibende Abgleiche blockieren. Betroffene Dienste vor dem Aushängen auflisten.
 2. Snapshot-Zeitpläne, Aufbewahrung, Wiederherstellungsprobe, Scrubs und Warnungen.

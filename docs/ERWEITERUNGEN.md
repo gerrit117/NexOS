@@ -67,6 +67,14 @@ Die Leitfrage lautet „Welche meiner Dateien gibt es nur einmal, und wann habe 
 
 **Abnahmeszenario** · Eine Datei umbenennen, eine zweite verändern und eine Sicherungsplatte abziehen. NexOS erkennt die Umbenennung, meldet die Abweichung und führt die abgezogene Kopie als offline. Nach dem Wiederanschließen nur die nötigen Dateien übertragen und eine Probe erfolgreich wiederherstellen.
 
+## Software- und Firmwarearchiv · vorgemerkt nach dem Dateikatalog
+
+- [ ] Alte und aktuelle Windows-Versionen einschließlich eigener ISO-Bestände importieren. Edition, Sprache, Architektur, Build, Herkunft, Prüfsumme und Prüfdatum festhalten. Historische Versionen gezielt anheften und separat filtern.
+- [ ] Für jede Produktreihe zwischen manueller Pflege, Benachrichtigung und automatischem Download wählen. Neue Ausgaben parallel ablegen, prüfen und erst danach als aktuell markieren. Keine bestehende Version überschreiben und keine Firmware automatisch installieren.
+- [ ] Nur freigegebene Herstellerquellen mit überprüfbarem Abruf nutzen. Bei fehlender Schnittstelle, ablaufenden Links oder erforderlicher Anmeldung den offiziellen manuellen Bezug anbieten. Keine Lizenzschlüssel im Katalog. Verfügbarkeit alter Versionen nicht voraussetzen.
+- [ ] Treiber und Firmware nach Hersteller, Modell und Hardware-Revision trennen. Zu einer Installation passende Treiber und Handbücher exportieren. ISO-Auswahl für KVM und später für die Installationsbibliothek wiederverwenden.
+- [ ] Testfall für Aktualisierungen mit zwei Windows-Builds, einem absichtlich fehlerhaften Download und einem angehefteten alten ISO. Das alte ISO bleibt unverändert. Ein fehlerhaftes Update darf die letzte geprüfte Ausgabe nicht verdrängen.
+
 ## Weitere Ideen nach persönlichem Nutzen
 
 Die folgenden Vorschläge bleiben optional. Ihre Reihenfolge ist offen.

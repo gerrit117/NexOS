@@ -141,6 +141,15 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 	}
 
+	switch req.Action {
+	case "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
+		lock, err := containerLock()
+		if err != nil {
+			s.reply(c, start, req, "fehler", Response{Error: "Docker-Aktion derzeit nicht verfügbar."}, err)
+			return
+		}
+		defer lock.Close()
+	}
 	res, err := act.Run(ctx, req.Params)
 	if err != nil {
 		s.reply(c, start, req, "fehler", Response{Error: err.Error()}, err)

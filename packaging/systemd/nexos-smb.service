@@ -1,11 +1,12 @@
 [Unit]
 Description=NexOS SMB
-After=network.target local-fs.target
+After=network.target local-fs.target nexos-restore.service
 ConditionPathExists=/var/lib/nexos-storage/smb.conf
 ConditionFileIsExecutable=/usr/sbin/smbd
 
 [Service]
 Type=simple
+ExecStartPre=/usr/bin/nexos-broker --storage-task=smb
 ExecStartPre=/usr/bin/testparm -s /var/lib/nexos-storage/smb.conf
 ExecStart=/usr/sbin/smbd --foreground --no-process-group --configfile=/var/lib/nexos-storage/smb.conf
 Restart=on-failure

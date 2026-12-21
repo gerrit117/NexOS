@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StartupPanel from '../lib/Startup.svelte';
   import NewPool,{type Options} from '../lib/NewPool.svelte';
   import Datasets from '../lib/Datasets.svelte';
   import PoolDetail,{type PoolStatus} from '../lib/PoolDetail.svelte';
@@ -72,9 +73,13 @@
 </div>
 {#if manageError}<p role="alert">{manageError}</p>{/if}
 {#if creating&&options}<NewPool {options} {size} bind:working reload={load}/>{/if}
+{#if options?.startup?.length}
+  <StartupPanel unknown={options.unknown} rows={options.startup} bind:working reload={load} {onunauthorized}/>
+{:else}
 {#each options?.pools??[] as r}
   {#if !data?.stats?.some(s=>s.guid===r.guid)}<div class="panel panelbody">{r.name} · Registriert · Erneuter Import erforderlich</div>{/if}
 {/each}
+{/if}
 {#if data&&preview}<ImportPreview bind:working {onunauthorized} canCheck={data.canCheck} candidates={data.candidates??[]} {size} close={()=>preview=false}/>{/if}
 {#if error}<div class="panel panelbody" role="alert">{error} {data?'Letzter gelesener Stand wird angezeigt.':''}</div>{/if}
 {#if data}

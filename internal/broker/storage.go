@@ -54,7 +54,7 @@ func ManageActions() map[string]Action {
 			if err := NoParams(p); err != nil {
 				return nil, err
 			}
-			return pool.Options(ctx)
+			return options(ctx)
 		}},
 		"storage.manage": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			defer clear(p)
