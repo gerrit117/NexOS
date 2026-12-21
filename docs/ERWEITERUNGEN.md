@@ -72,9 +72,16 @@ Die Leitfrage lautet „Welche meiner Dateien gibt es nur einmal, und wann habe 
 - [ ] Hersteller- und plattformübergreifend Betriebssysteme, Anwendungen, Installationsmedien, Pakete, Treiber und Firmware aus eigenen Beständen aufnehmen. Windows-ISOs sind ein Beispiel. Pro Eintrag Produkt, Version, Quelle, Prüfsumme und Prüfdatum sowie je nach Typ Plattform, Edition, Sprache, Architektur, Build oder Zielgerät erfassen. Historische Versionen anheften und separat filtern.
 - [ ] Später beim Einlesen vorhandener Ordner Produkt, Version und Plattform aus Dateinamen, eingebetteten Metadaten und Paketmanifesten vorschlagen. Bekannte Prüfsummen zum Abgleich verwenden. Dateien dabei nicht ausführen. Unsichere Treffer zur Bestätigung vorlegen, manuelle Korrekturen erhalten und unbekannte Dateien ohne Zuordnung aufnehmen.
 - [ ] Für jede Produktreihe zwischen manueller Pflege, Benachrichtigung und automatischem Download wählen. Neue Ausgaben parallel ablegen, prüfen und erst danach als aktuell markieren. Keine bestehende Version überschreiben und keine Firmware automatisch installieren.
-- [ ] Nur freigegebene Herstellerquellen mit überprüfbarem Abruf nutzen. Bei fehlender Schnittstelle, ablaufenden Links oder erforderlicher Anmeldung den offiziellen manuellen Bezug anbieten. Keine Lizenzschlüssel im Katalog. Verfügbarkeit alter Versionen nicht voraussetzen.
+- [ ] Für automatische Produktupdates nur freigegebene Herstellerquellen mit überprüfbarem Abruf nutzen. Bei fehlender Schnittstelle, ablaufenden Links oder erforderlicher Anmeldung den offiziellen manuellen Bezug anbieten. Keine Lizenzschlüssel im Katalog. Verfügbarkeit alter Versionen nicht voraussetzen.
 - [ ] Treiber und Firmware nach Hersteller, Modell und Hardware-Revision trennen. Zu einer Installation passende Treiber und Handbücher exportieren. ISO-Auswahl für KVM und später für die Installationsbibliothek wiederverwenden.
 - [ ] Testfall für Aktualisierungen für verschiedene Formate, etwa ein Linux-ISO, ein Anwendungspaket und eine Firmwaredatei. Pro Produkt zwei Versionen, einen fehlerhaften Download und eine angeheftete ältere Ausgabe prüfen. Die ältere Ausgabe bleibt unverändert. Ein fehlerhaftes Update darf die letzte geprüfte Ausgabe nicht verdrängen.
+
+### Internet Archive als optionale Quelle
+
+- [ ] Direkt in NexOS [suchen](https://archive.org/developers/internetarchive/cli.html) oder einen archive.org-Link einfügen. Nach Sammlung, Jahr und Dateiformat filtern. Suchaufträge für seltene Betas speichern und neue Treffer melden.
+- [ ] [Metadaten und Dateiliste](https://archive.org/developers/md-read.html) vor dem Download anzeigen. Einzelne Dateien oder ganze Einträge auswählen. Quelle, Kennung, Dateiname, Abrufdatum und verfügbare Prüfsummen festhalten. Community-Funde separat kennzeichnen und nie für automatische Herstellerupdates verwenden.
+- [ ] Öffentliche Suche ohne Konto. Optionale [Kontoanbindung](https://archive.org/developers/tutorial-get-ia-credentials.html) für berechtigte Abrufe. Anmeldeverfahren vor Umsetzung prüfen, Sitzungen pro Nutzer trennen und widerrufbar machen. Keine Zugangsdaten in Katalog oder Protokoll.
+- [ ] Direktdownload als Standard. [BitTorrent](https://help.archive.org/help/archive-bittorrents/) nur bei verfügbarem Torrent und bewusster Auswahl mit Hinweis auf Upload. Dateiauswahl vor dem Start, Bandbreitenlimit und Seeding-Regeln. Bei veraltetem Torrent Direktdownload anbieten. Gemeinsame Transferwarteschlange und Zielprüfung des Dateimanagers nutzen.
 
 ## Weitere Ideen nach persönlichem Nutzen
 
