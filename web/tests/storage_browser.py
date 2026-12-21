@@ -7,9 +7,10 @@ from playwright.sync_api import sync_playwright
 data=json.loads(Path(__file__).with_name('storage_vm.json').read_text())
 me=dict(username='Anna',isAdmin=True,permissions=[])
 api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[],
-     '/notifications/summary':{},'/storage':data}
+     '/storage/options':dict(drives=[],pools=[]),'/notifications/summary':{},'/storage':data}
 data['stats']=[dict(name='nexdata',size=213674622976,alloc=6838286848,free=206836336128,readonly=False,groups=['Einzellaufwerk'],errors='0')]
 calls=[]
+actions=[]
 errors=[]
 code=200
 
@@ -17,6 +18,14 @@ def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         key=path[7:]
+        if key=='/storage/manage':
+            body=route.request.post_data_json
+            assert body['confirm']==body['op']+' '+body['name']
+            actions.append(body['op'])
+            if body['op']=='import':
+                assert body['input']['guid']=='42'
+                return route.fulfill(json=dict(name='archiv',guid='42',count=1,checked=True,groups=['Einzellaufwerk'],datasets=2,encrypted=0))
+            return route.fulfill(json=True)
         if key=='/storage/check':
             body=route.request.post_data_json
             assert route.request.method=='POST' and body['key']=='dGVzdA=='
@@ -139,6 +148,11 @@ with sync_playwright() as pw:
     click('Prüfimport starten')
     wizard.get_by_text('Prüfung abgeschlossen',exact=False).wait_for()
     assert not password.count()
+    click('Übernahme vorbereiten')
+    confirm.fill('archiv')
+    password.fill('test')
+    click('Mit Schreibzugriff übernehmen')
+    wizard.get_by_text('Pool übernommen',exact=False).wait_for()
     click('Fertig')
     data['canCheck']=False
     # Simulierte Messwerte für SATA und NVMe.
@@ -195,6 +209,51 @@ with sync_playwright() as pw:
     region.get_by_role('button',name='LUKS gesperrt · sdb1').tap()
     region.get_by_role('tooltip').wait_for(state='detached')
     touch.close()
+    me.update(isAdmin=True)
+    data.update(canCheck=True,pools=[dict(name='archiv',members=['sd'+c+'1' for c in 'bcdefghi'],state='ONLINE',datasets=[])])
+    fs=dict(name='archiv',id='76',used=1000000000,available=14000000000000,limit=0,compression='lz4',root='-',keyState='-',mounted=False,snapshots=['gestern'])
+    layout=[dict(label='raidz1-'+str(j)+' · 4 Geräte',state='ONLINE',devices=[dict(path='/dev/sd'+c+'1',state='ONLINE',read_errors='0',write_errors='0',checksum_errors='0') for c in group]) for j,group in enumerate(['bcde','fghi'])]
+    data['stats']=[dict(name='archiv',guid='42',health='ONLINE',size=80000000000000,alloc=31000000000000,free=49000000000000,groups=[g['label'] for g in layout],layout=layout,filesystems=[fs])]
+    data['disks']=[dict(a,kname='sd'+c,size=10**13,temperature=33+i,children=[dict(name='sd'+c+'1',kname='sd'+c+'1',size=10**13,type='part',fstype='zfs_member')]) for i,c in enumerate('bcdefghi')]
+    api['/storage/options']=dict(pools=[dict(name='archiv',guid='42')],drives=[dict(device='sd'+c,serial='DEMO-'+c,seq=str(i+1),size=10**13) for i,c in enumerate('jklm')])
+    page.reload()
+    click('Pooldetails')
+    pools=page.get_by_role('region',name='ZFS-Pools')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        pools.screenshot(path=out/('pool-'+title+'.png'))
+    click('Pool erstellen')
+    new=page.get_by_role('region',name='Pool erstellen')
+    new.get_by_label('Poolname',exact=True).fill('medien')
+    new.get_by_role('combobox').select_option('raidz1')
+    for i in range(4):new.get_by_role('checkbox').nth(i).check()
+    assert new.get_by_role('button').is_disabled()
+    new.get_by_label('Poolname zur Bestätigung').fill('medien')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        new.screenshot(path=out/('anlage-'+title+'.png'))
+    new.get_by_role('button').click()
+    new.wait_for(state='detached')
+    click('+ Dataset')
+    page.get_by_label('Dataset-Name').fill('daten')
+    click('Dataset anlegen')
+    click('Snapshot')
+    page.get_by_label('Snapshot-Name').fill('heute')
+    click('Snapshot erstellen')
+    click('+ Gemeinsamer Ordner')
+    page.get_by_label('Ordnername').fill('Fotos')
+    page.get_by_label('Limit in GiB',exact=False).fill('500')
+    page.get_by_label('Symbol').select_option(label='Fotos')
+    page.get_by_label('Beschreibung').fill('Familienbilder')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        pools.screenshot(path=out/('ordner-'+title+'.png'))
+    click('Gemeinsamen Ordner anlegen')
+    page.get_by_label('Ordnername').wait_for(state='detached')
+    assert actions==['import','create','dataset','snapshot','folder'],actions
     assert not errors,errors
     browser.close()
     print('Speicher erfolgreich')

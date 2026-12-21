@@ -12,10 +12,16 @@ import (
 
 func TestCheck(t *testing.T) {
 	const id = "00000000-0000-4000-8000-000000000001"
-	for _, mode := range []string{"scan", "check", "wrong key", "wrong name", "active", "degraded", "blocked", "open", "dataset error", "changed guid", "duplicate", "mixed", "cancel"} {
+	for _, mode := range []string{"scan", "check", "adopt", "wrong key", "wrong name", "active", "degraded", "blocked", "open", "dataset error", "changed guid", "duplicate", "mixed", "cancel"} {
 		t.Run(mode, func(t *testing.T) {
 			q := Request{Devices: []Choice{{"sdb1", id}}, Key: []byte("test"), GUID: "42", Confirm: "daten"}
 			inv := storage.Inventory{Candidates: []storage.Candidate{{Device: "sdb1", UUID: id, Layer: "LUKS", Open: mode == "open"}}}
+			if mode == "adopt" {
+				q.adopt = true
+				old := stateDir
+				stateDir = t.TempDir()
+				defer func() { stateDir = old }()
+			}
 			if mode == "blocked" {
 				inv.Candidates[0].Blocked = "System"
 			}
@@ -58,7 +64,7 @@ func TestCheck(t *testing.T) {
 				case "cryptsetup luksUUID":
 					return q.Devices[index].UUID, nil
 				case "cryptsetup open":
-					if a[3] != "--readonly" || string(key) != "test" {
+					if (a[3] == "--readonly") == q.adopt || string(key) != "test" {
 						t.Fatal("unlock")
 					}
 					if mode == "wrong key" {
@@ -81,6 +87,9 @@ func TestCheck(t *testing.T) {
 					}
 					return fmt.Sprintf("LABEL 0\n    state: %d\n    name: 'daten'\n    pool_guid: %d\n    guid: %d\n", state, guid, member), nil
 				case "zpool list":
+					if alias != "" && q.adopt {
+						return "daten\t42\tONLINE\t1000\t20\t980\toff", nil
+					}
 					if alias != "" {
 						return alias + "\t42\tONLINE\t1000\t20\t980\ton", nil
 					}
@@ -93,6 +102,13 @@ func TestCheck(t *testing.T) {
 							state = "DEGRADED"
 						}
 						return "pool: daten\n id: 42\n state: " + state, nil
+					}
+					if q.adopt {
+						if !strings.HasPrefix(strings.Join(a, " "), "import -N -R /srv/nexos/42 -d /dev/mapper/nexos-") || a[len(a)-1] != "42" {
+							t.Fatal(a)
+						}
+						alias = "daten"
+						break
 					}
 					if !strings.HasPrefix(strings.Join(a, " "), "import -N -o readonly=on -R /run/nexos-pool-check -t -d /dev/mapper/nxcheck-") {
 						t.Fatal(a)
@@ -119,6 +135,12 @@ func TestCheck(t *testing.T) {
 				return "", nil
 			}
 			r, err := inspect(ctx, q, inv, call)
+			if q.adopt {
+				if err != nil || !r.Checked || !registered("daten", "42") || exports != 0 || opened != 1 || guards != 0 {
+					t.Fatal(err, r)
+				}
+				return
+			}
 			if (err == nil) != (mode == "scan" || mode == "check") {
 				t.Fatal(err)
 			}

@@ -91,6 +91,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/me/2fa/enable", s.authed(s.handle2FAEnable))
 	mux.Handle("POST /api/v1/me/2fa/disable", s.authed(s.handle2FADisable))
 
+	mux.Handle("POST /api/v1/storage/manage", s.admin(s.handleManage))
+	mux.Handle("GET /api/v1/storage/options", s.admin(s.handleOptions))
+	mux.Handle("GET /api/v1/storage/progress", s.admin(s.handleProgress))
 	mux.Handle("POST /api/v1/storage/check", s.admin(s.handlePoolCheck))
 	mux.Handle("GET /api/v1/storage/history", s.perm(rbac.StorageRead, s.handleHistory))
 	mux.Handle("GET /api/v1/storage", s.perm(rbac.StorageRead, s.handleStorage))

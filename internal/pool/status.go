@@ -13,18 +13,30 @@ import (
 	"time"
 )
 
+type Group struct {
+	Label   string `json:"label"`
+	State   string `json:"state"`
+	Devices []node `json:"devices"`
+}
 type Status struct {
-	Name     string   `json:"name"`
-	GUID     string   `json:"guid"`
-	Health   string   `json:"health"`
-	Size     uint64   `json:"size"`
-	Alloc    uint64   `json:"alloc"`
-	Free     uint64   `json:"free"`
-	ReadOnly bool     `json:"readonly"`
-	Groups   []string `json:"groups"`
-	Errors   string   `json:"errors,omitempty"`
+	Filesystems []Dataset `json:"filesystems"`
+	Layout      []Group   `json:"layout"`
+	Name        string    `json:"name"`
+	GUID        string    `json:"guid"`
+	Health      string    `json:"health"`
+	Size        uint64    `json:"size"`
+	Alloc       uint64    `json:"alloc"`
+	Free        uint64    `json:"free"`
+	ReadOnly    bool      `json:"readonly"`
+	Groups      []string  `json:"groups"`
+	Errors      string    `json:"errors,omitempty"`
 }
 type node struct {
+	Path     string          `json:"path"`
+	State    string          `json:"state"`
+	Read     string          `json:"read_errors"`
+	Write    string          `json:"write_errors"`
+	Checksum string          `json:"checksum_errors"`
 	Type     string          `json:"vdev_type"`
 	Name     string          `json:"name"`
 	GUID     string          `json:"guid"`
@@ -43,7 +55,7 @@ func run(ctx context.Context, key []byte, tool string, args ...string) (string, 
 		return "", err
 	}
 	// Begonnene Zuordnungen bis zur Rückmeldung verfolgen, auch bei Abbruch des Clients.
-	if tool == "dmsetup" || tool == "cryptsetup" || tool == "zpool" && args[0] == "import" && args[1] == "-N" {
+	if tool == "dmsetup" || tool == "cryptsetup" || tool == "zpool" && (args[0] == "create" || args[0] == "import" && args[1] == "-N") {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
 		defer cancel()
@@ -65,7 +77,7 @@ func status(ctx context.Context, call command) ([]Status, map[string]detail, err
 		return nil, nil, errors.New("ZFS-Pools nicht lesbar.")
 	}
 	var info struct{ Pools map[string]detail }
-	if b, err := call(ctx, nil, "zpool", "status", "-jPp"); err == nil {
+	if b, err := call(ctx, nil, "zpool", "status", "-jPpL"); err == nil {
 		_ = json.Unmarshal([]byte(b), &info)
 	}
 	rows := []Status{}
@@ -93,12 +105,33 @@ func status(ctx context.Context, call command) ([]Status, map[string]detail, err
 						label = "Einzellaufwerk"
 					}
 					p.Groups = append(p.Groups, label)
+					g := Group{Label: label, State: v.State}
+					var walk func(node)
+					walk = func(n node) {
+						if len(n.Children) == 0 {
+							g.Devices = append(g.Devices, n)
+							return
+						}
+						for _, child := range n.Children {
+							walk(child)
+						}
+					}
+					walk(v)
+					sort.Slice(g.Devices, func(i, j int) bool { return g.Devices[i].Path < g.Devices[j].Path })
+					p.Layout = append(p.Layout, g)
 				}
 			}
 		}
 		sort.Strings(p.Groups)
+		sort.Slice(p.Layout, func(i, j int) bool { return p.Layout[i].Label < p.Layout[j].Label })
 		rows = append(rows, p)
 	}
 	return rows, info.Pools, nil
 }
-func List(ctx context.Context) ([]Status, error) { s, _, err := status(ctx, run); return s, err }
+func List(ctx context.Context) ([]Status, error) {
+	s, _, err := status(ctx, run)
+	for i := range s {
+		s[i].Filesystems, _ = datasets(ctx, run, s[i].Name)
+	}
+	return s, err
+}

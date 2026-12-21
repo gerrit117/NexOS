@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~nas3
+VERSION ?= 0.2.2~nas4
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~dockerui13
 DOCKER_MIN_BROKER := 0.2.2~dockerui13
@@ -68,6 +68,8 @@ deb: test bin
 	install -D -m 0644 packaging/systemd/nexos-smart.service $(BROKER)/usr/lib/systemd/system/nexos-smart.service
 	install -D -m 0644 packaging/systemd/nexos-smart.timer $(BROKER)/usr/lib/systemd/system/nexos-smart.timer
 	install -D -m 0755 $(BUILD)/nexos-broker $(BROKER)/usr/bin/nexos-broker
+	install -D -m 0644 packaging/systemd/nexos-manage.socket $(BROKER)/usr/lib/systemd/system/nexos-manage.socket
+	install -D -m 0644 packaging/systemd/nexos-manage.service $(BROKER)/usr/lib/systemd/system/nexos-manage.service
 	install -D -m 0644 packaging/systemd/nexos-storage.socket $(BROKER)/usr/lib/systemd/system/nexos-storage.socket
 	install -D -m 0644 packaging/systemd/nexos-storage.service $(BROKER)/usr/lib/systemd/system/nexos-storage.service
 	install -D -m 0644 packaging/systemd/nexos-broker.socket $(BROKER)/usr/lib/systemd/system/nexos-broker.socket

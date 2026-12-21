@@ -1,4 +1,7 @@
 <script lang="ts">
+  import NewPool,{type Options} from '../lib/NewPool.svelte';
+  import Datasets from '../lib/Datasets.svelte';
+  import PoolDetail,{type PoolStatus} from '../lib/PoolDetail.svelte';
   import SmartHistory from '../lib/SmartHistory.svelte';
   import LockStatus from '../lib/LockStatus.svelte';
   import ImportPreview from '../lib/ImportPreview.svelte';
@@ -22,8 +25,9 @@
   };
   type Pool = { name:string; state:string; members:string[];
     datasets:{source:string;target:string;used:number|null;avail:number|null}[] };
+  let options=$state<Options>(),creating=$state(false),manageError=$state('');
   let working=$state(false);
-  type Inventory = {canCheck?:boolean;stats?:{name:string;size:number;alloc:number;free:number;readonly:boolean;groups:string[];errors:string}[];candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
+  type Inventory = {canCheck?:boolean;stats?:PoolStatus[];candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
   let preview=$state(false);
   let data=$state<Inventory>(), busy=$state(false), error=$state(''), query=$state('');
   const disks=$derived(data?.disks??[]);
@@ -41,8 +45,14 @@
   }
   async function load(){
     if(busy)return;
-    busy=true;error='';preview=false;
-    try{data=await api<Inventory>('GET','/storage')}
+    busy=true;error='';preview=false;creating=false;options=undefined;manageError='';
+    try{
+      data=await api<Inventory>('GET','/storage');
+      if(data.canCheck){
+        try{options=await api<Options>('GET','/storage/options')}
+        catch(e){if(e instanceof ApiError&&e.status===401){onunauthorized();return}manageError='Speicherverwaltung nicht erreichbar.'}
+      }
+    }
     catch(e){
       if(e instanceof ApiError&&e.status===401){onunauthorized();return}
       if(e instanceof ApiError&&e.status===403)data=undefined;
@@ -55,10 +65,16 @@
 <div class="titlebar">
   <div><h1>Speicher</h1><p class="muted">{#if data}Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
   <div class="actions">
-  {#if data&&!error}<button class="btn" disabled={busy||working} onclick={()=>preview=!preview}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
+  {#if options&&!error}<button class="btn" disabled={busy||working} onclick={()=>{creating=!creating;preview=false}}>{creating?'Anlage schließen':'Pool erstellen'}</button>{/if}
+  {#if data&&!error}<button class="btn" disabled={busy||working} onclick={()=>{preview=!preview;creating=false}}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
   <button class="btn" disabled={busy||working} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
   </div>
 </div>
+{#if manageError}<p role="alert">{manageError}</p>{/if}
+{#if creating&&options}<NewPool {options} {size} bind:working reload={load}/>{/if}
+{#each options?.pools??[] as r}
+  {#if !data?.stats?.some(s=>s.guid===r.guid)}<div class="panel panelbody">{r.name} · Registriert · Erneuter Import erforderlich</div>{/if}
+{/each}
 {#if data&&preview}<ImportPreview bind:working {onunauthorized} canCheck={data.canCheck} candidates={data.candidates??[]} {size} close={()=>preview=false}/>{/if}
 {#if error}<div class="panel panelbody" role="alert">{error} {data?'Letzter gelesener Stand wird angezeigt.':''}</div>{/if}
 {#if data}
@@ -146,14 +162,18 @@
       <article class="panel panelbody">
         <div class="heading">
           <div class="actions"><h3>{p.name}</h3><span class="badge" class:good={p.state==='ONLINE'} class:warn={p.state!=='ONLINE'}>{p.state||'Status unbekannt'}</span></div>
-          <span class="muted">{p.members.length?'ZFS-Signatur auf '+p.members.join(', '):'Keine Laufwerke zugeordnet'}</span>
+          {#if stats?.layout?.length}{@const count=stats.layout.reduce((sum,g)=>sum+g.devices.length,0)}<span class="muted">{count} {count===1?'Laufwerk':'Laufwerke'}</span>{:else}<span class="muted">{p.members.length?'ZFS-Signatur auf '+p.members.join(', '):'Keine Laufwerke zugeordnet'}</span>{/if}
         </div>
         {#if stats}
           <div>{stats.groups?.join(' · ')}{stats.readonly?' · Schreibgeschützt':''}</div>
           <progress aria-label="Poolbelegung" value={stats.alloc} max={stats.size||1}></progress>
           <div class="muted">{size(stats.alloc)} von {size(stats.size)} belegt · {size(stats.free)} frei</div>
+          <PoolDetail {stats} {disks} {size}/>
           {#if stats.errors&&stats.errors!=='0'}<div class="warning">ZFS-Fehler · {stats.errors}</div>{/if}
         {/if}
+        {#if stats?.filesystems?.length}
+          <Datasets items={stats.filesystems} name={p.name} guid={stats.guid} manage={!error&&!!options?.pools?.some(r=>r.guid===stats.guid&&r.name===p.name)&&!stats.readonly&&stats.health==='ONLINE'} {size} bind:working reload={load}/>
+        {:else}
         {#each p.datasets as ds}
           <div class="line dataset">
             <div><b>{ds.source}</b><div class="muted">{ds.target}</div></div>
@@ -161,6 +181,7 @@
           </div>
         {:else}<p class="muted">Keine eingehängten Datasets sichtbar.</p>{/each}
         {#if p.datasets.length>1}<small class="muted">Gemeinsamer Speicherplatz · Werte nicht addieren.</small>{/if}
+        {/if}
       </article>
     {:else}<p class="muted">Keine ZFS-Pools erkannt.</p>{/each}
   </section>

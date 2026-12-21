@@ -15,12 +15,15 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Docker
 ### 1.2 · Speicherpools und Dateisysteme
 - [x] nas1 · Rein lesende Vorprüfung für Unraid und andere ZFS-Systeme. Aktiven VM-Pool für die Auswahl gesperrt. Acht simulierte LUKS-Geräte im Browser geprüft. Kein Entsperren, Import oder Mounten.
 - [x] nas3 · Poolkapazität und Gruppen, Suche und temporärer Prüfimport mit separater Bestätigung. Acht virtuelle LUKS2-Geräte auf nexos-dev, zwei RAIDZ1-Gruppen, Tests mit falschem Schlüssel und fehlendem Mitglied. Siehe ADR 0010.
+- [x] nas4 · Pooldetails mit Gruppen, Laufwerken, Temperaturzuordnung, Fehlerzählern und Dataset-Übersicht. Leseabfrage auf nexos-dev und responsive Darstellung mit Beispieldaten geprüft.
+- [ ] nas4 · Übernahme, native Entsperrung, RAID-Assistent, Dataset-Einstellungen und Snapshots implementiert. Schreibtests an freigegebenen isolierten Medien und Prüfung nach Neustart stehen aus. Siehe [ADR 0011](adr/0011-speicherverwaltung.md).
 - [ ] Pflichtfall Unraid · Assistent mit Auswahl des Herkunftssystems und getrennten Pfaden für ZFS auf LUKS sowie direkt sichtbares ZFS. LUKS-Geräte über UUID identifizieren. Passphrase oder binäre Schlüsseldatei einmal pro Phase anfordern, Laufwerke nacheinander öffnen und Einzelergebnisse anzeigen. Bei Fehlern anhalten. Nur ausgewählte Zuordnungen prüfen. Pool-GUID, vdevs und Vollständigkeit validieren. Vor einem schreibgeschützten Prüfimport ohne Mounts bestätigen lassen. Native ZFS-Schlüssel separat behandeln. Kein automatischer Zwangsimport, kein Upgrade, keine automatische Freigabe. Abnahme an isolierten Testmedien einschließlich fehlender und bereits offener Mitglieder, falschem Schlüssel, Abbruch, Systemlaufwerk und Namenskonflikt. Siehe ADR 0010.
 - [ ] ZFS, Btrfs, ext4, XFS, Einzellaufwerke, Verschlüsselung, Zustand, Redundanz und SSD/NVMe für Anwendungen abbilden. Physische Kapazität und nutzbaren Speicher auseinanderhalten.
 - [ ] Vorhandene Bestände einschließlich Unraid nach ADR 0004 erst erkennen und prüfen, dann gezielt importieren. Migration separat anbieten. Keine automatische Übernahme oder Pool-Upgrades.
 - [ ] Neue Pools mit Vorschau und Bestätigung auf Testmedien erstellen. System und vorhandene Daten schützen. ZFS-Datasets, Snapshots, Rollback und Replikation auf Testdaten prüfen.
 
 ### 1.3 · Gemeinsame Ordner
+- [ ] nas4 · Lokale Zuordnung zu Unter-Datasets und Aufheben ohne Löschen implementiert. Abnahme mit echten Mounts, Dateirechte und Richtlinien stehen aus.
 - [ ] Feste ID, Name, Beschreibung, Icon, Pool, Pfad, optionales Limit und erweiterte Optionen. Netzwerkzugriff, Docker, Papierkorb, Snapshot- und Sicherungsrichtlinien getrennt zuordnen. Eine Freigabe aufheben erhält die Daten.
 
 ### 1.4 · Benutzer und Gruppen

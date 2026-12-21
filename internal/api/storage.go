@@ -73,3 +73,52 @@ func (s *Server) handlePoolCheck(w http.ResponseWriter, r *http.Request, sub *rb
 	s.audit(r, sub, op, report.GUID, "ok", detail)
 	writeJSON(w, 200, report)
 }
+
+func (s *Server) storageCall(w http.ResponseWriter, r *http.Request, sub *rbac.Subject, socket, action string, param any) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.TLS == nil || s.cfg.Broker == nil {
+		writeError(w, 403, "Speicherverwaltung benötigt HTTPS und Broker.")
+		return false
+	}
+	client := brokerclient.Client{Socket: socket, Timeout: 210 * time.Second}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(220 * time.Second))
+	var result json.RawMessage
+	if e := client.Call(r.Context(), action, sub.UserID, sub.Username, param, &result); e != nil {
+		if errors.Is(e, brokerclient.ErrUnavailable) {
+			writeError(w, 503, "Speicherdienst nicht erreichbar.")
+		} else {
+			writeError(w, 409, e.Error())
+		}
+		return false
+	}
+	writeJSON(w, 200, result)
+	return true
+}
+func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	s.storageCall(w, r, sub, pool.ManageSocket, "storage.options", nil)
+}
+func (s *Server) handleProgress(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	socket := pool.Socket
+	if r.URL.Query().Get("manage") == "1" {
+		socket = pool.ManageSocket
+	}
+	s.storageCall(w, r, sub, socket, "storage.progress", r.URL.Query().Get("id"))
+}
+func (s *Server) handleManage(w http.ResponseWriter, r *http.Request, sub *rbac.Subject) {
+	var c pool.Change
+	defer func() { clear(c.Key); clear(c.Input.Key) }()
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&c) != nil || dec.Decode(new(any)) != io.EOF || !pool.ValidAction(c) {
+		writeError(w, 400, "Aktion oder Bestätigung ungültig.")
+		return
+	}
+	op := "storage." + c.Op
+	detail := c.Name + " " + c.Dataset
+	s.audit(r, sub, op, c.GUID, "angefordert", detail)
+	outcome := "fehler"
+	if s.storageCall(w, r, sub, pool.ManageSocket, "storage.manage", c) {
+		outcome = "ok"
+	}
+	s.audit(r, sub, op, c.GUID, outcome, detail)
+}

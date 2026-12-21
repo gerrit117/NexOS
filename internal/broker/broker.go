@@ -119,7 +119,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
 	}
-	if req.Action == "storage.check" {
+	if req.Action == "storage.check" || req.Action == "storage.manage" {
 		timeout = 170 * time.Second
 		_ = c.SetDeadline(time.Now().Add(205 * time.Second))
 	}

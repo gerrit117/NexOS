@@ -1,0 +1,221 @@
+package pool
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"syscall"
+
+	"github.com/gerrit117/nexos/internal/storage"
+)
+
+const ManageSocket = "/run/nexos/manage.sock"
+
+var stateDir = "/var/lib/nexos-storage"
+var jobID = regexp.MustCompile("^[a-f0-9-]{36}$")
+var jobs struct {
+	sync.Mutex
+	id    string
+	steps map[string]string
+}
+
+func Progress(id string) map[string]string {
+	jobs.Lock()
+	defer jobs.Unlock()
+	out := map[string]string{}
+	if jobID.MatchString(id) && jobs.id == id {
+		for k, v := range jobs.steps {
+			out[k] = v
+		}
+	}
+	return out
+}
+func tracking(q Request) Request {
+	if q.Job == "" {
+		return q
+	}
+	jobs.Lock()
+	jobs.id = q.Job
+	jobs.steps = map[string]string{}
+	jobs.Unlock()
+	q.progress = func(device, state string) {
+		jobs.Lock()
+		defer jobs.Unlock()
+		if jobs.id == q.Job {
+			jobs.steps[device] = state
+		}
+	}
+	return q
+}
+func exclusive() (func(), error) {
+	f, e := os.OpenFile("/run/lock/nexos-pool.lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if e != nil {
+		return nil, errors.New("Speichersperre nicht verfügbar.")
+	}
+	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		f.Close()
+		return nil, errors.New("Ein Speichervorgang läuft bereits.")
+	}
+	return func() { f.Close() }, nil
+}
+func perform(ctx context.Context, q Request, inv storage.Inventory, call command) (Report, error) {
+	done, e := exclusive()
+	if e != nil {
+		return Report{}, e
+	}
+	defer done()
+	return inspect(ctx, tracking(q), inv, call)
+}
+
+type Registration struct {
+	Name    string   `json:"name"`
+	GUID    string   `json:"guid"`
+	Devices []Choice `json:"devices"`
+}
+
+func save(file string, v any) error {
+	raw, e := json.Marshal(v)
+	if e != nil {
+		return e
+	}
+	f, e := os.CreateTemp(stateDir, ".new-")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	_, e = f.Write(raw)
+	if e == nil {
+		e = f.Sync()
+	}
+	ce := f.Close()
+	if e != nil {
+		return e
+	}
+	if ce != nil {
+		return ce
+	}
+	return os.Rename(f.Name(), filepath.Join(stateDir, file))
+}
+func register(name, id string, devices []Choice) error {
+	if !safeName.MatchString(name) || !number.MatchString(id) {
+		return invalid
+	}
+	if save("pool-"+id, Registration{name, id, devices}) != nil {
+		return errors.New("Pool konnte nicht registriert werden.")
+	}
+	return nil
+}
+func registered(name, id string) bool {
+	if !number.MatchString(id) {
+		return false
+	}
+	b, e := os.ReadFile(filepath.Join(stateDir, "pool-"+id))
+	var r Registration
+	return e == nil && json.Unmarshal(b, &r) == nil && r.GUID == id && r.Name == name
+}
+
+type Change struct {
+	Op          string  `json:"op"`
+	Name        string  `json:"name"`
+	GUID        string  `json:"guid"`
+	Confirm     string  `json:"confirm"`
+	Input       Request `json:"input"`
+	Level       string  `json:"level"`
+	Drives      []Drive `json:"drives"`
+	DatasetID   string  `json:"datasetId"`
+	Dataset     string  `json:"dataset"`
+	Child       string  `json:"child"`
+	Limit       int64   `json:"limit"`
+	Compression string  `json:"compression"`
+	Key         []byte  `json:"key"`
+	Folder      Folder  `json:"folder"`
+}
+
+func Manage(ctx context.Context, c Change) (any, error) {
+	defer clear(c.Key)
+	defer clear(c.Input.Key)
+	if !ValidAction(c) {
+		return nil, invalid
+	}
+	done, e := exclusive()
+	if e != nil {
+		return nil, e
+	}
+	defer done()
+	inv, e := storage.Read(ctx)
+	if e != nil {
+		return nil, e
+	}
+	if c.Op == "import" {
+		q := c.Input
+		if !q.Valid() || q.Confirm != c.Name || q.GUID != c.GUID || q.GUID == "" {
+			return nil, invalid
+		}
+		q = tracking(q)
+		if _, e := inspect(ctx, q, inv, run); e != nil {
+			return nil, e
+		}
+		inv, e = storage.Read(ctx)
+		if e != nil {
+			return nil, e
+		}
+		q.adopt = true
+		return inspect(ctx, q, inv, run)
+	}
+	if c.Op == "create" {
+		return create(ctx, c, inv, run)
+	}
+	if !registered(c.Name, c.GUID) {
+		return nil, errors.New("Pool wird nicht von NexOS verwaltet.")
+	}
+	active, _, e := status(ctx, run)
+	if e != nil {
+		return nil, e
+	}
+	for _, p := range active {
+		if p.Name == c.Name && p.GUID == c.GUID && p.Health == "ONLINE" && !p.ReadOnly {
+			if !validDataset(c.Name, c.Dataset) {
+				return nil, invalid
+			}
+			return modify(ctx, c, run)
+		}
+	}
+	return nil, errors.New("Pool fehlt, ist schreibgeschützt oder nicht ONLINE.")
+}
+
+func validDataset(pool, name string) bool {
+	parts := strings.Split(name, "/")
+	if parts[0] != pool || len(name) > 220 {
+		return false
+	}
+	for _, s := range parts {
+		if !safeName.MatchString(s) {
+			return false
+		}
+	}
+	return true
+}
+func failure(what string) error {
+	return fmt.Errorf("%s fehlgeschlagen. Speicherbestand neu laden.", what)
+}
+
+func ValidAction(c Change) bool {
+	if !safeName.MatchString(c.Name) || c.Confirm != c.Op+" "+c.Name {
+		return false
+	}
+	switch c.Op {
+	case "create":
+		return c.GUID == "" && len(c.Drives) > 0
+	case "import":
+		return number.MatchString(c.GUID) && c.Input.Valid() && c.Input.Confirm == c.Name && c.Input.GUID == c.GUID
+	case "mount", "settings", "dataset", "snapshot", "unlock", "share", "unshare", "folder":
+		return number.MatchString(c.GUID) && number.MatchString(c.DatasetID) && validDataset(c.Name, c.Dataset)
+	}
+	return false
+}

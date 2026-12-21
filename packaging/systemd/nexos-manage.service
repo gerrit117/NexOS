@@ -1,0 +1,25 @@
+[Unit]
+Description=NexOS Speicherverwaltung
+Requires=nexos-manage.socket
+After=nexos-manage.socket
+
+[Service]
+ExecStart=/usr/bin/nexos-broker --manage
+TimeoutStopSec=220
+StateDirectory=nexos-storage
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_ADMIN CAP_IPC_LOCK CAP_SYS_RESOURCE CAP_MKNOD
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+UMask=0077
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+DeviceAllow=/dev/mapper/control rw
+DeviceAllow=block-sd rw
+DeviceAllow=block-blkext rw
+DeviceAllow=block-virtblk rw
+DeviceAllow=block-device-mapper rw

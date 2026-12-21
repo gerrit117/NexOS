@@ -19,6 +19,7 @@ import (
 )
 
 var version = "dev"
+var manageMode = flag.Bool("manage", false, "Nur Speicherverwaltung")
 var storageMode = flag.Bool("storage", false, "Nur Speicherprüfung")
 
 func main() {
@@ -69,6 +70,10 @@ func run(log *slog.Logger, socket, dbPath, clientUser string) error {
 	}
 	if *storageMode {
 		s.Actions = broker.StorageActions()
+		s.MaxRequest = 2 << 20
+	}
+	if *manageMode {
+		s.Actions = broker.ManageActions()
 		s.MaxRequest = 2 << 20
 	}
 	log.Info("nexos-broker gestartet", "version", version, "client_uid", uid)

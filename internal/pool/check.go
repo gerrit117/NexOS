@@ -20,10 +20,13 @@ type Choice struct {
 	UUID   string `json:"uuid"`
 }
 type Request struct {
-	Devices []Choice `json:"devices"`
-	Key     []byte   `json:"key"`
-	GUID    string   `json:"guid"`
-	Confirm string   `json:"confirm"`
+	Job      string `json:"job,omitempty"`
+	progress func(string, string)
+	adopt    bool
+	Devices  []Choice `json:"devices"`
+	Key      []byte   `json:"key"`
+	GUID     string   `json:"guid"`
+	Confirm  string   `json:"confirm"`
 }
 type Report struct {
 	Name      string   `json:"name"`
@@ -43,6 +46,9 @@ var uuid = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-
 var invalid = errors.New("Geräteauswahl oder Bestätigung ungültig.")
 
 func (q Request) Valid() bool {
+	if q.Job != "" && !jobID.MatchString(q.Job) {
+		return false
+	}
 	if len(q.Devices) == 0 || len(q.Devices) > 32 || len(q.Key) > 1048576 {
 		return false
 	}
@@ -70,7 +76,7 @@ func Check(ctx context.Context, q Request) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	return inspect(ctx, q, inv, run)
+	return perform(ctx, q, inv, run)
 }
 
 func verifyLabel(raw string) (name, id, member string, err error) {
@@ -142,6 +148,9 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 		return report, errors.New("Prüfkennung fehlt.")
 	}
 	for i, x := range q.Devices {
+		if q.progress != nil {
+			q.progress(x.Device, "Prüfung")
+		}
 		var candidate storage.Candidate
 		for _, c := range inv.Candidates {
 			if c.Device == x.Device && c.UUID == x.UUID && c.Blocked == "" {
@@ -164,23 +173,31 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 			mapper := fmt.Sprintf("nxcheck-%x-%d", nonce, i)
 			// cryptsetup prüft auch beim Öffnen mit --readonly die Schreibfähigkeit.
 			// Das zugrunde liegende Laufwerk bleibt in der Unit ausschließlich lesbar.
-			guard := mapper + "-ro"
-			sectors, e := call(ctx, nil, "blockdev", "--getsz", path)
-			sectors = strings.TrimSpace(sectors)
-			if e != nil || !number.MatchString(sectors) {
-				return report, errors.New("Gerätegröße unbekannt.")
-			}
-			if _, e = call(ctx, nil, "dmsetup", "create", guard, "--readonly", "--table", "0 "+sectors+" linear "+path+" 0"); e != nil {
-				return report, errors.New("Schreibschutz konnte nicht eingerichtet werden.")
-			}
-			guards = append(guards, guard)
-			path = "/dev/mapper/" + guard
-			check, e := call(ctx, nil, "cryptsetup", "luksUUID", path)
-			if e != nil || strings.TrimSpace(check) != x.UUID {
-				return report, errors.New("LUKS-Kennung geändert.")
-			}
+			if !q.adopt {
+				guard := mapper + "-ro"
+				sectors, e := call(ctx, nil, "blockdev", "--getsz", path)
+				sectors = strings.TrimSpace(sectors)
+				if e != nil || !number.MatchString(sectors) {
+					return report, errors.New("Gerätegröße unbekannt.")
+				}
+				if _, e = call(ctx, nil, "dmsetup", "create", guard, "--readonly", "--table", "0 "+sectors+" linear "+path+" 0"); e != nil {
+					return report, errors.New("Schreibschutz konnte nicht eingerichtet werden.")
+				}
+				guards = append(guards, guard)
+				path = "/dev/mapper/" + guard
+				check, e := call(ctx, nil, "cryptsetup", "luksUUID", path)
+				if e != nil || strings.TrimSpace(check) != x.UUID {
+					return report, errors.New("LUKS-Kennung geändert.")
+				}
 
-			if _, e = call(ctx, q.Key, "cryptsetup", "open", "--type", "luks", "--readonly", "--batch-mode", "--tries", "1", "--key-file", "-", path, mapper); e != nil {
+			}
+			args := []string{"open", "--type", "luks", "--readonly", "--batch-mode", "--tries", "1", "--key-file", "-", path, mapper}
+			if q.adopt {
+				mapper = strings.Replace(mapper, "nxcheck-", "nexos-", 1)
+				args = append(args[:3], args[4:]...)
+				args[len(args)-1] = mapper
+			}
+			if _, e = call(ctx, q.Key, "cryptsetup", args...); e != nil {
 				return report, fmt.Errorf("%s konnte nicht entsperrt werden. Schlüssel und Gerät prüfen.", x.Device)
 			}
 			opened = append(opened, mapper)
@@ -207,6 +224,9 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 		report.GUID = id
 		report.Count++
 		paths = append(paths, "-d", path)
+		if q.progress != nil {
+			q.progress(x.Device, "OK")
+		}
 	}
 	active, _, e := status(ctx, call)
 	if e != nil {
@@ -230,8 +250,13 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 	tmp := fmt.Sprintf("nxcheck%x", nonce)
 	args := append([]string{"import", "-N", "-o", "readonly=on", "-R", "/run/nexos-pool-check", "-t"}, paths...)
 	args = append(args, report.GUID, tmp)
+	if q.adopt {
+		tmp = report.Name
+		args = append([]string{"import", "-N", "-R", "/srv/nexos/" + report.GUID}, paths...)
+		args = append(args, report.GUID)
+	}
 	if _, e = call(ctx, nil, "zpool", args...); e != nil {
-		return report, errors.New("Schreibgeschützter Prüfimport fehlgeschlagen.")
+		return report, errors.New("Import fehlgeschlagen. Poolzustand und Geräte prüfen.")
 	}
 	imported = tmp
 	pools, details, e := status(ctx, call)
@@ -239,7 +264,7 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 		return report, e
 	}
 	for _, p := range pools {
-		if p.Name == tmp && p.GUID == report.GUID && p.ReadOnly && p.Health == "ONLINE" {
+		if p.Name == tmp && p.GUID == report.GUID && p.ReadOnly != q.adopt && p.Health == "ONLINE" {
 			report.Groups = p.Groups
 		}
 	}
@@ -283,6 +308,13 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 		if f[1] != "off" && f[1] != "-" {
 			report.Encrypted++
 		}
+	}
+	if q.adopt {
+		if e := register(report.Name, report.GUID, q.Devices); e != nil {
+			return report, e
+		}
+		imported = ""
+		opened = nil
 	}
 	report.Checked = true
 	return report, nil

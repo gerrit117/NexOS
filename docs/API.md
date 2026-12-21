@@ -271,3 +271,18 @@ GET /api/v1/storage ergänzt stats mit Name, GUID als Text, Zustand, Rohkapazit�
 GET /api/v1/storage/history?id=… erfordert storage.read und die hexadezimale Kennung smart.id. Die Antwort enthält bis zu 30 Tage Messwerte. Fehlende Messwerte werden nicht ergänzt.
 
 POST /api/v1/storage/check erfordert HTTPS und Administratorrechte. devices enthält 1 bis 32 Objekte mit device und uuid aus dem Inventar. key enthält die gemeinsamen Schlüsselbytes in Base64, bei unverschlüsselten Geräten einen leeren String. Maximal 1 MiB Schlüsselmaterial. Die erste Anfrage mit leeren Feldern guid und confirm sucht den Pool. Für den Prüfimport sind dieselbe Auswahl, erneut der Schlüssel, die zurückgegebene guid und der exakte Poolname als confirm erforderlich. Die Antwort enthält name, guid, count, checked sowie nach dem Prüfimport groups, datasets und encrypted. 400 bedeutet ungültige Eingabe, 409 einen Prüfkonflikt und 503 fehlende Dienstverbindung. Keine dauerhafte Übernahme.
+
+### Speicherverwaltung ab nas4
+
+GET /api/v1/storage ergänzt stats um layout mit Gerätegruppen, Pfaden, Status und Fehlerzählern sowie filesystems mit Dataset-ID, Limit, Kompression, Schlüsselzustand, Snapshots und optionaler Ordnerzuordnung. Die IDs sind Dezimalstrings.
+
+Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werden nicht zwischengespeichert.
+
+- GET /api/v1/storage/options liefert drives mit device, serial, seq und size sowie registrierte pools. Der Zustand eines Pools ist unabhängig von seiner Registrierung.
+- GET /api/v1/storage/progress?id=… liefert Gerätestatus für die aktuelle job-Kennung der Prüfung. Für die Übernahme zusätzlich manage=1 setzen. Es gibt keinen Verlauf von Schlüsseln.
+- POST /api/v1/storage/manage verlangt op, name und confirm mit dem Wert aus op, Leerzeichen und Poolname. Unbekannte Felder und Aktionen werden abgelehnt. Alle Aktionen außer create erfordern die Pool-GUID in guid.
+- import verwendet zusätzlich input mit der vollständigen bestätigten Prüfanfrage. Die Geräte werden erneut geprüft. create benötigt drives aus options sowie level aus single, mirror, raidz1, raidz2 oder raidz3. key ist optionales Base64-kodiertes Material für die ZFS-Passphrase.
+- Alle weiteren Aktionen benötigen dataset und datasetId eines registrierten aktiven Pools. unlock lädt key am Verschlüsselungsstamm. mount verwendet einen festen Zielpfad aus der Dataset-ID. snapshot benötigt child als Snapshot-Namen. dataset und folder legen ein Unter-Dataset mit child an. settings ändert den Bestand. limit ist ein Bytewert, 0 entfernt das Limit. compression unterstützt lz4, zstd, on und off.
+- folder und share verwenden folder mit name, description, icon und docker. share ordnet ein vorhandenes Unter-Dataset zu. unshare entfernt die Zuordnung. SMB und Docker werden dadurch nicht aktiviert.
+
+Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.

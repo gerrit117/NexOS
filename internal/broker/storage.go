@@ -11,6 +11,7 @@ import (
 // Separate Socket-Unit. Keine allgemeinen Dienst- oder Docker-Aktionen.
 func StorageActions() map[string]Action {
 	return map[string]Action{
+		"storage.progress": progressAction(),
 		"storage.list": {Perm: rbac.StorageRead, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			if err := NoParams(p); err != nil {
 				return nil, err
@@ -25,6 +26,35 @@ func StorageActions() map[string]Action {
 			}
 			defer clear(q.Key)
 			return pool.Check(ctx, q)
+		}},
+	}
+}
+
+func progressAction() Action {
+	return Action{Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+		var id string
+		if json.Unmarshal(p, &id) != nil {
+			return nil, errors.New("Anfrage ungültig.")
+		}
+		return pool.Progress(id), nil
+	}}
+}
+func ManageActions() map[string]Action {
+	return map[string]Action{
+		"storage.progress": progressAction(),
+		"storage.options": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			if err := NoParams(p); err != nil {
+				return nil, err
+			}
+			return pool.Options(ctx)
+		}},
+		"storage.manage": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			defer clear(p)
+			var c pool.Change
+			if json.Unmarshal(p, &c) != nil {
+				return nil, errors.New("Anfrage ungültig.")
+			}
+			return pool.Manage(ctx, c)
 		}},
 	}
 }
