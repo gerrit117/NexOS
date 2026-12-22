@@ -190,7 +190,10 @@ func copyItem(ctx context.Context, src, dst *os.File, from, to string, depth int
 	}
 	return b.Sync()
 }
-func filesAt(ctx context.Context, root string, q FileRequest) (result any, err error) {
+func filesAt(ctx context.Context, root string, q FileRequest) (any, error) {
+	return filesAtChecked(ctx, root, q, nil)
+}
+func filesAtChecked(ctx context.Context, root string, q FileRequest, expected *stamp) (result any, err error) {
 	defer func() {
 		if errors.Is(err, unix.EEXIST) {
 			err = errors.New("Name bereits vorhanden.")
@@ -325,6 +328,20 @@ func filesAt(ctx context.Context, root string, q FileRequest) (result any, err e
 		defer dest.Close()
 		if q.Op == "copy" {
 			return true, copyItem(ctx, parent, dest, name, path.Base(q.To), 0)
+		}
+		if expected != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			check, e := inside(parent, name, unix.O_PATH, 0)
+			if e != nil {
+				return nil, e
+			}
+			current, e := check.Stat()
+			check.Close()
+			if e != nil || signature(current) != *expected {
+				return nil, moveChanged
+			}
 		}
 		for i := 0; i < 10000; i++ {
 			dst := nextName(path.Base(q.To), i, info.Directory)

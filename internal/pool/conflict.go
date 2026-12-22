@@ -78,6 +78,7 @@ func (t *transfer) publish() error {
 		}
 		e := unix.Renameat2(fd, t.temp, fd, name, flags)
 		if e == nil {
+			t.destination = path.Join(path.Dir(t.request.To), name)
 			t.temp = ""
 			return nil
 		}

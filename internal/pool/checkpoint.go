@@ -112,11 +112,13 @@ type copyItemRef struct {
 	Dir bool
 }
 type checkpoint struct {
-	Request  CopyRequest
-	Part     *partialCopy
-	Progress CopyProgress
-	Offset   int64
-	Pending  bool
+	MoveRoot                   *stamp
+	SourceDigest, TargetDigest string
+	Request                    CopyRequest
+	Part                       *partialCopy
+	Progress                   CopyProgress
+	Offset                     int64
+	Pending                    bool
 }
 
 // Save the tree once, before creating the destination. Offset points to the
@@ -168,6 +170,7 @@ func (c *checkpoint) next(file string) (CopyRequest, int64, error) {
 		if c.Progress.Destination == "" || item.Rel == "" {
 			return q, 0, invalid
 		}
+		q.Move = false // Only the root is sent to the source trash.
 		q.Path = path.Join(q.Path, item.Rel)
 		q.To = path.Join(c.Progress.Destination, item.Rel)
 		q.Directory = item.Dir
@@ -263,12 +266,21 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 				return zero, e
 			}
 		}
+		if q.Move {
+			c.SourceDigest, e = c.inventory(ctx, src, q.Path, tree)
+			if e != nil {
+				return zero, e
+			}
+		}
 		if e = save(name, c); e != nil {
 			return zero, e
 		}
 	}
 	if q.Prepare {
 		return c.Progress, nil
+	}
+	if c.Progress.Verifying {
+		return c.verifyMove(ctx, src, dst, name, tree, block)
 	}
 	req, next, e := c.next(tree)
 	if e != nil {
@@ -348,6 +360,16 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 	}
 	if p.Done {
 		c.Part = nil
+	}
+	if q.Move && c.Progress.Done && !c.Progress.Skipped {
+		c.Progress.Verifying = true
+		c.Progress.Done = false
+		c.Progress.Completed = 0
+		c.Progress.Bytes, c.Progress.Total = 0, 0
+		c.Offset = 0
+		if !q.Directory {
+			c.Progress.Entries = 1
+		}
 	}
 	return c.Progress, save(name, c)
 }

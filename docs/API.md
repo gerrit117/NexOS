@@ -294,6 +294,16 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Verschieben zwischen Freigaben ab nas11
+
+`POST /api/v1/storage/transfers` akzeptiert zusätzlich `move: true`. Quelle und Ziel müssen unterschiedliche Dataset-IDs sein. Die WebUI nutzt für Verschieben innerhalb einer Freigabe weiterhin `POST /api/v1/storage/files` mit `op: "move"`.
+
+```json
+{"source":"123","target":"456","path":"Sommer","to":"Archiv/Sommer","directory":true,"move":true,"conflict":"keep"}
+```
+
+Der Server liefert HTTP 202 mit der ID eines Auftrags vom Typ `files.move`. Die Steuerung entspricht den wiederaufnehmbaren Kopien. Konfliktregeln sind `keep` und `skip`. Ohne Angabe stoppt der Auftrag bei einem Konflikt. Nach erfolgreicher Prüfung liegt das Original im Papierkorb der Quelle. [Verhalten und Grenzen](adr/0018-verschieben.md).
+
 ### Kopien ab nas10
 
 Für Aufträge mit `resumable: true` darf das erstellende Administratorkonto über HTTPS folgende Anfragen ohne Nutzdaten senden.

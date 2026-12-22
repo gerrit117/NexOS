@@ -20,6 +20,11 @@ def answer(route):
         api['/jobs'][0].update(state='paused' if path.endswith('pause') else 'running',progress=81,message='',resumable=True,user_id=1)
         return route.fulfill(status=204)
     if path=='/api/v1/storage/transfers':
+        if route.request.post_data_json.get('move'):
+            q=route.request.post_data_json
+            assert q==dict(source='1',target='2',path='Küste.jpg',to='Küste.jpg',directory=False,move=True,conflict='keep'),q
+            actions.append('move')
+            return route.fulfill(status=202,json=dict(id=92))
         n=actions.count('transfer')
         expected=[('2','skip'),('1','keep')][n]
         assert route.request.post_data_json==dict(source='1',target=expected[0],path='Küste.jpg',to='Urlaub/Küste.jpg',directory=False,conflict=expected[1]),route.request.post_data_json
@@ -78,8 +83,27 @@ with sync_playwright() as pw:
     assert not p.get_by_text('Bergsee.jpg',exact=True).count()
     p.get_by_label('Dateien suchen').fill('')
     p.get_by_label('Küste.jpg auswählen').check()
-    click('Kopieren nach …')
+    click('Verschieben nach …')
     dialog=p.get_by_role('dialog')
+    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen']
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        dialog.screenshot(path=out/('verschieben-'+title+'.png'))
+    with p.expect_response('**/storage/transfers'):
+        click('Verschieben')
+    p.get_by_role('button',name='Ausschneiden',exact=True).wait_for(state='detached')
+    p.set_viewport_size(dict(width=1320,height=900))
+    p.get_by_label('Küste.jpg auswählen').check()
+    click('Ausschneiden')
+    click('Dokumente')
+    with p.expect_response('**/storage/transfers'):
+        click('Einfügen (1)')
+    p.get_by_role('button',name='Einfügen (1)',exact=True).wait_for(state='detached')
+    p.locator('aside').get_by_role('button',name='Fotos',exact=True).click()
+    assert actions.count('move')==2,actions
+    p.get_by_label('Küste.jpg auswählen').check()
+    click('Kopieren nach …')
     dialog.get_by_label('Unterordner').select_option('Urlaub')
     for width,title in [(1320,'breit'),(375,'schmal')]:
         p.set_viewport_size(dict(width=width,height=920))

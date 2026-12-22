@@ -48,16 +48,23 @@ func progressAction() Action {
 func ManageActions() map[string]Action {
 	return map[string]Action{
 		"storage.progress": progressAction(),
+		"storage.move": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			var q pool.CopyStep
+			if json.Unmarshal(p, &q) != nil || q.Session == "" || !q.Move {
+				return nil, errors.New("Ungültiger Verschiebeauftrag.")
+			}
+			return pool.Transfer(ctx, q)
+		}},
 		"storage.copy": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			var q pool.CopyStep
-			if json.Unmarshal(p, &q) != nil || q.Session == "" {
+			if json.Unmarshal(p, &q) != nil || q.Session == "" || q.Move {
 				return nil, errors.New("Ungültiger Kopierauftrag.")
 			}
 			return pool.Transfer(ctx, q)
 		}},
 		"storage.transfer": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			var q pool.CopyStep
-			if json.Unmarshal(p, &q) != nil {
+			if json.Unmarshal(p, &q) != nil || q.Move {
 				return nil, errors.New("Ungültiger Kopierauftrag.")
 			}
 			return pool.Transfer(ctx, q)

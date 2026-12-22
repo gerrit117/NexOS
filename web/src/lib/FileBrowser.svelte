@@ -43,7 +43,7 @@
   let favorites=$state<string[]>([]);
   const visible=$derived(entries.filter(e=>e.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(b.directory)-Number(a.directory)||a.name.localeCompare(b.name,'de',{numeric:true})));
   const item=$derived(entries.find(e=>e.name===picked[0]));
-  const titles:Record<string,string>={transfer:'Kopieren nach …',mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
+  const titles:Record<string,string>={transfer:'Kopieren nach …',relocate:'Verschieben nach …',mkdir:'Neuer Ordner',file:'Neue Datei',move:'Umbenennen',trash:'In den Papierkorb',restore:'Wiederherstellen',details:'Eigenschaften',preview:'Vorschau'};
   const join=(p:string,s:string)=>p?p+'/'+s:s;
   const path=(n:string)=>join(cwd,n);
   const display=(s:string)=>bin?s.slice(13):s;
@@ -67,17 +67,27 @@
   function ask(action:string){
     menu='';op=action;value=action==='move'?picked[0]:action==='restore'?display(picked[0]):'';
     if(action==='restore'||action==='move')conflict='keep';
-    if(action==='transfer'){
+    if(action==='transfer'||action==='relocate'){
       conflict='keep';value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
     }
     editing=true;dialog?.showModal()
   }
   function stash(move:boolean){cut=move;clip=selection();conflict='keep';menu=''}
+  const choosing=$derived(op==='transfer'||op==='relocate');
+  const sameDestination=$derived(target===id&&(op==='relocate'||conflict!=='keep')&&picked.some(n=>join(folder,picked.length===1?value:n)===path(n)));
+  async function transfer(src:Clip,destination:string,to:string,moving:boolean){
+    const rule=moving&&conflict==='replace'?'keep':conflict;
+    if(moving&&src.source===destination){
+      if(src.path===to)throw new Error('Anderen Zielordner wählen.');
+      await queue({op:'move',path:src.path,to,conflict:rule});
+    }else{
+      await queue({...src,target:destination,to,conflict:rule,...(moving?{move:true}:{})},true);
+    }
+  }
   async function paste(){
     for(const src of [...clip]){
       const to=path(src.path.split('/').pop()!);
-      if(cut)await queue({op:'move',path:src.path,to,conflict:conflict==='replace'?'keep':conflict});
-      else await queue({...src,target:id,to,conflict},true);
+      await transfer(src,id,to,cut);
       clip=clip.slice(1);
     }
     cut=false;conflict='keep'
@@ -114,9 +124,9 @@
   function apply(){
     dialog?.close();
     void run(async()=>{
-      if(op==='transfer'){
+      if(choosing){
         for(const src of selection()){
-          await queue({...src,target,to:join(folder,picked.length===1?value:src.path.split('/').pop()!),conflict},true)
+          await transfer(src,target,join(folder,picked.length===1?value:src.path.split('/').pop()!),op==='relocate')
         }
         picked=[];return
       }
@@ -159,7 +169,7 @@
         <input bind:this={upload} type="file" multiple hidden onchange={e=>{send(Array.from(e.currentTarget.files??[]));e.currentTarget.value=''}}/>
         <button class="btn" disabled={busy} onclick={()=>ask('mkdir')}>+ Ordner</button>
         <button class="btn" disabled={busy} onclick={()=>ask('file')}>+ Datei</button>
-        {#if clip.length&&(!cut||clip[0].source===id)}
+        {#if clip.length}
           {@render policy(cut||clip.some(x=>x.directory))}
           <button class="btn btn-primary" disabled={busy} onclick={()=>run(paste)}>Einfügen ({clip.length})</button>
           <button class="crumb" aria-label="Zwischenablage leeren" onclick={()=>clip=[]}>×</button>
@@ -184,6 +194,7 @@
         <button class="btn" onclick={()=>stash(false)}>Kopieren</button>
         <button class="btn" onclick={()=>ask('transfer')}>Kopieren nach …</button>
         <button class="btn" onclick={()=>stash(true)}>Ausschneiden</button>
+        <button class="btn" onclick={()=>ask('relocate')}>Verschieben nach …</button>
         <button class="btn" onclick={()=>ask('trash')}>In den Papierkorb</button>
       {/if}
     </div>
@@ -211,7 +222,7 @@
 <dialog bind:this={dialog} onclose={()=>editing=false}>
   <form onsubmit={e=>{e.preventDefault();apply()}}>
     <h2>{titles[op]}</h2>
-    {#if op==='transfer'&&item}
+    {#if choosing&&item}
       <small>{#if picked.length>1}{picked.length} Einträge{:else}{name} / {path(item.name)}{#if !item.directory} · {size(item.size)}{/if}{/if}</small>
       <label>Zielordner<select class="input" value={target} onchange={e=>browse(e.currentTarget.value,'')}>{#each shares as share}<option value={share.id}>{share.name}</option>{/each}</select></label>
       <label>Unterordner<select class="input" disabled={loading} value="" onchange={e=>browse(target,e.currentTarget.value==='..'?folder.split('/').slice(0,-1).join('/'):join(folder,e.currentTarget.value))}>
@@ -220,16 +231,16 @@
         {#each dirs as dir}<option value={dir}>{dir}</option>{/each}
       </select></label>
       {#if picked.length===1}<label>{item.directory?'Ordnername':'Dateiname'}<input class="input" required maxlength="255" pattern="[^/]+" bind:value/></label>{/if}
-      {@render policy(selection().some(x=>x.directory))}
+      {@render policy(op==='relocate'||selection().some(x=>x.directory))}
       {#if targetError}<span role="alert">{targetError}</span>
-      {:else if picked.length===1&&conflict!=='keep'&&target===id&&join(folder,value)===path(item.name)}<small>Anderen Ordner oder Dateinamen wählen.</small>
+      {:else if sameDestination}<small>Anderen Ordner oder Dateinamen wählen.</small>
       {/if}
     {:else if op==='details'&&item}<strong>{item.name}</strong><span>{size(item.size)} · {new Date(item.modified).toLocaleString('de-DE')}</span><code>{item.mode}</code>
     {:else if op==='preview'}<pre>{preview}</pre>
     {:else if op==='trash'}<p>{picked.length} Einträge verschieben?</p>
     {:else}<label>Name<input class="input" required maxlength="240" bind:value/></label>{#if op==='restore'||op==='move'}{@render policy(true)}{/if}{/if}
     <div class="actions"><button type="button" class="btn" onclick={()=>dialog?.close()}>Schließen</button>
-      {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={op==='transfer'&&(loading||!!targetError||picked.length===1&&conflict!=='keep'&&target===id&&join(folder,value)===path(picked[0]))}>{op==='transfer'?'Kopieren':titles[op]}</button>{/if}
+      {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={choosing&&(loading||!!targetError||sameDestination)}>{op==='transfer'?'Kopieren':op==='relocate'?'Verschieben':titles[op]}</button>{/if}
     </div>
   </form>
 </dialog>

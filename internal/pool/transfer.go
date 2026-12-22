@@ -17,6 +17,7 @@ import (
 )
 
 type CopyRequest struct {
+	Move      bool   `json:"move,omitempty"`
 	Conflict  string `json:"conflict,omitempty"`
 	Directory bool   `json:"directory,omitempty"`
 	Source    string `json:"source"`
@@ -26,6 +27,9 @@ type CopyRequest struct {
 }
 
 func (q CopyRequest) Valid() bool {
+	if q.Move && (q.Source == q.Target || q.Conflict == "replace" || len(path.Base(q.Path)) > 242) {
+		return false
+	}
 	if q.Conflict != "" && q.Conflict != "keep" && q.Conflict != "skip" && (q.Conflict != "replace" || q.Directory) {
 		return false
 	}
@@ -44,6 +48,7 @@ type CopyStep struct {
 	Cancel bool
 }
 type CopyProgress struct {
+	Verifying          bool
 	Canceled           bool
 	Entries, Completed int
 	Skipped            bool
@@ -57,6 +62,7 @@ const stepSize = 16 << 20
 
 type transfer struct {
 	sync.Mutex
+	destination   string
 	request       CopyRequest
 	src, dir, out *os.File
 	original      os.FileInfo
@@ -265,6 +271,7 @@ func (t *transfer) advance(ctx context.Context, block int64, owner func(*os.File
 	} else if e != nil {
 		return p, e
 	}
+	p.Destination = t.destination
 	p.Done = true
 	return p, nil
 }
@@ -298,6 +305,9 @@ func transferRoots(ctx context.Context, q CopyRequest) (string, string, error) {
 func Transfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 	var p CopyProgress
 	if !q.Valid() {
+		return p, invalid
+	}
+	if q.Move && q.Session == "" {
 		return p, invalid
 	}
 	if q.Session != "" {

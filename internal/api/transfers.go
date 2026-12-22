@@ -42,7 +42,11 @@ func (s *Server) handleTransfer(w http.ResponseWriter, r *http.Request, sub *rba
 		writeError(w, 400, "Ungültiger Auftrag.")
 		return
 	}
-	id, e := s.cfg.Store.CreateCopy(r.Context(), sub.UserID, data)
+	kind := "files.copy"
+	if q.Move {
+		kind = "files.move"
+	}
+	id, e := s.cfg.Store.CreateTransfer(r.Context(), sub.UserID, kind, data)
 	if e != nil {
 		writeError(w, 503, "Auftrag nicht gespeichert.")
 		return
@@ -51,7 +55,7 @@ func (s *Server) handleTransfer(w http.ResponseWriter, r *http.Request, sub *rba
 		// The persisted job remains available for a later resume.
 		s.cfg.Jobs.Changed(id)
 	}
-	s.audit(r, sub, "files.copy.queue", strconv.FormatInt(id, 10), "ok", q.Source+" → "+q.Target)
+	s.audit(r, sub, kind+".queue", strconv.FormatInt(id, 10), "ok", q.Source+" → "+q.Target)
 	writeJSON(w, http.StatusAccepted, map[string]int64{"id": id})
 }
 
@@ -60,7 +64,11 @@ func brokerStep(sub *rbac.Subject) stepFunc {
 	uid, name := sub.UserID, sub.Username
 	return func(ctx context.Context, q pool.CopyStep) (pool.CopyProgress, error) {
 		var p pool.CopyProgress
-		e := client.Call(ctx, "storage.copy", uid, name, q, &p)
+		action := "storage.copy"
+		if q.Move {
+			action = "storage.move"
+		}
+		e := client.Call(ctx, action, uid, name, q, &p)
 		if errors.Is(e, brokerclient.ErrUnavailable) {
 			e = errors.New("Speicherdienst nicht erreichbar.")
 		}
@@ -97,7 +105,11 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 				} else if p.Skipped {
 					report(100, "Übersprungen")
 				} else {
-					report(100, "Kopiert")
+					if req.Move {
+						report(100, "Verschoben")
+					} else {
+						report(100, "Kopiert")
+					}
 				}
 				if e = st.FinishJob(context.Background(), id, state, ""); e != nil {
 					return e
@@ -117,6 +129,23 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 				if e = st.PreparedCopy(ctx, id, data); e != nil {
 					return e
 				}
+				continue
+			}
+			if req.Move {
+				fraction := float64(0)
+				if p.Total > 0 && p.Bytes < p.Total {
+					fraction = float64(p.Bytes) / float64(p.Total)
+				}
+				if p.Entries > 0 {
+					fraction = (float64(p.Completed) + fraction) / float64(p.Entries)
+				}
+				pct := int(50 * fraction)
+				label := "Kopieren"
+				if p.Verifying {
+					label = "Ziel prüfen"
+					pct += 50
+				}
+				report(min(pct, 99), label)
 				continue
 			}
 			if p.Entries > 0 {
@@ -160,7 +189,7 @@ func (s *Server) handleCopyControl(w http.ResponseWriter, r *http.Request, sub *
 }
 func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.Subject, j *store.Job, action string) {
 	if r.TLS == nil || !sub.IsAdmin || sub.UserID != j.UserID {
-		writeError(w, 403, "Kein Zugriff auf diese Kopie.")
+		writeError(w, 403, "Kein Zugriff auf diesen Auftrag.")
 		return
 	}
 	st := s.cfg.Store
@@ -168,7 +197,7 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	data, e := st.CopyRequest(ctx, j.ID, sub.UserID)
 	var req pool.CopyStep
 	if e != nil || json.Unmarshal(data, &req) != nil || !req.Valid() || req.Session == "" {
-		writeError(w, 409, "Kopie nicht verfügbar.")
+		writeError(w, 409, "Auftrag nicht verfügbar.")
 		return
 	}
 	work := copyWork(st, j.ID, req, brokerStep(sub))
@@ -195,6 +224,6 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		writeError(w, 409, "Auftragsstatus prüfen.")
 		return
 	}
-	s.audit(r, sub, "files.copy."+action, strconv.FormatInt(j.ID, 10), "ok", "")
+	s.audit(r, sub, j.Kind+"."+action, strconv.FormatInt(j.ID, 10), "ok", "")
 	w.WriteHeader(http.StatusNoContent)
 }

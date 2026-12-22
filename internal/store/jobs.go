@@ -160,8 +160,11 @@ func (s *Store) RecoverJobs(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-func (s *Store) CreateCopy(ctx context.Context, user int64, request []byte) (int64, error) {
-	res, e := s.db.ExecContext(ctx, `INSERT INTO jobs(kind,user_id,created_at,state,copy_request) VALUES('files.copy',?,?,'paused',?)`, user, time.Now().Unix(), request)
+func (s *Store) CreateTransfer(ctx context.Context, user int64, kind string, request []byte) (int64, error) {
+	if kind != "files.copy" && kind != "files.move" {
+		return 0, errors.New("Unbekannte Dateiaktion.")
+	}
+	res, e := s.db.ExecContext(ctx, `INSERT INTO jobs(kind,user_id,created_at,state,copy_request) VALUES(?,?,?,'paused',?)`, kind, user, time.Now().Unix(), request)
 	if e != nil {
 		return 0, e
 	}
@@ -169,7 +172,7 @@ func (s *Store) CreateCopy(ctx context.Context, user int64, request []byte) (int
 }
 func (s *Store) CopyRequest(ctx context.Context, id, user int64) ([]byte, error) {
 	var data []byte
-	e := s.db.QueryRowContext(ctx, `SELECT copy_request FROM jobs WHERE id=? AND user_id=? AND kind='files.copy' AND copy_request IS NOT NULL`, id, user).Scan(&data)
+	e := s.db.QueryRowContext(ctx, `SELECT copy_request FROM jobs WHERE id=? AND user_id=? AND kind IN ('files.copy','files.move') AND copy_request IS NOT NULL`, id, user).Scan(&data)
 	return data, e
 }
 func (s *Store) CopyState(ctx context.Context, id int64, from, to, msg string) error {
