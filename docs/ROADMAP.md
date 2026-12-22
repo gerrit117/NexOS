@@ -9,6 +9,8 @@ Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und
 
 Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
 
+[nas17](adr/0023-fruehere-versionen.md) bringt die Snapshot-Auswahl, den Vergleich und die Wiederherstellung in den Dateimanager. Als Nächstes folgt der vorgemerkte Docker-Ausbau.
+
 [nas16](adr/0022-freigaben-wartung.md) ergänzt die Speicherbelegung und eine Wartung für die Freigaben eines Pools. Vollständiger Export und LUKS-Schließen bleiben eigene Aufgaben.
 
 [nas15](adr/0021-netzwerkfreigaben.md) ergänzt SMB-Verbindungen, Netzwerkpfade, Time-Machine-Vorbereitung und NFSv4 mit optionalem Ganesha-Dienst.

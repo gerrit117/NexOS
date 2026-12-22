@@ -48,6 +48,7 @@ type Info struct {
 	Effective map[string]map[string]string `json:"effective"`
 }
 type FileRequest struct {
+	Version  string   `json:"version,omitempty"`
 	NFS      *NFSRule `json:"nfs,omitempty"`
 	Enabled  *bool    `json:"enabled,omitempty"`
 	Auto     bool     `json:"auto,omitempty"`
@@ -320,6 +321,9 @@ func smbUnit(ctx context.Context, action string) error {
 }
 func Files(ctx context.Context, q FileRequest) (any, error) {
 	defer clear(q.Data)
+	if q.Version != "" && (q.Op != "list" && q.Op != "read" || !number.MatchString(q.Version)) {
+		return nil, invalid
+	}
 	if q.Op == "connections" {
 		return smbConnections(ctx)
 	}
@@ -331,6 +335,9 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 	list, e := folders()
 	if e != nil {
 		return nil, failure("Ordnerliste")
+	}
+	if q.Op == "versions" || q.Version != "" {
+		return versionFiles(ctx, list, q)
 	}
 	n, e := readNAS()
 	if e != nil {

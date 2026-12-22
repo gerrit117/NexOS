@@ -4,15 +4,16 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
-### Stand nas16 und nächste Schritte
+### Stand nas17 und nächste Schritte
 
 Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Nach dem einmaligen Reset der VM wurden automatische und manuelle ZFS-Entsperrung und Containerstart geprüft. Ein regulärer Neustart bleibt wegen einer Blockade der QXL-Konsole beim Herunterfahren offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
-- [ ] nas16 · [Abhängigkeiten und Wartung](adr/0022-freigaben-wartung.md) implementiert. ZFS- und Docker-Abnahme offen.
+- [x] nas16 · [Abhängigkeiten und Wartung](adr/0022-freigaben-wartung.md) mit ZFS und Docker geprüft.
+- [x] nas17 · [Frühere Versionen](adr/0023-fruehere-versionen.md) mit Wiederherstellung von Dateien und Ordnern über die Auftragsverwaltung geprüft.
 - [ ] Vollständiger Export mit LUKS-Abschluss und geprüftem Wiederimport vor einem Hardwarewechsel.
 
 1. Neustart und Entsperrung mit Abhängigkeitsprüfung für Datasets, SMB, Container und spätere Bibliotheken. Bei fehlendem Speicher Starts und schreibende Abgleiche blockieren. Betroffene Dienste vor dem Aushängen auflisten.
-2. nas7 · [Snapshot-Zeitpläne, Aufbewahrung, schreibgeschützte Klone, Scrubs und Warnungen](adr/0014-zfs-schutz.md) umgesetzt. Erweiterungen für mehrere Aufbewahrungsstufen und die gezielte Wiederherstellung einzelner Dateien im Dateimanager bleiben offen.
+2. nas7 · [Snapshot-Zeitpläne, Aufbewahrung, schreibgeschützte Klone, Scrubs und Warnungen](adr/0014-zfs-schutz.md) umgesetzt. Erweiterungen für mehrere Aufbewahrungsstufen bleiben offen.
 3. nas8.1 · [Hintergrundkopie einzelner Dateien zwischen Freigaben](adr/0015-hintergrundkopien.md) mit Auftrags-ID, Fortschritt, Restzeit und Abbruch. nas9 · [Dateiaktionen](adr/0016-dateiaktionen.md) mit Mehrfachauswahl, Ordnern, Konfliktregeln und globalem Fortschritt. nas10 · [Pause und Wiederaufnahme nach Prozessneustart](adr/0017-kopierstand.md). nas11 · [Verschieben zwischen Freigaben](adr/0018-verschieben.md) mit byteweiser Prüfung und Papierkorb. nas12 · [Ordner zusammenführen und Konflikte je Datei behandeln](adr/0019-ordner-zusammenfuehren.md). Wiederaufnahme und Zielprüfung für den späteren [Downloadmanager](ERWEITERUNGEN.md#integrierter-downloadmanager--nach-der-transferverwaltung) und das Archiv wiederverwenden.
 4. Bestehende Docker-Vormerkungen abarbeiten. Die ISO-Planung bleibt bestehen.
 

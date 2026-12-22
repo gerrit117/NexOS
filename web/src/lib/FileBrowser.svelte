@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Versions from './Versions.svelte';
+  let historyOpen=$state(false);
+  function historyView(){menu='';historyOpen=true}
   import {dragType,dropTarget,type FileDrag} from './fileDrag';
   import {onMount,untrack,tick} from 'svelte';
   import {api,ApiError} from './api';
@@ -255,6 +258,9 @@
     </label>
   {/if}
 {/snippet}
+{#if historyOpen}
+  <Versions {id} {name} {shares} {cwd} {size} {onunauthorized} focus={picked.length===1?picked[0]:''} close={()=>historyOpen=false} queue={q=>queue(q,true)}/>
+{/if}
 <svelte:window onkeydown={keys} onpointerdown={e=>{if(menu&&!popup?.contains(e.target as Node))menu=''}} onresize={()=>menu=''} ondragend={()=>drag.offer=undefined}/>
 <section use:dropTarget={()=>({drag,id,dir:cwd,disabled:busy||bin})} class="panel panelbody" aria-label="Dateimanager" ondragover={e=>e.preventDefault()} ondrop={e=>{e.preventDefault();send(Array.from(e.dataTransfer?.files??[]))}}>
   <div class="line">
@@ -265,7 +271,7 @@
       {/each}
       {#if bin}<b> / Papierkorb</b>{:else if cwd}<button class="btn" aria-label="Favorit" aria-pressed={favorites.includes(cwd)} onclick={favorite}>{favorites.includes(cwd)?'★':'☆'}</button>{/if}
     </div>
-    <div class="actions"><button class="btn" disabled={busy} onclick={()=>go(cwd,!bin)}>{bin?'Zurück':'Papierkorb'}</button>
+    <div class="actions">{#if !bin}<button class="btn" disabled={busy} onclick={historyView}>Frühere Versionen</button>{/if}<button class="btn" disabled={busy} onclick={()=>go(cwd,!bin)}>{bin?'Zurück':'Papierkorb'}</button>
       <button class="btn" onclick={()=>tiles=!tiles}>{tiles?'Liste':'Kacheln'}</button>
     </div>
   </div>
@@ -349,6 +355,7 @@
       <button onclick={()=>ask('transfer')}>Kopieren nach …</button>
       <button onclick={()=>ask('relocate')}>Verschieben nach …</button>
       {#if picked.length===1}<button onclick={()=>ask('move')}>Umbenennen <kbd>F2</kbd></button>
+        <button onclick={historyView}>Frühere Versionen</button>
         <button onclick={()=>ask('details')}>Eigenschaften</button>{/if}
       <button class="danger" onclick={()=>ask('trash')}>In den Papierkorb</button>
     {/if}

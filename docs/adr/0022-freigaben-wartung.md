@@ -24,4 +24,4 @@ Go-Tests prüfen die Zuordnung der Bind-Mounts, die Vorschau, die Grenzen der Pa
 
 [Belegung](../screenshots/storage/belegung-breit.png) · [Wartungsdialog](../screenshots/storage/wartung-schmal.png)
 
-Die Live-Abnahme mit temporären ZFS-Datasets und einem Testcontainer sowie das Anhalten echter SMB- und NFS-Dienste und ein Neustart während der Wartung sind offen.
+Die Abnahme auf nexos-dev mit zwei temporären ZFS-Datasets und einem eigenen Testcontainer ist bestanden. Eine veraltete Vorschau wurde abgewiesen. Ein absichtlich offener Dateideskriptor am zweiten Mount verhinderte das Aushängen. Der Broker stellte den ersten Mount und den Container wieder her. Nach dem Schließen waren Aushängen und Wiederverbinden erfolgreich, die Testdatei war aus dem Container lesbar. Testcontainer und Testpool wurden entfernt. Das Anhalten echter SMB- und NFS-Dienste und ein Neustart während der Wartung bleiben offen.

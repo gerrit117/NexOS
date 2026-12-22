@@ -294,6 +294,12 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Frühere Versionen ab nas17
+
+- `POST /api/v1/storage/files` mit `{"op":"versions","id":"123"}` liefert die Snapshots des Freigabe-Datasets mit id, name und created in absteigender Erstellungsreihenfolge.
+- Die Aktionen list und read akzeptieren zusätzlich version als Snapshot-GUID. Die bisherigen Pfad- und Blockgrenzen bleiben bestehen. Schreibaktionen mit version sind unzulässig.
+- `POST /api/v1/storage/transfers` akzeptiert beispielsweise `{"source":"123","target":"123","version":"456","path":"Fotos/a.jpg","to":"Fotos/a.jpg","conflict":"replace","safety":true}`. Der Broker kopiert vom Snapshot zum aktuellen Ziel. safety ist optional und erstellt vorab einen Snapshot des Ziel-Datasets. move ist mit version unzulässig. Der Auftrag bleibt vom Typ files.copy. [Grenzen und Abnahme](adr/0023-fruehere-versionen.md).
+
 ### Freigaben warten ab nas16
 
 `GET /api/v1/storage/options` ergänzt startup um maintenance und statusUnknown sowie links um running, sessions und trashBytes. Fehlt trashBytes, ist die Größe unbekannt.

@@ -55,7 +55,11 @@ func (s *Server) handleTransfer(w http.ResponseWriter, r *http.Request, sub *rba
 		// The persisted job remains available for a later resume.
 		s.cfg.Jobs.Changed(id)
 	}
-	s.audit(r, sub, kind+".queue", strconv.FormatInt(id, 10), "ok", q.Source+" → "+q.Target)
+	detail := q.Source + " → " + q.Target
+	if q.Version != "" {
+		detail += fmt.Sprintf(" · Snapshot %s · Sicherung %t", q.Version, q.Safety)
+	}
+	s.audit(r, sub, kind+".queue", strconv.FormatInt(id, 10), "ok", detail)
 	writeJSON(w, http.StatusAccepted, map[string]int64{"id": id})
 }
 
@@ -149,6 +153,8 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 				} else {
 					if req.Move {
 						report(100, "Verschoben")
+					} else if req.Version != "" {
+						report(100, "Wiederhergestellt")
 					} else {
 						report(100, "Kopiert")
 					}

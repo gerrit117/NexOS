@@ -151,8 +151,12 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		return
 	}
 	defer clear(q.Data)
+	if q.Version != "" && q.Op != "list" && q.Op != "read" {
+		writeError(w, 400, "Snapshots sind schreibgeschützt.")
+		return
+	}
 	switch q.Op {
-	case "connections", "info", "list", "read", "bin", "retention":
+	case "versions", "connections", "info", "list", "read", "bin", "retention":
 		s.storageCall(w, r, sub, pool.ManageSocket, "storage.files", q)
 		return
 	case "nfsPolicy", "nfsNetwork", "account", "group", "network", "policy", "prepare", "mkdir", "upload", "copy", "move", "restore", "trash", "setRetention":

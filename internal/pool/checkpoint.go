@@ -214,7 +214,10 @@ func savedTransfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 		return CopyProgress{}, e
 	}
 	defer release()
-	return checkpointStep(ctx, q, stepSize, own, transferRoots)
+	if q.Version == "" || q.Cancel || q.Ack {
+		return checkpointStep(ctx, q, stepSize, own, transferRoots)
+	}
+	return versionTransfer(ctx, q)
 }
 
 type rootsFunc func(context.Context, CopyRequest) (string, string, error)
@@ -253,6 +256,8 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 		if c.Part != nil {
 			target := c.Request
 			target.Source = target.Target
+			target.Version = ""
+			target.Safety = false
 			_, dst, e := roots(ctx, target)
 			if e != nil {
 				return zero, e

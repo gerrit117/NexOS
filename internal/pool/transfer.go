@@ -17,6 +17,8 @@ import (
 )
 
 type CopyRequest struct {
+	Version      string `json:"version,omitempty"`
+	Safety       bool   `json:"safety,omitempty"`
 	Batch        string `json:"batch,omitempty"`
 	FileConflict string `json:"fileConflict,omitempty"`
 	Move         bool   `json:"move,omitempty"`
@@ -29,6 +31,9 @@ type CopyRequest struct {
 }
 
 func (q CopyRequest) Valid() bool {
+	if q.Version != "" && (!number.MatchString(q.Version) || q.Move) || q.Safety && q.Version == "" {
+		return false
+	}
 	if q.Batch != "" && !jobID.MatchString(q.Batch) {
 		return false
 	}
@@ -45,7 +50,7 @@ func (q CopyRequest) Valid() bool {
 	if q.Source == q.Target && q.Directory && strings.HasPrefix(q.To, q.Path+"/") {
 		return false
 	}
-	return number.MatchString(q.Source) && number.MatchString(q.Target) && relative(q.Path) && relative(q.To) && q.Path != "" && q.To != "" && (q.Source != q.Target || q.Path != q.To || q.Conflict == "keep")
+	return number.MatchString(q.Source) && number.MatchString(q.Target) && relative(q.Path) && relative(q.To) && q.Path != "" && q.To != "" && (q.Version != "" || q.Source != q.Target || q.Path != q.To || q.Conflict == "keep")
 }
 
 type CopyStep struct {
@@ -322,7 +327,7 @@ func Transfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 	if !q.Valid() {
 		return p, invalid
 	}
-	if (q.Move || q.Advanced()) && q.Session == "" {
+	if (q.Version != "" || q.Move || q.Advanced()) && q.Session == "" {
 		return p, invalid
 	}
 	if q.Session != "" {

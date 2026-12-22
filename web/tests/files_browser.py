@@ -32,6 +32,10 @@ def answer(route):
         api['/jobs'][0].update(state='running',message='')
         return route.fulfill(status=204)
     if path=='/api/v1/storage/transfers':
+        if route.request.post_data_json.get('version'):
+            assert route.request.post_data_json==dict(source='1',target='2',version='102',path='Archiv.txt',to='Archiv.txt',directory=False,conflict='keep',safety=True)
+            actions.append('versionRestore')
+            return route.fulfill(status=202,json=dict(id=321))
         if route.request.post_data_json.get('batch'):
             q=route.request.post_data_json
             assert len(q['batch'])==36 and q['path'] in ['Küste.jpg','Bergsee.jpg'] and q['target']=='2'
@@ -56,6 +60,11 @@ def answer(route):
         q=route.request.post_data_json
         op=q['op']
         actions.append(op)
+        if op=='versions':return route.fulfill(json=[dict(id='103',name='Abends',created='2026-12-20T19:00:00Z'),dict(id='102',name='Vor der Bearbeitung',created='2026-12-19T13:00:00Z')])
+        if q.get('version'):
+            if op=='list':return route.fulfill(json=[] if q['path'] else [entries[0],dict(entries[3],size=521466,modified='2026-12-19T12:56:00Z'),dict(entries[-1],name='Archiv.txt',size=3)])
+            assert op=='read' and q['path']=='Archiv.txt'
+            return route.fulfill(json='YWJj')
         if op=='connections':
             session=dict(user='nx_anna',device='MacBook',address='192.168.1.25',share='Fotos',protocol='SMB3_11',since='2026-12-22T13:03:00+01:00')
             return route.fulfill(json=dict(active=True,sessions=[session],files=[dict(**session,path='Urlaub/Bergsee.jpg',write=False)]))
@@ -107,6 +116,32 @@ with sync_playwright() as pw:
         p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_text('Bergsee.jpg',exact=True).wait_for()
     capture('dateien')
+    p.get_by_role('button',name='Bergsee.jpg',exact=True).click(button='right')
+    p.get_by_role('group',name='Dateiaktionen').get_by_role('button',name='Frühere Versionen').click()
+    versions=p.get_by_role('dialog',name='Frühere Versionen')
+    versions.get_by_label('Snapshot',exact=True).select_option('102')
+    versions.get_by_text('Nur im Snapshot').wait_for()
+    def version_capture(label):
+        for width,title in [(1320,'breit'),(375,'schmal')]:
+            p.set_viewport_size(dict(width=width,height=920))
+            assert versions.evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+            versions.screenshot(path=out/(label+'-'+title+'.png'))
+        p.set_viewport_size(dict(width=1320,height=900))
+    version_capture('versionen')
+    versions.get_by_role('button',name='Urlaub öffnen').click()
+    versions.get_by_text('Ordner leer').wait_for()
+    click('Eine Ebene höher')
+    versions.get_by_role('button',name='Archiv.txt').click()
+    with p.expect_download() as downloaded:versions.get_by_role('button',name='Download').click()
+    assert downloaded.value.path().read_bytes()==b'abc'
+    click('Wiederherstellen …')
+    versions.get_by_role('combobox',name='Ziel',exact=True).select_option('2')
+    versions.get_by_role('checkbox').check()
+    version_capture('version-ziel')
+    click('Wiederherstellen')
+    versions.wait_for(state='hidden')
+    assert 'versionRestore' in actions
+    p.keyboard.press('Escape')
     click('Zwei Fenster')
     panes=p.get_by_role('region',name='Dateimanager')
     assert panes.count()==2
