@@ -6,7 +6,7 @@
 
 <script lang='ts'>
   import { get, PluginApiError, UNAUTHORIZED_EVENT } from './api';
-  import { webTarget, appKind, formatBytes, formatDate, portText, stateInfo } from './format';
+  import { webTarget, appKind, formatPercent, formatBytes, formatDate, portText, stateInfo } from './format';
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
 
@@ -22,10 +22,8 @@
     view?: 'operation' | 'settings';
   } = $props();
 
-  type Folder={name:string;icon:string;closed:boolean};
-  type Card={alias:string;icon:string;folder:string;tags:string[]};
-  type Layout={revision:number;folders:Folder[];cards:Record<string,Card>};
-  const suggestions=[['Medien','🎬'],['Datenbanken','🗄️'],['Netzwerk','🌐'],['Smart Home','🏠'],['Sicherung','💾'],['Entwicklung','🛠️'],['Monitoring','📈'],['Cloud','☁️']];
+
+  const suggestions=[['Medien','🎬'],['Datenbanken','🗄️'],['Netzwerk','🌐'],['Smart Home','🏠'],['Sicherung','💾'],['Entwicklung','🛠️'],['Monitoring','📈'],['Cloud','☁️'],['Gaming','🕹️'],['Downloads','📥'],['Archiv','🗃️']];
   const icons=[...suggestions.map(v=>v[1]),'📁','🎧','📷','💬','🔒','🎮','⚡','📚'];
   let board=$state<Layout>({revision:0,folders:[],cards:{}});
   let ready=$state(false),saving=$state(false),layoutError=$state('');
@@ -50,13 +48,82 @@
   function card(name:string):Card{
     return Object.hasOwn(board.cards,name)?board.cards[name]:{alias:'',icon:'',tags:[],folder:''};
   }
+  let containers = $state<Container[]>([]);
   const apps=$derived(containers.filter(c=>!c.backup));
+  import {arrange,automatic,compareCards,ensure,insertAt,pictureFrom,type Layout,type Card} from './board';
+  import {usageQueue,type Sample} from './usage';
+  let picture=$state(''),decoding=$state(false),organizing=$state(false),preferences=$state(false);
+  let dragged=$state<{kind:'folder'|'card';name:string}>(),hover=$state('');
+  const pinned=$derived(apps.filter(c=>card(c.name).pinned).sort((a,b)=>compareCards(board,a.name,b.name)));
+  const metrics=$derived(!!(board.cpu||board.ram||board.network));
+  let readings=$state<Record<string,Sample|undefined>>({});
+  const usage=$derived(usageQueue(apiBase,(id,s)=>readings[id]=s,unauthorized));
+  $effect(()=>{const active=usage;return ()=>active.close()});
+  function observe(node:HTMLElement,id:string){
+    const active=usage;
+    const io=new IntersectionObserver(([entry])=>entry.isIntersecting?active.show(id):active.hide(id));
+    io.observe(node);
+    return {destroy(){io.disconnect();active.hide(id);delete readings[id]}};
+  }
+  async function upload(file?:File){
+    if(!file||decoding)return;
+    decoding=true;invalid='';
+    try{picture=await pictureFrom(file);icon=''}
+    catch(e){invalid=e instanceof Error?e.message:'Bild nicht lesbar.'}
+    finally{decoding=false}
+  }
+  function setting(field:'cpu'|'ram'|'network'){
+    const d=copyBoard();d[field]=!d[field];void saveBoard(d)
+  }
+  function mode(value:Layout['mode']){const d=copyBoard();d.mode=value;void saveBoard(d)}
+  function flag(name:string,field:'favorite'|'pinned'){
+    const d=copyBoard(),a=ensure(d,name);
+    a[field]=!a[field];void saveBoard(d)
+  }
+  function place(name:string,folder:string,index:number){
+    const d=copyBoard(),names=groups.find(g=>g.name===folder)?.list.map(c=>c.name)??[];
+    arrange(d,name,folder,names,index);
+    void saveBoard(d);
+  }
+  function orderFolder(name:string,index:number){
+    const d=copyBoard(),item=d.folders.find(f=>f.name===name);
+    if(item){d.folders=insertAt(d.folders,item,index);void saveBoard(d)}
+  }
+  function startOrder(e:DragEvent,kind:'folder'|'card',name:string){
+    if(!organizing||searching||saving||!e.dataTransfer){e.preventDefault();return}
+    e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',name);dragged={kind,name}
+  }
+  function finishOrder(){dragged=undefined;hover=''}
+  function dropZone(node:HTMLElement,initial:{folder:string;name?:string}){
+    let zone=initial;
+    const target=()=>zone.name?'card:'+zone.name:'folder:'+zone.folder;
+    function accepts(){
+      return dragged&&!saving&&!searching&&organizing&&(dragged.kind==='card'||(!zone.name&&zone.folder));
+    }
+    function over(e:DragEvent){if(accepts()){e.preventDefault();hover=target()}}
+    function leave(){if(hover===target())hover=''}
+    function drop(e:DragEvent){
+      if(!accepts()||!dragged)return;
+      e.preventDefault();
+      const {kind,name}=dragged;finishOrder();
+      if(kind==='folder')orderFolder(name,board.folders.findIndex(f=>f.name===zone.folder));
+      else if(name!==zone.name){
+        const list=groups.find(g=>g.name===zone.folder)?.list??[];
+        place(name,zone.folder,zone.name?list.findIndex(c=>c.name===zone.name):list.length);
+      }
+    }
+    node.addEventListener('dragover',over);node.addEventListener('dragleave',leave);node.addEventListener('drop',drop);
+    return {update(next:typeof initial){zone=next},destroy(){
+      node.removeEventListener('dragover',over);node.removeEventListener('dragleave',leave);node.removeEventListener('drop',drop)
+    }}
+  }
   const allTags=$derived([...new Set(apps.flatMap(c=>card(c.name).tags))].sort());
   const searching=$derived(!!(query.trim()||filter||tag));
   const groups=$derived.by(()=>{
     const buckets=new Map<string,Container[]>();
     for(const c of apps){
       const a=card(c.name);
+      if(filter==='favorites'&&!a.favorite)continue;
       if(filter==='updates'&&!available(updates?.results[c.idFull]))continue;
       if(filter==='running'&&c.state!=='running'||filter==='other'&&c.state==='running')continue;
       if(tag&&!a.tags.includes(tag))continue;
@@ -66,9 +133,9 @@
     }
     return [...board.folders,{name:'',icon:'',closed:false}].map(f=>{
       const list=buckets.get(f.name)??[];
-      list.sort((a,b)=>(card(a.name).alias||a.name).localeCompare(card(b.name).alias||b.name,'de',{numeric:true}));
+      list.sort((a,b)=>compareCards(board,a.name,b.name));
       return {...f,list,count:list.filter(c=>available(updates?.results[c.idFull])).length};
-    }).filter(g=>g.list.length||(!searching&&g.name));
+    }).filter(g=>g.list.length||(!searching&&(g.name||organizing)));
   });
   function editView(mode:string,name=''){
     const a=card(name),f=board.folders.find(v=>v.name===name);
@@ -76,6 +143,7 @@
     members=name&&mode==='folder'?apps.filter(c=>card(c.name).folder===name).map(c=>c.name):[];
     label=mode==='card'?a.alias:name;
     icon=mode==='card'?a.icon:f?.icon??'';
+    picture=(mode==='card'?a.picture:f?.picture)??'';
     tags=a.tags.join(', ');folder=a.folder;
   }
   function copyBoard():Layout{return structuredClone($state.snapshot(board))}
@@ -83,6 +151,7 @@
     if(!layout||saving)return;
     saving=true;
     try{
+      if(new Blob([JSON.stringify(d)]).size>2*1024*1024)throw Error('Ansicht zu groß. Bitte weniger eigene Bilder verwenden.');
       board=await layout(d);editor='';layoutError='';
       if(tag&&!allTags.includes(tag))tag='';
     }catch(e){
@@ -95,22 +164,22 @@
     if(editor==='folder'){
       if(!remove&&(!name||d.folders.some(f=>f.name!==key&&f.name.toLowerCase()===name.toLowerCase()))){invalid='Bitte einen freien Ordnernamen wählen.';return}
       const i=d.folders.findIndex(f=>f.name===key);
-      if(i<0)d.folders.push({name,icon:icon.trim(),closed:false});
+      if(i<0)d.folders.push({name,picture,icon:icon.trim(),closed:false});
       else{
         if(remove)d.folders.splice(i,1);
-        else d.folders[i]={...d.folders[i],name,icon:icon.trim()};
-        for(const a of Object.values(d.cards))if(a.folder===key)a.folder=remove?'':name;
+        else d.folders[i]={...d.folders[i],name,picture,icon:icon.trim()};
+        for(const a of Object.values(d.cards))if(a.folder===key){a.folder=remove?'':name;if(remove)delete a.rank}
       }
       if(!remove)for(const c of apps){
         const prev=card(c.name);
-        if(members.includes(c.name))d.cards[c.name]={...prev,folder:name};
-        else if(key&&prev.folder===key)d.cards[c.name].folder='';
+        if(members.includes(c.name))d.cards[c.name]={...prev,folder:name,rank:prev.folder===key&&key?prev.rank:undefined};
+        else if(key&&prev.folder===key){d.cards[c.name].folder='';delete d.cards[c.name].rank}
       }
     }else{
       const items=[...new Set(tags.split(',').map(t=>t.trim()).filter(Boolean))];
       if(items.length>12||items.some(t=>t.length>32)){invalid='Maximal zwölf Tags mit je 32 Zeichen.';return}
-      if(remove||!(name||icon.trim()||folder||items.length))delete d.cards[key];
-      else d.cards[key]={alias:name,folder,icon:icon.trim(),tags:items};
+      if(remove)delete d.cards[key];
+      else d.cards[key]={...card(key),rank:folder===card(key).folder?card(key).rank:undefined,alias:name,folder,picture,icon:icon.trim(),tags:items};
     }
     void saveBoard(d);
   }
@@ -190,7 +259,7 @@
   const loaded = new Set<Tab | 'settings'>();
 
   let info = $state<DockerInfo | null>(null);
-  let containers = $state<Container[]>([]);
+
   let pending=$state<{id:string;action:string;current?:Container}>();
   let typed=$state('');
   let target=$state('');
@@ -457,18 +526,27 @@
 {/if}
 
 {#snippet containerTable(rows:Container[])}
-  {#each rows as c (c.idFull || c.id)}
+  {#each rows as c,i (c.idFull || c.id)}
     {@const a=card(c.name)}
     {@const st=stateInfo(c.state)}
     {@const stopped=c.state==='exited'||c.state==='created'}
     {@const web=c.state==='running'&&!c.backup?webTarget(c.ports,c.webUI,location.hostname):undefined}
     {@const kind=appKind(c.image)}
     {@const app=c.image.split('@')[0].split('/').pop()?.split(':')[0]}
-    <section class="panel app-row" class:tile={!c.backup} aria-label={c.name}>
+    <section class="panel app-row" use:dropZone={{folder:a.folder,name:c.name}} class:target={hover==='card:'+c.name} class:tile={!c.backup} aria-label={c.name}>
+      {#if !c.backup&&organizing&&!searching}
+        <div class="sortline">
+          <button class="grip" aria-label={'Verschieben '+c.name} draggable="true" ondragstart={e=>startOrder(e,'card',c.name)} ondragend={finishOrder} onclick={()=>editView('card',c.name)}>⠿ Verschieben</button>
+          <button class="mini" aria-label={c.name+' nach oben'} disabled={saving||i===0} onclick={()=>place(c.name,a.folder,i-1)}>↑</button>
+          <button class="mini" aria-label={c.name+' nach unten'} disabled={saving||i===rows.length-1} onclick={()=>place(c.name,a.folder,i+1)}>↓</button>
+        </div>
+      {/if}
       <div class="row">
         <div class="identity">
           <span class="symbol" aria-hidden="true">
-            {#if a.icon&&!c.backup}{a.icon}{:else}
+            {#if a.picture&&!c.backup}<img alt="" src={'data:image/png;base64,'+a.picture}/>
+            {:else if a.icon&&!c.backup}{a.icon}
+            {:else if !c.backup&&automatic(c.image)}{automatic(c.image)}{:else}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
               {#if c.backup}<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/>
               {:else if app==='nginx'}<path d="M12 2 21 7v10l-9 5-9-5V7zM8.5 16V8l7 8V8"/>
@@ -482,11 +560,19 @@
             </svg>{/if}
           </span>
           <div>
-            <button class="link" type="button" disabled={working} data-id={c.idFull || c.id} onclick={() => open(c)}>{c.original||a.alias||c.name}</button>
+            <button class="link" title={(a.alias?a.alias+' · ':'')+c.name+' · '+c.image} type="button" disabled={working} data-id={c.idFull || c.id} onclick={() => open(c)}>{c.original||a.alias||c.name}</button>
             <div class="muted subtitle" title={c.image}>{a.alias?c.name:updates?.results[c.idFull]?.image?.replace('library/','')||c.image.split('@')[0].replace('docker.io/library/','')}</div>
           </div>
         </div>
-        <span class="badge {st.tone}" title={c.status}>{st.label}</span>
+        <div class="markers">
+          {#if ready&&!c.backup}
+            <button class="mini star" title="Favorit" aria-label={'Favorit '+c.name} aria-pressed={!!a.favorite} disabled={saving} onclick={()=>flag(c.name,'favorite')}>{a.favorite?'★':'☆'}</button>
+            <button class="mini" title={a.pinned?'Lösen':'Anheften'} aria-label={'Anheften '+c.name} aria-pressed={!!a.pinned} disabled={saving} onclick={()=>flag(c.name,'pinned')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill={a.pinned?'currentColor':'none'} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 3h10l-1 8 3 3v1H5v-1l3-3zM12 15v7"/></svg>
+            </button>
+          {/if}
+          <span class="badge {st.tone}" title={c.status}>{st.label}</span>
+        </div>
       </div>
       {#if !c.backup&&a.tags.length}<div class="tagline">{#each a.tags as t}<button onclick={()=>tag=tag===t?'':t} aria-pressed={tag===t}>#{t}</button>{/each}</div>{/if}
       {#if c.backup}
@@ -494,6 +580,14 @@
         <p class="small muted">{c.original?'Ursprüngliche Neustartregel · '+c.originalPolicy:'Ältere Sicherung ohne ursprünglichen Namen und Neustartregel.'}</p>
         {#each c.mounts??[] as mount}<div class="small mono">{mount.name||mount.source} → {mount.destination}</div>{/each}
       {:else}
+        {#if metrics&&c.state==='running'}
+          {@const s=readings[c.idFull]}
+          <div class="usage" use:observe={c.idFull}>
+            {#if board.cpu}<span>CPU <b>{s?formatPercent(s.cpu):'–'}</b></span>{/if}
+            {#if board.ram}<span>RAM <b>{s?formatBytes(s.ram):'–'}</b></span>{/if}
+            {#if board.network}<span title="Empfangen / Senden">↓ {s?.rx!=null?formatBytes(s.rx)+'/s':'–'} ↑ {s?.tx!=null?formatBytes(s.tx)+'/s':'–'}</span>{/if}
+          </div>
+        {/if}
         <div class="foot">
           {#if web?.local}<span class="muted small" title={web.url}>WebUI · lokal</span>
           {:else if web}<a class="launch" href={web.url} target="_blank" rel="noopener noreferrer">WebUI öffnen ↗</a>{/if}
@@ -507,7 +601,7 @@
             {:else if r}<span class="muted small" title={stamp(r.checked)}>✓ Aktuell</span>{/if}
           {/if}
         </div>
-        <div class="tools">
+        <div class="tools" class:opened={expanded===c.idFull}>
           {#if ready}<button class="plain" disabled={saving} aria-label={'Anpassen '+c.name} onclick={()=>editView('card',c.name)}>Anpassen</button>{/if}
           {#if updateCheck&&c.managed}<button class="plain" disabled={working||checking||updates?.busy||updates?.installing===c.idFull} aria-label={'Updates prüfen für '+c.name} onclick={()=>readUpdates(c.idFull)}>Updates prüfen</button>{/if}
           <button class="plain" aria-label={'Aktionen '+c.name} aria-expanded={expanded===c.idFull} disabled={working} onclick={()=>{pending=undefined;expanded=expanded===c.idFull?'':c.idFull}}>Aktionen {expanded===c.idFull?'▴':'▾'}</button>
@@ -578,46 +672,78 @@
       <option value="">Alle ({apps.length})</option>
       <option value="running">Laufend ({apps.filter(c=>c.state==='running').length})</option>
       <option value="other">Inaktiv</option>
+      <option value="favorites">Favoriten ({apps.filter(c=>card(c.name).favorite).length})</option>
       <option value="updates">Updates ({pendingUpdates})</option>
     </select>
     {#if allTags.length}<select aria-label="Tag filtern" bind:value={tag}><option value="">Alle Tags</option>{#each allTags as t}<option value={t}>{t}</option>{/each}</select>{/if}
-    {#if ready}<button class="btn" disabled={saving} onclick={()=>editView('folder')}>+ Ordner</button>{/if}
+    {#if ready}<button class="btn" aria-expanded={preferences} onclick={()=>preferences=!preferences}>Ansicht ▾</button>
+      <button class="btn" aria-pressed={organizing} disabled={saving||searching&&!organizing} onclick={()=>{organizing=!organizing;finishOrder()}}>{organizing?'Fertig':'Sortieren'}</button>
+      <button class="btn" disabled={saving} onclick={()=>editView('folder')}>+ Ordner</button>{/if}
     {#if updateCheck}<button class="btn" disabled={working||checking||updates?.busy||!eligible.length} onclick={()=>readUpdates('')}>{updates?.busy&&!updates.only?'Prüfung läuft …':'Alle Updates prüfen'}</button>{/if}
   </div>
-  {#if updateCheck}
+  {#if updateCheck&&(pendingUpdates||updates?.last)}
     <div class="summary muted">
       {#if pendingUpdates}<button class="badge warn" onclick={()=>{filter='updates';query=tag=''}}>{pendingUpdates} {pendingUpdates===1?'Container-Update':'Container-Updates'}</button>{/if}
-      {updates?.last?'Letzte Gesamtprüfung · '+stamp(updates.last):'Noch keine Gesamtprüfung'}
+      {updates?.last?'Letzte Gesamtprüfung · '+stamp(updates.last):''}
     </div>
   {/if}
   {#if layoutError||updateError||updates?.error}<p class="alert" role="alert">{layoutError||updateError||updates?.error}</p>{/if}
-  {#if board.folders.length>1&&!searching}<button class="plain" disabled={saving} onclick={foldAll}>{folded?'Alle aufklappen':'Alle zuklappen'}</button>{/if}
-  {#each groups as g (g.name)}
+  {#if preferences}
+    <div class="preferences panel">
+      <div class="modes" role="group" aria-label="Darstellung">
+        <button class="tab" disabled={saving} aria-pressed={!board.mode||board.mode==='tiles'} onclick={()=>mode('tiles')}>Kacheln</button>
+        <button class="tab" disabled={saving} aria-pressed={board.mode==='list'} onclick={()=>mode('list')}>Liste</button>
+        <button class="tab" disabled={saving} aria-pressed={board.mode==='compact'} onclick={()=>mode('compact')}>Kompakt</button>
+      </div>
+      <div class="modes" role="group" aria-label="Auslastung">
+        <button class="tab" disabled={saving} aria-pressed={!!board.cpu} onclick={()=>setting('cpu')}>CPU</button>
+        <button class="tab" disabled={saving} aria-pressed={!!board.ram} onclick={()=>setting('ram')}>RAM</button>
+        <button class="tab" disabled={saving} aria-pressed={!!board.network} onclick={()=>setting('network')}>Netzwerk</button>
+      </div>
+    </div>
+  {/if}
+  {#if pinned.length&&!searching}
+    <div class="pins"><strong>Angeheftet</strong>
+      {#each pinned as c}
+        {@const a=card(c.name)}
+        <button class="btn" disabled={working} title={c.name} onclick={()=>open(c)}><span class:online={c.state==='running'}>●</span> {a.alias||c.name}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if board.folders.length>1&&!searching}<button class="plain fold" disabled={saving} onclick={foldAll}>{folded?'Alle aufklappen':'Alle zuklappen'}</button>{/if}
+  <div class:compact={board.mode==='compact'} class:listing={board.mode==='list'} class:sorting={organizing&&!searching}>
+  {#each groups as g,j (g.name)}
     {#if g.name}
-      <div class="groupbar">
+      <div class="groupbar" class:target={hover==='folder:'+g.name} use:dropZone={{folder:g.name}}>
+        {#if organizing&&!searching}
+          <button class="grip" draggable="true" aria-label={'Verschieben Ordner '+g.name} ondragstart={e=>startOrder(e,'folder',g.name)} ondragend={finishOrder} onclick={()=>editView('folder',g.name)}>⠿</button>
+          <button class="mini" disabled={saving||j===0} aria-label={'Ordner '+g.name+' nach oben'} onclick={()=>orderFolder(g.name,j-1)}>↑</button>
+          <button class="mini" disabled={saving||j>=board.folders.length-1} aria-label={'Ordner '+g.name+' nach unten'} onclick={()=>orderFolder(g.name,j+1)}>↓</button>
+        {/if}
         <button class="groupname" disabled={saving||searching} aria-expanded={!g.closed||searching} onclick={()=>fold(g.name)}>
-          <span aria-hidden="true">{g.closed&&!searching?'▸':'▾'} {g.icon||'📁'}</span>
+          <span aria-hidden="true">{g.closed&&!searching?'▸':'▾'} {#if g.picture}<img alt="" width="24" height="24" src={'data:image/png;base64,'+g.picture}/>{:else}{g.icon||'📁'}{/if}</span>
           {g.name} <span class="muted">{g.list.length}</span>
           {#if g.count}<span class="badge warn">{g.count} {g.count===1?'Update':'Updates'}</span>{/if}
         </button>
         <button class="plain" disabled={saving} aria-label={'Ordner bearbeiten '+g.name} onclick={()=>editView('folder',g.name)}>Bearbeiten</button>
       </div>
-    {:else if board.folders.length}<h2 class="groupbar">Ohne Ordner <span class="muted">{g.list.length}</span></h2>{/if}
+    {:else if board.folders.length}<h2 class="groupbar" class:target={hover==='folder:'} use:dropZone={{folder:''}}>Ohne Ordner <span class="muted">{g.list.length}</span></h2>{/if}
     {#if !g.closed||searching}
       {#if g.list.length}<div class="tiles">{@render containerTable(g.list)}</div>
-      {:else}<p class="muted">Noch leer. Über „Anpassen“ kannst du Container hier einordnen.</p>{/if}
+      {:else}<p class="muted">Keine Container</p>{/if}
     {/if}
   {:else}
     <section class="panel">{#if searching}Keine passenden Container. <button class="btn" onclick={()=>query=tag=filter=''}>Filter löschen</button>{:else}Keine Container vorhanden.{/if}</section>
   {/each}
+  </div>
   {#if editor}
-    <dialog use:modal aria-labelledby="edit-title" oncancel={e=>{if(saving)e.preventDefault();else editor=''}}>
+    <dialog use:modal aria-labelledby="edit-title" oncancel={e=>{if(saving||decoding)e.preventDefault();else editor=''}}>
       <form onsubmit={e=>{e.preventDefault();saveEditor()}}>
         <h2 id="edit-title">{editor==='card'?'Anzeige anpassen':key?'Ordner bearbeiten':'Ordner erstellen'}</h2>
         {#if editor==='folder'}
           <label>Ordnername<input maxlength="48" required bind:value={label}/></label>
           {#if !key}<div class="picks">{#each suggestions as s}
-            <button type="button" class="btn" onclick={()=>{label=s[0];icon=s[1]}}>{s[1]} {s[0]}</button>
+            <button type="button" class="btn" onclick={()=>{label=s[0];icon=s[1];picture=''}}>{s[1]} {s[0]}</button>
           {/each}</div>{/if}
         {:else}
           <p class="muted">Docker-Name · {key}</p>
@@ -626,8 +752,10 @@
           <label>Tags, mit Komma trennen<input bind:value={tags} placeholder="Privat, LAN, Test"/></label>
           <div class="picks">{#each allTags.slice(0,12) as t}<button type="button" class="btn" onclick={()=>tags=tags?tags+', '+t:t}>{t}</button>{/each}</div>
         {/if}
-        <label>Symbol<input maxlength="8" placeholder="Automatisch" bind:value={icon}/></label>
-        <div class="picks">{#each icons as i}<button type="button" class="btn" aria-pressed={icon===i} onclick={()=>icon=icon===i?'':i}>{i}</button>{/each}</div>
+        <label>Eigenes Icon · PNG oder SVG<input type="file" accept="image/png,image/svg+xml" disabled={saving||decoding} onchange={e=>upload(e.currentTarget.files?.[0])}/></label>
+        {#if picture}<div class="picks"><img width="40" height="40" alt="Eigenes Icon" src={'data:image/png;base64,'+picture}/><button type="button" class="plain" onclick={()=>picture=''}>Bild entfernen</button></div>{/if}
+        <label>Symbol<input oninput={()=>picture=''} maxlength="8" placeholder="Automatisch" bind:value={icon}/></label>
+        <div class="picks">{#each icons as i}<button type="button" class="btn" aria-pressed={icon===i} onclick={()=>{picture='';icon=icon===i?'':i}}>{i}</button>{/each}</div>
         {#if editor==='folder'&&apps.length}
           <fieldset>
             <legend>Container im Ordner ({members.length})</legend>
@@ -645,9 +773,9 @@
         {#if invalid}<p class="alert" role="alert">{invalid}</p>{/if}
         {#if key&&editor==='folder'}<p class="muted">Beim Auflösen bleiben alle Container unter „Ohne Ordner“ erhalten.</p>{/if}
         <div class="controls">
-          {#if key}<button type="button" class="btn danger" disabled={saving} onclick={()=>saveEditor(true)}>{editor==='card'?'Zurücksetzen':'Ordner auflösen'}</button>{/if}
-          <button type="button" class="btn" disabled={saving} onclick={()=>editor=''}>Abbrechen</button>
-          <button class="btn primary" disabled={saving}>Speichern</button>
+          {#if key}<button type="button" class="btn danger" disabled={saving||decoding} onclick={()=>saveEditor(true)}>{editor==='card'?'Zurücksetzen':'Ordner auflösen'}</button>{/if}
+          <button type="button" class="btn" disabled={saving||decoding} onclick={()=>editor=''}>Abbrechen</button>
+          <button class="btn primary" disabled={saving||decoding}>Speichern</button>
         </div>
       </form>
     </dialog>

@@ -1,6 +1,6 @@
-VERSION ?= 0.2.2~nas17
+VERSION ?= 0.2.2~organize1
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
-DOCKER_MIN_WEB := 0.2.2~dockerui13
+DOCKER_MIN_WEB := 0.2.2~organize1
 DOCKER_MIN_BROKER := 0.2.2~dockerui13
 ARCH    ?= amd64
 BUILD   := build

@@ -32,7 +32,7 @@ func (s *Server) handleDockerLayout(w http.ResponseWriter, r *http.Request, sub 
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&d) != nil || dec.Decode(new(any)) != io.EOF || !d.Valid() {
-		writeError(w, 400, "Ordner, Anzeigename, Symbol oder Tags ungültig.")
+		writeError(w, 400, "Ansicht ungültig oder zu groß. Maximal 2 MiB.")
 		return
 	}
 	ok, err := s.cfg.Store.SaveDockerLayout(r.Context(), sub.UserID, d)

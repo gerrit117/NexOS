@@ -98,3 +98,83 @@ dialog fieldset{margin:16px 0 0;padding:8px 12px;border:1px solid var(--nx-line)
 .members{max-height:24vh;overflow:auto}
 .members label{display:flex;align-items:center;margin:0;font-weight:400;cursor:pointer;min-height:36px}
 .members input{width:18px;height:18px;min-height:18px;flex-shrink:0;accent-color:var(--nx-accent)}
+
+.preferences,.modes,.markers,.usage,.pins,.sortline,.mini{display:flex;align-items:center}
+.preferences,.pins,.usage{flex-wrap:wrap;gap:10px}
+.preferences{justify-content:space-between;padding:10px}
+.modes{gap:2px;background:var(--nx-bg);border-radius:10px;padding:3px;flex-wrap:wrap}
+.modes .tab{padding:0 12px;min-height:36px;font-size:.88rem}
+.modes [aria-pressed=true],.toolbar [aria-pressed=true]{color:var(--nx-accent);background:var(--nx-soft);font-weight:600}
+.markers{flex:none;gap:1px}
+.markers .badge{margin-left:5px}
+.mini,.grip{color:var(--nx-muted);background:none;border:0;border-radius:6px;cursor:pointer;font:inherit;min-height:30px}
+.mini{justify-content:center;min-width:28px;padding:0 4px;font-size:1.15rem}
+.mini:hover,.mini[aria-pressed=true],.grip:hover{background:var(--nx-soft);color:var(--nx-accent)}
+.star[aria-pressed=true]{color:var(--nx-amber);background:var(--nx-amberbg)}
+.pins{font-size:.87rem;margin:14px 0}
+.pins .btn{min-height:36px;max-width:100%;overflow-wrap:anywhere;padding:0 12px}
+.pins span{color:var(--nx-muted);font-size:.72rem}
+.pins .online{color:var(--nx-accent)}
+.grip{cursor:grab;font-size:.88rem}
+.sortline{border-bottom:1px dashed var(--nx-line);padding-bottom:5px;gap:6px}
+.sortline .grip{margin-right:auto}
+.sorting .groupbar{border:1px dashed var(--nx-line);border-radius:10px;padding:6px}
+.sorting .target{outline:2px solid var(--nx-accent);background:var(--nx-soft)}
+.symbol img{width:36px;height:36px;object-fit:contain}
+.groupname img{vertical-align:middle}
+.usage{font-size:.8rem;color:var(--nx-muted);font-variant-numeric:tabular-nums;gap:5px 12px}
+.usage b{font-weight:550;color:var(--nx-ink)}
+.tile .identity{flex:1}
+.tile .subtitle,.tile .identity .link{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .identity>div{flex:1}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,345px),1fr))}
+.compact .tiles,.listing .tiles{grid-template-columns:minmax(0,1fr);gap:6px}
+.listing .tile,.compact .tile{display:grid;grid-template-columns:minmax(310px,1.3fr) minmax(110px,.7fr) minmax(240px,1fr);align-items:center;padding:12px 16px;gap:6px 16px}
+.listing .tile>.row,.compact .tile>.row{grid-column:1;grid-row:1;align-items:center}
+:is(.listing,.compact) .foot{grid-column:2;grid-row:1;justify-content:flex-start}
+:is(.listing,.compact) .tools{grid-column:3;grid-row:1;justify-content:flex-end;gap:12px;border:0}
+:is(.listing,.compact) .tile>:is(.controls,.confirm,.extra,.sortline){grid-column:1/-1}
+:is(.listing,.compact) .usage{grid-column:2/-1}
+.listing .tagline{grid-column:1}
+.compact .tile{padding:5px 12px;border-radius:9px}
+.compact .tile .symbol{width:30px;height:30px;font-size:1.15rem}
+.compact .tile .symbol img,.compact .tile .symbol svg{width:22px;height:22px}
+.compact .tile .subtitle,.compact .tagline{display:none}
+.compact .tile .link{font-size:.92rem}
+.compact .tile .plain{min-height:30px}
+.compact .tiles{gap:3px}
+@media(max-width:1080px){
+  :is(.listing,.compact) .tile{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  :is(.listing,.compact) .tools{grid-column:2;grid-row:1}
+  :is(.listing,.compact) .foot{grid-column:1;grid-row:auto}
+  :is(.listing,.compact) .usage{grid-column:2}
+  .listing .tagline{grid-column:1/-1}
+}
+@media(max-width:880px){
+  :is(.listing,.compact) .tile{display:flex;align-items:stretch}
+  :is(.listing,.compact) .tools{justify-content:space-between;gap:4px}
+  .compact .tools .plain{min-height:34px}
+}
+@media(max-width:480px){
+  .modes .tab{padding:0 9px}
+  .tile .symbol{width:32px;height:32px;font-size:1.25rem}
+  .tile .symbol img{width:28px;height:28px}
+  .tile .row,.tile .identity{gap:6px}
+  .tile .badge{font-size:.74rem;padding:3px 6px}
+  .markers .badge{margin-left:2px}
+  .tile .identity .link{white-space:normal;text-overflow:clip}
+}
+
+
+.toolbar{margin-bottom:10px}
+.fold{margin-top:5px}
+.fold+div .groupbar:first-child{margin-top:4px}
+@media(max-width:880px){
+ .compact .tile{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:8px 10px}
+ .compact .tile>.row,.compact .usage,.compact .tools.opened{grid-column:1/-1}
+ .compact .tools:not(.opened) .plain:not(:last-child){display:none}
+ .compact .tools:not(.opened){grid-row:3;grid-column:2}
+ .compact .foot{grid-row:3}
+ .compact .tools.opened{grid-row:auto}
+ .compact .usage{font-size:.77rem}
+}

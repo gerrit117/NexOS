@@ -66,8 +66,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 ## 2 · Docker nach dem NAS-Grundausbau
 
 ### Organisation
-- [ ] Hohe Priorität · Drag-and-drop zwischen Ordnern, manuelle Reihenfolge der Ordner und Container, eigene PNG- und sicher verarbeitete SVG-Icons, automatische App-Icons aus geprüften Community-Vorlagen.
-- [ ] Mittlere Priorität · Favoriten und Anheften, Kompaktmodus, Listen- und Kachelansicht, optionale CPU/RAM-Werte, anpassbare Karteninformationen.
+- [x] [Docker 1](adr/0024-docker-organisation.md) · Drag-and-drop zwischen Ordnern, manuelle Reihenfolge, eigene PNG- und statische SVG-Icons, lokale Symbole nach Image-Name, Favoriten, Anheften, Kompaktmodus, Liste, Kacheln sowie optionale CPU-, RAM- und Netzwerkwerte.
+- [ ] Automatische App-Icons aus geprüften Community-Vorlagen beim Katalogausbau ergänzen.
 
 ### Steuerung
 - [ ] Hohe Priorität · Ordner starten, stoppen und neu starten, Mehrfachaktionen, Startreihenfolge, Abhängigkeiten, Verzögerungen und Healthchecks. Zyklen erkennen und Teilfehler pro Container melden.

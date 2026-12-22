@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
-import os
+import os, base64
 
 item = dict(plugin='docker', title='Docker', label='Docker', path='/docker',
             element='nexos-plugin-docker', bundle='/plugins/docker/ui/index.js')
@@ -28,6 +28,7 @@ api['/system/docker/catalog']=[
     ('Redis','redis','Speicher für schnelle Datenzugriffe. Ohne Passwort nur lokal betreiben.','db','7-alpine',6379,6379,'/data',[]),
     ('PostgreSQL','postgres','Relationale Datenbank. Passwort für die erste Einrichtung erforderlich.','db','17-alpine',5432,5432,'/var/lib/postgresql/data',['POSTGRES_PASSWORD'])]]
 errors = []
+statRequests=[]
 
 def respond(route):
     req = route.request
@@ -35,6 +36,9 @@ def respond(route):
     path = url.path
     if path.startswith('/api/v1/'):
         k = path[7:]
+        if k.endswith('/stats'):
+            statRequests.append(k)
+            return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
         if k=='/system/docker/layout':
             if req.method=='PUT':
                 board.update(req.post_data_json)
@@ -92,7 +96,7 @@ def respond(route):
     if path == item['bundle']:
         return route.fulfill(path='packaging'+path)
     if path == '/':
-        return route.fulfill(path='web/dist/index.html',headers={'Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'"})
+        return route.fulfill(path='web/dist/index.html',headers={'Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:"})
     return route.fulfill(path='web/dist'+path)
 
 with sync_playwright() as pw:
@@ -322,6 +326,78 @@ with sync_playwright() as pw:
     click('Speichern')
     page.get_by_role('button',name='Ordner bearbeiten Tests').wait_for()
     assert all(board['cards'][s]['folder']=='Tests' for s in ['jellyfin-1','immich-2'])
+    assert not statRequests
+    def button(name):return page.get_by_role('button',name=name,exact=True)
+    def change(name):
+        with page.expect_response('**/system/docker/layout'):click(name)
+        button(name).first.wait_for()
+    page.set_viewport_size(dict(width=1320,height=920))
+    change('Favorit jellyfin-1')
+    change('Anheften immich-2')
+    page.get_by_label('Status filtern').select_option('favorites')
+    assert page.locator('.tile').count()==1
+    page.get_by_label('Status filtern').select_option('')
+    click('Alle zuklappen')
+    page.get_by_text('Alle aufklappen').wait_for()
+    click('Sortieren')
+    with page.expect_response('**/system/docker/layout'):
+        button('Verschieben Ordner Tests').drag_to(page.locator('.groupbar').first)
+    assert board['folders'][0]['name']=='Tests'
+    click('Alle aufklappen')
+    page.get_by_text('Alle zuklappen').wait_for()
+    with page.expect_response('**/system/docker/layout'):
+        button('Verschieben navidrome-3').drag_to(page.locator('.groupbar').first)
+    assert board['cards']['navidrome-3']['folder']=='Tests'
+    with page.expect_response('**/system/docker/layout'):
+        button('Verschieben navidrome-3').drag_to(page.locator('.tile').first)
+    assert board['cards']['navidrome-3']['rank']==1
+    change('navidrome-3 nach unten')
+    assert board['cards']['navidrome-3']['rank']==2
+    click('Fertig')
+    click('Anpassen navidrome-3')
+    chooser=page.locator('dialog input[type=file]')
+    chooser.set_input_files(dict(name='bad.svg',mimeType='image/svg+xml',buffer=b'<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'))
+    page.get_by_text('Für dieses SVG bitte eine PNG-Version verwenden.').wait_for()
+    chooser.set_input_files(dict(name='music.svg',mimeType='image/svg+xml',buffer=b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#28785a"/><path d="M25 19L47 32L25 45Z" fill="white"/></svg>'))
+    page.get_by_alt_text('Eigenes Icon').wait_for()
+    click('Speichern')
+    page.locator('.tile .symbol img').first.wait_for()
+    assert board['cards']['navidrome-3']['picture'].startswith('iVBOR')
+    click('Ordner bearbeiten Tests')
+    fill('Ordnername','Multimedia')
+    png=page.evaluate("""()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#286854';g.beginPath();g.roundRect(2,12,60,44,8);g.fill();g.fillRect(7,6,23,9);g.fillStyle='white';g.beginPath();g.moveTo(26,22);g.lineTo(26,46);g.lineTo(44,34);g.fill();return c.toDataURL().split(',')[1]}""")
+    chooser.set_input_files(dict(name='folder.png',mimeType='image/png',buffer=base64.b64decode(png)))
+    page.get_by_alt_text('Eigenes Icon').wait_for()
+    click('Speichern')
+    page.get_by_role('button',name='Ordner bearbeiten Multimedia').wait_for()
+    assert board['cards']['navidrome-3']['rank']==2 and board['folders'][0]['picture'].startswith('iVBOR')
+    click('Ansicht ▾')
+    for s in ['CPU','RAM','Netzwerk']:change(s)
+    page.locator('.usage').first.get_by_text('128 MiB',exact=True).wait_for()
+    assert len(set(statRequests))<60
+    page.locator('.usage').first.get_by_text('/s').wait_for(timeout=15000)
+    click('Alle zuklappen')
+    page.get_by_text('Alle aufklappen').wait_for()
+    page.locator('.groupname').first.click()
+    page.locator('.groupname').nth(2).click()
+    page.evaluate('window.scrollTo(0,0)')
+    page.locator('.usage').first.get_by_text('/s').wait_for(timeout=15000)
+    page.locator('.usage').nth(2).get_by_text('/s').wait_for(timeout=15000)
+    for label,title in [('Liste','liste'),('Kompakt','kompakt'),('Kacheln','kacheln')]:
+        change(label)
+        if label=='Kompakt':click('Ansicht ▾')
+        for width,orientation in [(1320,'breit'),(375,'schmal')]:
+            page.set_viewport_size(dict(width=width,height=920))
+            page.evaluate("window.scrollTo(0,0)")
+            page.wait_for_timeout(450)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),label
+            page.screenshot(path=out/('organisation-'+title+'-'+orientation+'.png'))
+        if label=='Kompakt':click('Ansicht ▾')
+    change('Kompakt')
+    page.reload()
+    page.locator('.compact .tile').first.wait_for()
+    assert page.locator('.pins button').count()==1 and button('Favorit jellyfin-1').get_attribute('aria-pressed')=='true'
+    assert board['cards']['navidrome-3']['rank']==2 and board['cpu'] and board['ram'] and board['network']
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')
