@@ -22,3 +22,15 @@ Der Broker erfasst die Metadaten der Quelle vor dem Kopieren und die des Ziels v
 ## Tests
 
 Automatisiert geprüft sind unter anderem Konflikte, leere Dateien und Verzeichnisse, geänderte Inhalte, eine spät hinzugefügte Datei, fehlendes Ziel, Wiederaufnahme, Abbruch, erneute Abschlussanfrage und Wiederherstellung. Playwright prüft beide Bedienwege mit simulierten Freigaben auf [Desktop](../screenshots/files/verschieben-breit.png) und [Mobilgerät](../screenshots/files/verschieben-schmal.png).
+
+## ZFS-Praxistest
+
+Auf nexos-dev lief der nas11-Broker mit eigener Testdatenbank und eigenem Socket. Für jeden Schritt wurde der Testprozess neu gestartet. Quelle und Ziel waren zwei Datasets desselben temporären ZFS-Pools auf einer 768-MiB-Laufwerksdatei.
+
+- Eine unberechtigte Anfrage wurde abgewiesen. Beim Abbruch nach dem ersten Block blieb die 49-MiB-Quelle intakt und das Ziel leer.
+- Nach einer absichtlichen Änderung der Zielbytes stoppte die Prüfung. Die SHA-256-Prüfsumme der Quelle blieb gleich.
+- Während der Prüfung wurde das Ziel ausgehängt. Der Broker wies den nächsten Schritt ab und setzte nach erneutem Einhängen am gespeicherten Stand fort.
+- Bei „Beide behalten“ blieb die vorhandene Datei intakt. Die nummerierte Kopie, das Original im Papierkorb und die wiederhergestellte Datei hatten jeweils die ursprüngliche Prüfsumme. Eine wiederholte Abschlussanfrage lieferte das gespeicherte Ergebnis.
+- Ein Ordner mit leerem Unterordner und verschachtelter 19-MiB-Datei wurde verschoben und wiederhergestellt. „Überspringen“ ließ den Quellordner am bisherigen Ort.
+
+Der Testpool wurde exportiert und die Testressourcen wurden entfernt. Der bestehende Pool nexdata blieb online. Getestet wurde der isolierte Broker. Getrennte physische Pools, ein VM-Neustart und ein durchgängiger WebUI-Test gegen echte Freigaben waren nicht Teil dieser Prüfung.

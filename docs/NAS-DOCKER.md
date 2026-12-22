@@ -49,7 +49,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Verbindungen, offene Dateien und kopierbare Netzwerkpfade anzeigen. Time Machine und NFS anschließend erweitern.
 
 ### 1.6 · Nativer Dateimanager
-- [ ] nas11 · Verschieben zwischen Freigaben implementiert, automatisierte Tests bestanden. ZFS-Abnahme offen.
+- [x] nas11 · Verschieben zwischen zwei ZFS-Datasets auf nexos-dev geprüft, einschließlich Abbruch, Zielprüfung und Wiederherstellung. [Testprotokoll](adr/0018-verschieben.md#zfs-praxistest)
 - [x] nas10 · Kopien pausieren, nach Prozessneustart fortsetzen und abbrechen. Auftragsansicht und Dashboard zeigen den gespeicherten Stand.
 - [x] nas5 · Listen und Kacheln, Suche im Ordner, lokale Favoriten, Textvorschau, Eigenschaften, Mehrfachauswahl und Dateiaktionen innerhalb einer Freigabe. Blockweiser Transfer, Ordnerkopie und Papierkorb auf verschlüsseltem Testpool geprüft.
 - [ ] Wiederverwendbarer Verzeichnisbrowser, Listen und Kacheln, Suche, Favoriten, Vorschau, Eigenschaften und Rechte. Pfadgrenzen, Symlinks und Berechtigungen serverseitig prüfen.
