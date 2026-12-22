@@ -22,7 +22,7 @@ func nextName(name string, i int, dir bool) string {
 	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i+1, ext)
 }
 
-// Never merge or replace a directory. Reserve each candidate in a single syscall.
+// Reserve each new candidate atomically. Only merge into a real directory.
 func copyDirectory(root string, q CopyRequest) (CopyProgress, error) {
 	p := CopyProgress{Done: true}
 	f, e := os.Open(root)
@@ -46,6 +46,14 @@ func copyDirectory(root string, q CopyRequest) (CopyProgress, error) {
 			return p, e
 		}
 		switch q.Conflict {
+		case "merge":
+			dir, err := inside(parent, name, unix.O_DIRECTORY, 0)
+			if err != nil {
+				return p, errors.New("Am Ziel liegt eine Datei statt eines Ordners.")
+			}
+			dir.Close()
+			p.Destination = q.To
+			return p, nil
 		case "keep":
 			continue
 		case "skip":
@@ -71,7 +79,7 @@ func (t *transfer) publish() error {
 			}
 			cur, e := f.Stat()
 			f.Close()
-			if e != nil || !os.SameFile(t.replace, cur) || cur.Size() != t.replace.Size() || !cur.ModTime().Equal(t.replace.ModTime()) {
+			if e != nil || !os.SameFile(t.replace, cur) || signature(t.replace) != signature(cur) {
 				return errors.New("Zieldatei wurde verändert.")
 			}
 			flags = 0

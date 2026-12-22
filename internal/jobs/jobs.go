@@ -348,6 +348,9 @@ func safe(ctx context.Context, f Func, report Report) (err error) {
 // QueueCopy keeps the original job ID on resume. A worker only owns it until
 // the next pause. The transition also prevents concurrent resume requests.
 func (r *Runner) QueueCopy(ctx context.Context, id int64, f Func) error {
+	return r.ResolveCopy(ctx, id, f, nil, nil)
+}
+func (r *Runner) ResolveCopy(ctx context.Context, id int64, f Func, previous, updated []byte) error {
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -357,7 +360,13 @@ func (r *Runner) QueueCopy(ctx context.Context, id int64, f Func) error {
 		r.mu.Unlock()
 		return ErrQueueFull
 	}
-	if e := r.st.CopyState(ctx, id, store.JobPaused, store.JobQueued, ""); e != nil {
+	var e error
+	if updated != nil {
+		e = r.st.ResolveCopy(ctx, id, previous, updated)
+	} else {
+		e = r.st.CopyState(ctx, id, store.JobPaused, store.JobQueued, "")
+	}
+	if e != nil {
 		r.mu.Unlock()
 		return e
 	}

@@ -4,13 +4,13 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
-### Stand nas11 und nächste Schritte
+### Stand nas12 und nächste Schritte
 
 Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Nach dem einmaligen Reset der VM wurden automatische und manuelle ZFS-Entsperrung und Containerstart geprüft. Ein regulärer Neustart bleibt wegen einer Blockade der QXL-Konsole beim Herunterfahren offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
 1. Neustart und Entsperrung mit Abhängigkeitsprüfung für Datasets, SMB, Container und spätere Bibliotheken. Bei fehlendem Speicher Starts und schreibende Abgleiche blockieren. Betroffene Dienste vor dem Aushängen auflisten.
 2. nas7 · [Snapshot-Zeitpläne, Aufbewahrung, schreibgeschützte Klone, Scrubs und Warnungen](adr/0014-zfs-schutz.md) umgesetzt. Erweiterungen für mehrere Aufbewahrungsstufen und die gezielte Wiederherstellung einzelner Dateien im Dateimanager bleiben offen.
-3. nas8.1 · [Hintergrundkopie einzelner Dateien zwischen Freigaben](adr/0015-hintergrundkopien.md) mit Auftrags-ID, Fortschritt, Restzeit und Abbruch. nas9 · [Dateiaktionen](adr/0016-dateiaktionen.md) mit Mehrfachauswahl, Ordnern, Konfliktregeln und globalem Fortschritt. nas10 · [Pause und Wiederaufnahme nach Prozessneustart](adr/0017-kopierstand.md). nas11 · [Verschieben zwischen Freigaben](adr/0018-verschieben.md) mit byteweiser Prüfung und Papierkorb. Als Nächstes Ordner zusammenführen und Konflikte je Eintrag behandeln. Wiederaufnahme und Zielprüfung für den späteren [Downloadmanager](ERWEITERUNGEN.md#integrierter-downloadmanager--nach-der-transferverwaltung) und das Archiv wiederverwenden.
+3. nas8.1 · [Hintergrundkopie einzelner Dateien zwischen Freigaben](adr/0015-hintergrundkopien.md) mit Auftrags-ID, Fortschritt, Restzeit und Abbruch. nas9 · [Dateiaktionen](adr/0016-dateiaktionen.md) mit Mehrfachauswahl, Ordnern, Konfliktregeln und globalem Fortschritt. nas10 · [Pause und Wiederaufnahme nach Prozessneustart](adr/0017-kopierstand.md). nas11 · [Verschieben zwischen Freigaben](adr/0018-verschieben.md) mit byteweiser Prüfung und Papierkorb. nas12 · [Ordner zusammenführen und Konflikte je Datei behandeln](adr/0019-ordner-zusammenfuehren.md). Wiederaufnahme und Zielprüfung für den späteren [Downloadmanager](ERWEITERUNGEN.md#integrierter-downloadmanager--nach-der-transferverwaltung) und das Archiv wiederverwenden.
 4. Bestehende Docker-Vormerkungen abarbeiten. Die ISO-Planung bleibt bestehen.
 
 Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erweiterungen](ERWEITERUNGEN.md). Die Spielebibliothek ist kein Blocker für die laufenden Arbeiten.
@@ -49,6 +49,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Verbindungen, offene Dateien und kopierbare Netzwerkpfade anzeigen. Time Machine und NFS anschließend erweitern.
 
 ### 1.6 · Nativer Dateimanager
+- [ ] nas12 · Ordner zusammenführen, Inhaltsvergleich und Rückfragen je Auftrag implementiert. ZFS-Abnahme offen.
 - [x] nas11 · Verschieben zwischen zwei ZFS-Datasets auf nexos-dev geprüft, einschließlich Abbruch, Zielprüfung und Wiederherstellung. [Testprotokoll](adr/0018-verschieben.md#zfs-praxistest)
 - [x] nas10 · Kopien pausieren, nach Prozessneustart fortsetzen und abbrechen. Auftragsansicht und Dashboard zeigen den gespeicherten Stand.
 - [x] nas5 · Listen und Kacheln, Suche im Ordner, lokale Favoriten, Textvorschau, Eigenschaften, Mehrfachauswahl und Dateiaktionen innerhalb einer Freigabe. Blockweiser Transfer, Ordnerkopie und Papierkorb auf verschlüsseltem Testpool geprüft.

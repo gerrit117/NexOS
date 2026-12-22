@@ -1,6 +1,6 @@
 <script lang="ts">
   import {activity,jobLabel} from '../lib/activity.svelte';
-  import { api, ApiError, can, dateTime, jobDone, jobPct, JOB_STATE, PERM, type Job, type Me } from '../lib/api';
+  import { api, ApiError, bytes, can, dateTime, jobDone, jobPct, JOB_STATE, PERM, type Job, type Me } from '../lib/api';
 
 
   let { me, onunauthorized }: { me: Me; onunauthorized: () => void } = $props();
@@ -14,6 +14,44 @@
   let busy = $state<Record<number, boolean>>({});
 
   const canManage = $derived(can(me, PERM.jobsManage));
+
+  type Collision={key:string;path:string;to:string;source:string;target:string;sourceBytes:number;targetBytes:number;sourceTime:string;targetTime:string;move:boolean};
+  let conflict=$state<Collision>(),dialog=$state<HTMLDialogElement>(),selected=$state(0);
+  let names=$state<Record<string,string>>({});
+  let rule=$state('keep'),all=$state(false);
+
+  async function choose(id:number){
+    busy[id]=true;
+    error='';
+    try{
+      const shares=api<{shares:{id:string;name:string}[]}>('POST','/storage/files',{op:'info'}).catch(()=>null);
+      conflict=await api<Collision>('GET',`/jobs/${id}/conflict`);
+      names=Object.fromEntries(((await shares)?.shares??[]).map(s=>[s.id,s.name]));
+      selected=id;
+      rule='keep';
+      all=false;
+      dialog?.showModal();
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)return onunauthorized();
+      error=(e as Error).message;
+      await activity.refresh();
+    }finally{busy[id]=false}
+  }
+  async function resolve(){
+    if(!conflict||busy[selected])return;
+    busy[selected]=true;
+    error='';
+    try{
+      await api('POST',`/jobs/${selected}/resolve`,{key:conflict.key,rule,all});
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)return onunauthorized();
+      error=(e as Error).message;
+    }finally{
+      dialog?.close();
+      await activity.refresh();
+      busy[selected]=false;
+    }
+  }
 
   async function control(j: Job, action: 'pause'|'resume'|'cancel') {
     if (action === 'cancel' && !confirm('Auftrag „'+jobLabel(j)+'“ abbrechen?')) return;
@@ -96,7 +134,9 @@
                 <td>
                   {#if !jobDone(j) && !['pausing','canceling'].includes(j.state) && (!j.resumable || (me.isAdmin && j.user_id===me.id))}
                     <div class="controls">
-                      {#if j.resumable}
+                      {#if j.resumable&&j.state==='paused'&&j.needs_decision}
+                        <button class="btn btn-small btn-primary" type="button" disabled={busy[j.id]} onclick={()=>choose(j.id)}>Entscheiden</button>
+                      {:else if j.resumable}
                         <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,j.state==='paused'?'resume':'pause')}>{j.state==='paused'?'Fortsetzen':'Pausieren'}</button>
                       {/if}
                       <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,'cancel')}>Abbrechen</button>
@@ -111,7 +151,41 @@
     </div>
   {/if}
 </section>
+<dialog bind:this={dialog} aria-label="Dateikonflikt">
+  {#if conflict}
+    <form onsubmit={e=>{e.preventDefault();void resolve()}}>
+      <h2>Gleicher Dateiname</h2>
+      <div class="pair">
+        <b>Quelle</b><div>{names[conflict.source]??conflict.source} / {conflict.path}<br/><small class="muted">{bytes(conflict.sourceBytes)} · {dateTime(conflict.sourceTime)}</small></div>
+        <b>Ziel</b><div>{names[conflict.target]??conflict.target} / {conflict.to}<br/><small class="muted">{bytes(conflict.targetBytes)} · {dateTime(conflict.targetTime)}</small></div>
+      </div>
+      <label>Aktion
+        <select class="input" bind:value={rule}>
+          <option value="keep">Beide behalten</option>
+          <option value="skip">Überspringen</option>
+          <option value="identical">Identische überspringen, sonst beide behalten</option>
+          {#if !conflict.move}
+            <option value="newer">Nur neuere übernehmen</option>
+            <option value="replace">Ersetzen</option>
+          {/if}
+        </select>
+      </label>
+      <label><input type="checkbox" bind:checked={all}/> Für alle weiteren Dateien in diesem Auftrag</label>
+      <div class="controls">
+        <button type="button" class="btn" onclick={()=>dialog?.close()}>Später</button>
+        <button class="btn btn-primary" disabled={busy[selected]}>{rule==='replace'?'Ersetzen':'Übernehmen'}</button>
+      </div>
+    </form>
+  {/if}
+</dialog>
 <style>
+  dialog{width:min(460px,94vw);padding:20px;border:1px solid var(--nx-line);border-radius:14px;background:var(--nx-panel,Canvas);color:inherit}
+  dialog::backdrop{background:#10203066}
+  form{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+  h2{margin:0;font-size:18px}
+  select{display:block;width:100%;margin-top:6px;min-width:0}
+  .pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
+
   .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   @media(max-width:720px){
     table,tbody,td{display:block;width:auto;min-width:0}

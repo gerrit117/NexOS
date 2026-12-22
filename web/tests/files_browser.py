@@ -19,7 +19,18 @@ def answer(route):
         assert route.request.method=='POST'
         api['/jobs'][0].update(state='paused' if path.endswith('pause') else 'running',progress=81,message='',resumable=True,user_id=1)
         return route.fulfill(status=204)
+    if path=='/api/v1/jobs/75/conflict':
+        return route.fulfill(json=dict(key='current',source='1',target='2',path='Urlaub/Küste.jpg',to='Archiv/Urlaub/Küste.jpg',sourceBytes=5242880,targetBytes=4194304,sourceTime='2026-12-20T13:00:00Z',targetTime='2025-09-01T14:00:00Z',move=False))
+    if path=='/api/v1/jobs/75/resolve':
+        assert route.request.post_data_json==dict(rule='newer',key='current',all=True)
+        actions.append('resolved')
+        api['/jobs'][0].update(state='running',message='')
+        return route.fulfill(status=204)
     if path=='/api/v1/storage/transfers':
+        if route.request.post_data_json.get('conflict')=='merge':
+            assert route.request.post_data_json==dict(source='1',target='2',path='Urlaub',to='Urlaub',directory=True,conflict='merge',fileConflict='ask')
+            actions.append('merged')
+            return route.fulfill(status=202,json=dict(id=93))
         if route.request.post_data_json.get('move'):
             q=route.request.post_data_json
             assert q==dict(source='1',target='2',path='Küste.jpg',to='Küste.jpg',directory=False,move=True,conflict='keep'),q
@@ -85,7 +96,7 @@ with sync_playwright() as pw:
     p.get_by_label('Küste.jpg auswählen').check()
     click('Verschieben nach …')
     dialog=p.get_by_role('dialog')
-    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen']
+    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen','Nachfragen','Identische überspringen, sonst beide behalten']
     for width,title in [(1320,'breit'),(375,'schmal')]:
         p.set_viewport_size(dict(width=width,height=920))
         assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
@@ -157,13 +168,33 @@ with sync_playwright() as pw:
         p.screenshot(path=out/('pause-'+title+'.png'))
     click('Fortsetzen')
     p.get_by_role('button',name='Pausieren').wait_for()
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',needs_decision:true,message:'Dateikonflikt',state:'paused',resumable:true,user_id:1,progress:81,created_at:'2026-12-21T11:00:00Z'})}))''')
+    click('Entscheiden')
+    dialog.get_by_label('Aktion').select_option('newer')
+    dialog.get_by_role('checkbox').check()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        dialog.screenshot(path=out/('konflikt-'+title+'.png'))
+    click('Übernehmen')
+    dialog.wait_for(state='hidden')
+    assert 'resolved' in actions
+    p.get_by_role('button',name='Pausieren').wait_for()
     p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
     p.get_by_role('link',name='Kopieren · 81 %').wait_for(state='detached')
     p.goto('http://nexos.test/#/files')
     p.get_by_label('Urlaub auswählen').check()
     click('Kopieren nach …')
-    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen']
-    click('Schließen')
+    assert dialog.get_by_label('Bei gleichem Namen').locator('option').all_text_contents()==['Beide behalten','Überspringen','Zusammenführen']
+    dialog.get_by_label('Bei gleichem Namen').select_option('merge')
+    assert dialog.get_by_label('Gleichnamige Dateien').input_value()=='ask'
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        dialog.screenshot(path=out/('zusammenfuehren-'+title+'.png'))
+    with p.expect_response('**/storage/transfers'):
+        dialog.get_by_role('button',name='Kopieren',exact=True).click()
+    assert 'merged' in actions
     me['isAdmin']=False
     p.reload()
     p.get_by_role('navigation',name='Hauptnavigation').wait_for()

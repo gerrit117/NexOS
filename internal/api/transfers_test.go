@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/gerrit117/nexos/internal/pool"
+	"github.com/gerrit117/nexos/internal/rbac"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -72,5 +75,63 @@ func testTransferRecovery(t *testing.T, kind string) {
 	start()
 	if e = copyWork(st, id, q, step)(ctx, report); e != nil || calls != 4 {
 		t.Fatal(e, calls)
+	}
+}
+
+func TestPrivateConflictAfterRecovery(t *testing.T) {
+	st := newEnv(t).store
+	ctx := t.Context()
+	uid, e := st.CreateUser(ctx, "owner", "unused", true, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	q := pool.CopyStep{Session: "private", CopyRequest: pool.CopyRequest{Source: "1", Target: "2", Path: "private.jpg", To: "b", Conflict: "ask"}}
+	raw, _ := json.Marshal(q)
+	id, e := st.CreateTransfer(ctx, uid, "files.copy", raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if st.CopyState(ctx, id, "paused", "queued", "") != nil || st.StartJob(ctx, id) != nil {
+		t.Fatal("start")
+	}
+	step := func(context.Context, pool.CopyStep) (pool.CopyProgress, error) {
+		return pool.CopyProgress{Question: &pool.FileCollision{Key: "current", Path: q.Path, To: q.To}}, nil
+	}
+	if e = copyWork(st, id, q, step)(ctx, func(int, string) {}); e == nil {
+		t.Fatal("expected wait")
+	}
+	if _, e = st.RecoverJobs(ctx); e != nil {
+		t.Fatal(e)
+	}
+	j, e := st.JobByID(ctx, id)
+	if e != nil || !j.NeedsDecision {
+		t.Fatal(j, e)
+	}
+	public, _ := json.Marshal(j)
+	if strings.Contains(string(public), "private") {
+		t.Fatal("leaked path")
+	}
+	s := &Server{cfg: Config{Store: st}}
+	for _, tc := range []struct {
+		user   int64
+		action string
+		status int
+	}{{uid + 1, "conflict", 403}, {uid, "conflict", 200}, {uid, "resolve", 409}} {
+		r := httptest.NewRequest("POST", "https://example.test/", strings.NewReader(`{"key":"stale","rule":"replace"}`))
+		w := httptest.NewRecorder()
+		s.controlCopy(w, r, &rbac.Subject{UserID: tc.user, IsAdmin: true}, j, tc.action)
+		if w.Code != tc.status {
+			t.Fatal(w.Code)
+		}
+		if w.Code == 200 && (!strings.Contains(w.Body.String(), "private.jpg") || strings.Contains(w.Body.String(), "Session")) {
+			t.Fatal("incorrect payload")
+		}
+	}
+	pending, e := st.CopyRequest(ctx, id, uid)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if st.ResolveCopy(ctx, id, raw, raw) == nil || st.ResolveCopy(ctx, id, pending, raw) != nil || st.ResolveCopy(ctx, id, pending, raw) == nil {
+		t.Fatal("stale answer")
 	}
 }

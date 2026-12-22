@@ -9,7 +9,7 @@
   let cwd=$state(''),entries=$state<Entry[]>([]),busy=$state(false),problem=$state(''),query=$state(''),tiles=$state(false),bin=$state(false);
   let picked=$state<string[]>([]),upload=$state<HTMLInputElement>(),progress=$state('');
   let dialog=$state<HTMLDialogElement>(),op=$state(''),value=$state(''),preview=$state(''),menu=$state('');
-  let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),pending=$state<number[]>([]),conflict=$state("keep");
+  let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),pending=$state<number[]>([]),conflict=$state("keep"),fileConflict=$state("ask");
   const selection=()=>picked.map(n=>({source:id,path:path(n),directory:!!entries.find(e=>e.name===n)?.directory}));
   const queue=async (fields:object,copy=false)=>{
     const row=await api<{id:number}>('POST',copy?'/storage/transfers':'/storage/files',copy?fields:{...fields,id,queue:true});
@@ -68,20 +68,23 @@
     menu='';op=action;value=action==='move'?picked[0]:action==='restore'?display(picked[0]):'';
     if(action==='restore'||action==='move')conflict='keep';
     if(action==='transfer'||action==='relocate'){
-      conflict='keep';value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
+      conflict='keep';fileConflict='ask';value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
     }
     editing=true;dialog?.showModal()
   }
-  function stash(move:boolean){cut=move;clip=selection();conflict='keep';menu=''}
+  function stash(move:boolean){cut=move;clip=selection();conflict='keep';fileConflict='ask';menu=''}
   const choosing=$derived(op==='transfer'||op==='relocate');
   const sameDestination=$derived(target===id&&(op==='relocate'||conflict!=='keep')&&picked.some(n=>join(folder,picked.length===1?value:n)===path(n)));
   async function transfer(src:Clip,destination:string,to:string,moving:boolean){
-    const rule=moving&&conflict==='replace'?'keep':conflict;
+    const local=moving&&src.source===destination;
+    const advanced=conflict==='merge'&&!src.directory?fileConflict:conflict;
+    const rule=(local&&!['keep','skip'].includes(advanced))||(moving&&['replace','newer'].includes(advanced))?'keep':advanced;
+    const files=moving&&['replace','newer'].includes(fileConflict)?'ask':fileConflict;
     if(moving&&src.source===destination){
       if(src.path===to)throw new Error('Anderen Zielordner wählen.');
       await queue({op:'move',path:src.path,to,conflict:rule});
     }else{
-      await queue({...src,target:destination,to,conflict:rule,...(moving?{move:true}:{})},true);
+      await queue({...src,target:destination,to,conflict:rule,...(rule==='merge'?{fileConflict:files}:{}),...(moving?{move:true}:{})},true);
     }
   }
   async function paste(){
@@ -139,14 +142,34 @@
     })
   }
 </script>
-{#snippet policy(folders:boolean)}
+{#snippet fileRules(moving:boolean)}
+  <option value="ask">Nachfragen</option>
+  <option value="identical">Identische überspringen, sonst beide behalten</option>
+  {#if !moving}
+    <option value="newer">Nur neuere übernehmen</option>
+    <option value="replace">Ersetzen</option>
+  {/if}
+{/snippet}
+{#snippet policy(folders:boolean,advanced=false,moving=false)}
   <label class="policy">Bei gleichem Namen
     <select class="input" bind:value={conflict}>
       <option value="keep">Beide behalten</option>
       <option value="skip">Überspringen</option>
-      {#if !folders}<option value="replace">Ersetzen</option>{/if}
+      {#if advanced}
+        {#if folders}<option value="merge">Zusammenführen</option>
+        {:else}{@render fileRules(moving)}{/if}
+      {/if}
     </select>
   </label>
+  {#if advanced&&folders&&conflict==='merge'}
+    <label class="policy">Gleichnamige Dateien
+      <select class="input" bind:value={fileConflict}>
+        {@render fileRules(moving)}
+        <option value="keep">Beide behalten</option>
+        <option value="skip">Überspringen</option>
+      </select>
+    </label>
+  {/if}
 {/snippet}
 <section class="panel panelbody" aria-label="Dateimanager" ondragover={e=>e.preventDefault()} ondrop={e=>{e.preventDefault();send(Array.from(e.dataTransfer?.files??[]))}}>
   <div class="line">
@@ -170,7 +193,7 @@
         <button class="btn" disabled={busy} onclick={()=>ask('mkdir')}>+ Ordner</button>
         <button class="btn" disabled={busy} onclick={()=>ask('file')}>+ Datei</button>
         {#if clip.length}
-          {@render policy(cut||clip.some(x=>x.directory))}
+          {@render policy(clip.some(x=>x.directory),!cut||clip[0].source!==id,cut)}
           <button class="btn btn-primary" disabled={busy} onclick={()=>run(paste)}>Einfügen ({clip.length})</button>
           <button class="crumb" aria-label="Zwischenablage leeren" onclick={()=>clip=[]}>×</button>
         {/if}
@@ -224,14 +247,14 @@
     <h2>{titles[op]}</h2>
     {#if choosing&&item}
       <small>{#if picked.length>1}{picked.length} Einträge{:else}{name} / {path(item.name)}{#if !item.directory} · {size(item.size)}{/if}{/if}</small>
-      <label>Zielordner<select class="input" value={target} onchange={e=>browse(e.currentTarget.value,'')}>{#each shares as share}<option value={share.id}>{share.name}</option>{/each}</select></label>
+      <label>Zielordner<select class="input" value={target} onchange={e=>{if(op==='relocate'&&e.currentTarget.value===id)conflict='keep';void browse(e.currentTarget.value,'')}}>{#each shares as share}<option value={share.id}>{share.name}</option>{/each}</select></label>
       <label>Unterordner<select class="input" disabled={loading} value="" onchange={e=>browse(target,e.currentTarget.value==='..'?folder.split('/').slice(0,-1).join('/'):join(folder,e.currentTarget.value))}>
         <option value="">{folder||'Hauptverzeichnis'}</option>
         {#if folder}<option value="..">↑ Eine Ebene höher</option>{/if}
         {#each dirs as dir}<option value={dir}>{dir}</option>{/each}
       </select></label>
       {#if picked.length===1}<label>{item.directory?'Ordnername':'Dateiname'}<input class="input" required maxlength="255" pattern="[^/]+" bind:value/></label>{/if}
-      {@render policy(op==='relocate'||selection().some(x=>x.directory))}
+      {@render policy(selection().some(x=>x.directory),op==='transfer'||target!==id,op==='relocate')}
       {#if targetError}<span role="alert">{targetError}</span>
       {:else if sameDestination}<small>Anderen Ordner oder Dateinamen wählen.</small>
       {/if}

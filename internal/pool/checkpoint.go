@@ -112,6 +112,10 @@ type copyItemRef struct {
 	Dir bool
 }
 type checkpoint struct {
+	Rule, ActiveRule           string
+	Renamed                    map[string]string
+	CompareOffset              int64
+	CompareKey                 string
 	MoveRoot                   *stamp
 	SourceDigest, TargetDigest string
 	Request                    CopyRequest
@@ -174,7 +178,16 @@ func (c *checkpoint) next(file string) (CopyRequest, int64, error) {
 		q.Path = path.Join(q.Path, item.Rel)
 		q.To = path.Join(c.Progress.Destination, item.Rel)
 		q.Directory = item.Dir
+		q.FileConflict = ""
 		q.Conflict = ""
+		if c.Request.Conflict == "merge" {
+			if q.Directory {
+				q.Conflict = "merge"
+				q.FileConflict = c.Request.FileConflict
+			} else {
+				q.Conflict = c.Request.FileConflict
+			}
+		}
 	}
 	if !q.Valid() {
 		return q, 0, invalid
@@ -287,6 +300,17 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 		return zero, e
 	}
 	var p CopyProgress
+	var decision *decisionState
+	if !req.Directory && q.Advanced() {
+		var wait *CopyProgress
+		decision, wait, e = c.decide(ctx, q, &req, src, dst, block)
+		if e != nil {
+			return zero, e
+		}
+		if wait != nil {
+			return *wait, save(name, c)
+		}
+	}
 	if req.Directory {
 		c.Pending = true
 		if e = save(name, c); e != nil {
@@ -297,7 +321,17 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 			return zero, e
 		}
 	} else {
-		t, err := openCopy(req, src, dst, c.Part)
+		var t *transfer
+		var err error
+		if decision != nil && decision.skip {
+			err = skipped
+		} else {
+			t, err = openCopy(req, src, dst, c.Part)
+		}
+		if err == nil && decision != nil && decision.replace && (signature(t.original) != decision.source || signature(t.replace) != decision.target) {
+			t.close()
+			return zero, changedCopy
+		}
 		if errors.Is(err, skipped) {
 			p = CopyProgress{Skipped: true, Done: true}
 		} else {
@@ -344,6 +378,23 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 		}
 	}
 	c.Pending = false
+	if p.Done {
+		c.ActiveRule = ""
+		c.CompareKey = ""
+		c.CompareOffset = 0
+		if q.Directory && p.Skipped && c.Progress.Completed > 0 {
+			if decision == nil || !decision.identical {
+				c.Progress.Omitted++
+			}
+			p.Skipped = false
+		}
+		if q.Move && q.Conflict == "merge" && !req.Directory && p.Destination != "" && p.Destination != req.To {
+			if c.Renamed == nil {
+				c.Renamed = map[string]string{}
+			}
+			c.Renamed[req.To] = p.Destination
+		}
+	}
 	if !q.Directory {
 		c.Progress = p
 	} else {
@@ -361,7 +412,7 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 	if p.Done {
 		c.Part = nil
 	}
-	if q.Move && c.Progress.Done && !c.Progress.Skipped {
+	if q.Move && c.Progress.Done && !c.Progress.Skipped && c.Progress.Omitted == 0 {
 		c.Progress.Verifying = true
 		c.Progress.Done = false
 		c.Progress.Completed = 0

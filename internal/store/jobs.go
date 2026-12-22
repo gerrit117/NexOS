@@ -21,20 +21,21 @@ const (
 
 // Job ist ein Hintergrundauftrag.
 type Job struct {
-	Resumable  bool      `json:"resumable,omitempty"`
-	ID         int64     `json:"id"`
-	Kind       string    `json:"kind"`
-	State      string    `json:"state"`
-	Progress   int       `json:"progress"`
-	Message    string    `json:"message"`
-	Error      string    `json:"error,omitempty"`
-	UserID     int64     `json:"user_id,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	StartedAt  time.Time `json:"started_at,omitzero"`
-	FinishedAt time.Time `json:"finished_at,omitzero"`
+	NeedsDecision bool      `json:"needs_decision,omitempty"`
+	Resumable     bool      `json:"resumable,omitempty"`
+	ID            int64     `json:"id"`
+	Kind          string    `json:"kind"`
+	State         string    `json:"state"`
+	Progress      int       `json:"progress"`
+	Message       string    `json:"message"`
+	Error         string    `json:"error,omitempty"`
+	UserID        int64     `json:"user_id,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	StartedAt     time.Time `json:"started_at,omitzero"`
+	FinishedAt    time.Time `json:"finished_at,omitzero"`
 }
 
-const jobCols = `id, kind, state, progress, message, error, COALESCE(user_id, 0), created_at, started_at, finished_at, copy_request IS NOT NULL`
+const jobCols = `id, kind, state, progress, message, error, COALESCE(user_id, 0), created_at, started_at, finished_at, copy_request IS NOT NULL, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.Question') IS 'object' ELSE 0 END`
 
 func unix(n int64) time.Time {
 	if n == 0 {
@@ -46,7 +47,7 @@ func unix(n int64) time.Time {
 func scanJob(sc interface{ Scan(...any) error }) (*Job, error) {
 	var j Job
 	var c, s, f int64
-	if err := sc.Scan(&j.ID, &j.Kind, &j.State, &j.Progress, &j.Message, &j.Error, &j.UserID, &c, &s, &f, &j.Resumable); err != nil {
+	if err := sc.Scan(&j.ID, &j.Kind, &j.State, &j.Progress, &j.Message, &j.Error, &j.UserID, &c, &s, &f, &j.Resumable, &j.NeedsDecision); err != nil {
 		return nil, err
 	}
 	j.CreatedAt, j.StartedAt, j.FinishedAt = unix(c), unix(s), unix(f)
@@ -184,4 +185,9 @@ func (s *Store) ParkCopy(ctx context.Context, id int64, msg string) error {
 
 func (s *Store) PreparedCopy(ctx context.Context, id int64, data []byte) error {
 	return s.jobExec(ctx, `UPDATE jobs SET copy_request=? WHERE id=? AND copy_request IS NOT NULL AND state IN ('running','pausing','canceling')`, data, id)
+}
+
+// Reject a stale dialog or a second answer from another browser tab.
+func (s *Store) ResolveCopy(ctx context.Context, id int64, previous, updated []byte) error {
+	return s.jobExec(ctx, `UPDATE jobs SET state='queued',message='',copy_request=? WHERE id=? AND state='paused' AND copy_request=?`, updated, id, previous)
 }

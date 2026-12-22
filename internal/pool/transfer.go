@@ -17,20 +17,25 @@ import (
 )
 
 type CopyRequest struct {
-	Move      bool   `json:"move,omitempty"`
-	Conflict  string `json:"conflict,omitempty"`
-	Directory bool   `json:"directory,omitempty"`
-	Source    string `json:"source"`
-	Target    string `json:"target"`
-	Path      string `json:"path"`
-	To        string `json:"to"`
+	FileConflict string `json:"fileConflict,omitempty"`
+	Move         bool   `json:"move,omitempty"`
+	Conflict     string `json:"conflict,omitempty"`
+	Directory    bool   `json:"directory,omitempty"`
+	Source       string `json:"source"`
+	Target       string `json:"target"`
+	Path         string `json:"path"`
+	To           string `json:"to"`
 }
 
 func (q CopyRequest) Valid() bool {
 	if q.Move && (q.Source == q.Target || q.Conflict == "replace" || len(path.Base(q.Path)) > 242) {
 		return false
 	}
-	if q.Conflict != "" && q.Conflict != "keep" && q.Conflict != "skip" && (q.Conflict != "replace" || q.Directory) {
+	if q.Conflict == "merge" {
+		if !q.Directory || !FileRule(q.FileConflict, q.Move) || q.Source == q.Target && strings.HasPrefix(q.Path, q.To+"/") {
+			return false
+		}
+	} else if q.FileConflict != "" || q.Conflict != "" && !(q.Directory && (q.Conflict == "keep" || q.Conflict == "skip") || !q.Directory && FileRule(q.Conflict, q.Move)) {
 		return false
 	}
 	if q.Source == q.Target && q.Directory && strings.HasPrefix(q.To, q.Path+"/") {
@@ -40,14 +45,19 @@ func (q CopyRequest) Valid() bool {
 }
 
 type CopyStep struct {
-	Prepare bool
-	Session string
-	Ack     bool
+	Question *FileCollision
+	Answer   *Resolution
+	Prepare  bool
+	Session  string
+	Ack      bool
 	CopyRequest
 	Token  string
 	Cancel bool
 }
 type CopyProgress struct {
+	Question           *FileCollision
+	Omitted            int
+	Comparing          bool
 	Verifying          bool
 	Canceled           bool
 	Entries, Completed int
@@ -307,7 +317,7 @@ func Transfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 	if !q.Valid() {
 		return p, invalid
 	}
-	if q.Move && q.Session == "" {
+	if (q.Move || q.Advanced()) && q.Session == "" {
 		return p, invalid
 	}
 	if q.Session != "" {

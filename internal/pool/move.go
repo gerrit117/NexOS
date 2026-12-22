@@ -14,14 +14,19 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+var differentBytes = errors.New("Dateiinhalte weichen ab.")
 var moveChanged = errors.New("Quelle oder Ziel geändert. Verschieben gestoppt.")
 
 // Bind verification to the exact names and metadata of the planned tree.
 // Counting all children rejects additions, including hidden or unsupported files.
 func (c *checkpoint) inventory(ctx context.Context, root, base, tree string) (string, error) {
+	return c.scanInventory(ctx, root, base, tree, false)
+}
+func (c *checkpoint) scanInventory(ctx context.Context, root, base, tree string, target bool) (string, error) {
 	if base == "" || !relative(base) {
 		return "", invalid
 	}
+	mergedTarget := target && c.Request.Conflict == "merge"
 	dir, e := os.Open(root)
 	if e != nil {
 		return "", e
@@ -42,6 +47,9 @@ func (c *checkpoint) inventory(ctx context.Context, root, base, tree string) (st
 			return "", ctx.Err()
 		}
 		name := path.Join(base, item.Rel)
+		if mergedTarget && c.Renamed[name] != "" {
+			name = c.Renamed[name]
+		}
 		if !relative(name) {
 			return "", invalid
 		}
@@ -58,7 +66,7 @@ func (c *checkpoint) inventory(ctx context.Context, root, base, tree string) (st
 			f.Close()
 			return "", moveChanged
 		}
-		if item.Dir {
+		if item.Dir && !mergedTarget {
 			names, err := f.Readdirnames(10001)
 			if (err != nil && err != io.EOF) || len(names) > 10000 {
 				f.Close()
@@ -78,7 +86,7 @@ func (c *checkpoint) inventory(ctx context.Context, root, base, tree string) (st
 			return "", e
 		}
 	}
-	if count != len(items) {
+	if !mergedTarget && count != len(items) {
 		return "", moveChanged
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
@@ -141,7 +149,7 @@ func compareMoveBlock(ctx context.Context, src, dst string, q CopyRequest, offse
 			return 0, 0, e
 		}
 		if !bytes.Equal(x[:n], y[:n]) {
-			return 0, 0, moveChanged
+			return 0, 0, differentBytes
 		}
 		offset += n
 	}
@@ -152,7 +160,7 @@ func (c *checkpoint) verifyMove(ctx context.Context, src, dst, name, tree string
 	p := &c.Progress
 	var e error
 	if c.TargetDigest == "" {
-		c.TargetDigest, e = c.inventory(ctx, dst, p.Destination, tree)
+		c.TargetDigest, e = c.scanInventory(ctx, dst, p.Destination, tree, true)
 		if e != nil {
 			return *p, e
 		}
@@ -161,6 +169,9 @@ func (c *checkpoint) verifyMove(ctx context.Context, src, dst, name, tree string
 		q, next, e := c.next(tree)
 		if e != nil {
 			return *p, e
+		}
+		if c.Renamed[q.To] != "" {
+			q.To = c.Renamed[q.To]
 		}
 		if !c.Request.Directory {
 			q.To = p.Destination
@@ -179,7 +190,7 @@ func (c *checkpoint) verifyMove(ctx context.Context, src, dst, name, tree string
 		return *p, save(name, c)
 	}
 	// Recheck the whole tree even when resuming immediately before commit.
-	target, e := c.inventory(ctx, dst, p.Destination, tree)
+	target, e := c.scanInventory(ctx, dst, p.Destination, tree, true)
 	if e != nil || target != c.TargetDigest {
 		return *p, moveChanged
 	}

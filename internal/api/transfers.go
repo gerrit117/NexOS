@@ -98,10 +98,32 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 			if e != nil {
 				return e
 			}
+			if p.Question != nil {
+				req.Question = p.Question
+				req.Answer = nil
+				data, err := json.Marshal(req)
+				if err != nil {
+					return err
+				}
+				if err = st.PreparedCopy(ctx, id, data); err != nil {
+					return err
+				}
+				return errors.New("Dateikonflikt")
+			}
+			if p.Comparing {
+				report(j.Progress, "Inhalte vergleichen")
+				continue
+			}
 			if p.Done {
 				state := store.JobDone
 				if p.Canceled {
 					state = store.JobCanceled
+				} else if p.Omitted > 0 {
+					msg := fmt.Sprintf("%d übersprungen", p.Omitted)
+					if req.Move {
+						msg += " · Quelle beibehalten"
+					}
+					report(100, msg)
 				} else if p.Skipped {
 					report(100, "Übersprungen")
 				} else {
@@ -200,9 +222,44 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		writeError(w, 409, "Auftrag nicht verfügbar.")
 		return
 	}
+	if action == "conflict" {
+		if j.State != store.JobPaused || req.Question == nil {
+			writeError(w, 409, "Kein offener Konflikt.")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, struct {
+			*pool.FileCollision
+			Source string `json:"source"`
+			Target string `json:"target"`
+		}{req.Question, req.Source, req.Target})
+		return
+	}
+	if action == "resolve" {
+		var a pool.Resolution
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&a) != nil || dec.Decode(new(any)) != io.EOF || a.Rule == "ask" || !pool.FileRule(a.Rule, req.Move) {
+			writeError(w, 400, "Ungültige Auswahl.")
+			return
+		}
+		if j.State != store.JobPaused || req.Question == nil || a.Key != req.Question.Key {
+			writeError(w, 409, "Konflikt hat sich geändert.")
+			return
+		}
+		req.Answer = &a
+		req.Question = nil
+	}
 	work := copyWork(st, j.ID, req, brokerStep(sub))
 	switch {
-	case action == "resume" && j.State == store.JobPaused:
+	case action == "resolve":
+		updated, err := json.Marshal(req)
+		if err != nil {
+			writeError(w, 500, "Auswahl nicht gespeichert.")
+			return
+		}
+		e = s.cfg.Jobs.ResolveCopy(ctx, j.ID, work, data, updated)
+	case action == "resume" && j.State == store.JobPaused && req.Question == nil:
 		e = s.cfg.Jobs.QueueCopy(ctx, j.ID, work)
 	case action == "cancel" && j.State == store.JobPaused:
 		if e = st.CopyState(ctx, j.ID, j.State, store.JobCanceling, ""); e == nil {

@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~nas11
+VERSION ?= 0.2.2~nas12
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~dockerui13
 DOCKER_MIN_BROKER := 0.2.2~dockerui13

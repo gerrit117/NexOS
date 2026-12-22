@@ -294,6 +294,21 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Ordner und Dateikonflikte ab nas12
+
+`POST /api/v1/storage/transfers` unterstützt bei Ordnern `conflict: "merge"` mit verpflichtender Dateiregel `fileConflict`. Beispiel für die interaktive Auswahl bei jedem Dateikonflikt
+
+```json
+{"source":"123","target":"456","path":"Sommer","to":"Archiv/Sommer","directory":true,"conflict":"merge","fileConflict":"ask"}
+```
+
+Bei einzelnen Dateien steht die Regel direkt in `conflict`. Zulässig sind `ask`, `keep`, `skip`, `identical` sowie bei Kopien zusätzlich `newer` und `replace`. [Regeln und Testgrenzen](adr/0019-ordner-zusammenfuehren.md).
+
+Ein Auftrag mit offener Auswahl meldet `state: "paused"` und `needs_decision: true`. Nur das erstellende Administratorkonto darf über HTTPS die folgenden Endpunkte nutzen.
+
+- `GET /api/v1/jobs/{id}/conflict` liefert `key`, `source`, `target`, `path`, `to`, `sourceBytes`, `targetBytes`, `sourceTime`, `targetTime` und `move`.
+- `POST /api/v1/jobs/{id}/resolve` akzeptiert etwa `{"key":"<key aus der Antwort>","rule":"keep","all":true}`. Die Regel darf nicht `ask` sein. `all` gilt für weitere Dateikonflikte desselben Auftrags. HTTP 204 bestätigt das Einreihen. Bei HTTP 409 den aktuellen Stand abrufen.
+
 ### Verschieben zwischen Freigaben ab nas11
 
 `POST /api/v1/storage/transfers` akzeptiert zusätzlich `move: true`. Quelle und Ziel müssen unterschiedliche Dataset-IDs sein. Die WebUI nutzt für Verschieben innerhalb einer Freigabe weiterhin `POST /api/v1/storage/files` mit `op: "move"`.
