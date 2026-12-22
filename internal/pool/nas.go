@@ -336,6 +336,15 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 	if e != nil {
 		return nil, e
 	}
+	if q.Op == "network" && q.Network.Enabled || q.Op == "nfsNetwork" && q.Enabled != nil && *q.Enabled {
+		held, err := pendingMaintenance()
+		if err != nil {
+			return nil, err
+		}
+		if held != nil && (q.Op == "network" && held.SMB || q.Op == "nfsNetwork" && held.NFS) {
+			return nil, errors.New("Zuerst die Freigaben wieder verbinden.")
+		}
+	}
 	switch q.Op {
 	case "retention", "setRetention":
 		if _, e := SharePath(q.ID, false); e != nil {

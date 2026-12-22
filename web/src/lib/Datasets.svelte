@@ -5,7 +5,7 @@
 <script lang="ts">
   import Protection from './Protection.svelte';
   import {api} from './api';
-  let {items,name,guid,manage,size,reload,working=$bindable(false)}:{items:FS[];name:string;guid:string;manage:boolean;size:(n:number)=>string;reload:()=>Promise<void>;working?:boolean}=$props();
+  let {links,items,name,guid,manage,size,reload,working=$bindable(false)}:{links?:import("./Startup.svelte").Link[];items:FS[];name:string;guid:string;manage:boolean;size:(n:number)=>string;reload:()=>Promise<void>;working?:boolean}=$props();
   const labels:Record<string,string>={dataset:'Dataset anlegen',settings:'Einstellungen speichern',snapshot:'Snapshot erstellen',unlock:'ZFS entsperren',mount:'Einhängen',folder:'Gemeinsamen Ordner anlegen',share:'Ordner speichern',unshare:'Freigabe aufheben'};
   let target=$state(''),op=$state(''),child=$state(''),compression=$state('lz4'),limit=$state<number|undefined>(),error=$state('');
   let field=$state<HTMLInputElement>(),file=$state<HTMLInputElement>();
@@ -40,12 +40,24 @@
 <section aria-label="Dataset-Verwaltung">
   <h3>Datasets und gemeinsame Ordner</h3>
   {#each items as d (d.id)}
+    {@const link=links?.find(l=>l.id===d.id)}
+    {@const capacity=d.limit||d.used+d.available}
     <div class="item">
       <div class="head"><b>{d.name}</b><span>{size(d.used)} belegt · {size(d.available)} verfügbar</span></div>
+      {#if capacity>0}<meter aria-label={'Belegung '+d.name} value={Math.min(d.used,capacity)} max={capacity} high={capacity*.85} optimum={0}></meter>{/if}
       <small>{d.compression==='off'?'Ohne Kompression':d.compression} · {d.limit?size(d.limit)+' Limit':'Kein Limit'} · {d.mounted?'Eingehängt':'Ausgehängt'}{d.keyState==='unavailable'?' · Gesperrt':d.keyState==='available'?' · Entsperrt':''}</small>
       {#if d.folder}
         <div class="folder"><strong>{d.folder.icon} · {d.folder.name}</strong> {d.folder.description}
           <code>{d.folder.path}</code>
+          {#if link}
+            <div class="actions">
+              {#if link.smb}<span class="badge">SMB</span>{/if}
+              {#if link.nfs}<span class="badge">NFS</span>{/if}
+              {#each link.containers??[] as c}<span class="badge">{c} · {link.running?.includes(c)?'Aktiv':'Gestoppt'}</span>{/each}
+              {#each link.sessions??[] as s}<small>{s.user} · {s.address}</small>{/each}
+            </div>
+            {#if link.mounted}<small>Papierkorb · {link.trashBytes!=null?size(link.trashBytes):'Größe unbekannt'}</small>{/if}
+          {/if}
           <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'}{d.folder.docker?' · Für Docker freigegeben':''}</small>
         </div>
       {/if}
@@ -98,6 +110,7 @@
   {/each}
 </section>
 <style>
+  meter{display:block;width:100%;height:13px;margin:6px 0;accent-color:var(--nx-accent)}
   .head,.actions,.choice{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .head{justify-content:space-between}
   .item{border-top:1px solid var(--nx-line);padding:14px 0;overflow-wrap:anywhere;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}

@@ -89,6 +89,15 @@ func ManageActions() map[string]Action {
 			if json.Unmarshal(p, &c) != nil {
 				return nil, errors.New("Anfrage ungültig.")
 			}
+			switch c.Op {
+			case "impact", "detach", "reconnect":
+				lock, err := containerLock()
+				if err != nil {
+					return nil, errors.New("Containerverwaltung belegt.")
+				}
+				defer lock.Close()
+				return pool.Maintenance(ctx, c, dockerMaintenance{})
+			}
 			return pool.Manage(ctx, c)
 		}},
 	}

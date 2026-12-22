@@ -181,7 +181,7 @@
           {#if stats.errors&&stats.errors!=='0'}<div class="warning">ZFS-Fehler · {stats.errors}</div>{/if}
         {/if}
         {#if stats?.filesystems?.length}
-          <Datasets items={stats.filesystems} name={p.name} guid={stats.guid} manage={!error&&!!options?.pools?.some(r=>r.guid===stats.guid&&r.name===p.name)&&!stats.readonly&&stats.health==='ONLINE'} {size} bind:working reload={load}/>
+          <Datasets links={options?.startup?.find(r=>r.guid===stats.guid)?.links} items={stats.filesystems} name={p.name} guid={stats.guid} manage={!error&&!!options?.pools?.some(r=>r.guid===stats.guid&&r.name===p.name)&&!stats.readonly&&stats.health==='ONLINE'} {size} bind:working reload={load}/>
         {:else}
         {#each p.datasets as ds}
           <div class="line dataset">

@@ -201,11 +201,31 @@ func Options(ctx context.Context) (Overview, error) {
 	if e != nil {
 		return o, e
 	}
+	held, err := pendingMaintenance()
+	if err != nil {
+		return o, err
+	}
+	sm, smErr := smbConnections(ctx)
+	budget := 10000
 	for _, r := range o.Pools {
 		s, err := plan(ctx, r, inv, pools)
 		if err != nil {
 			s.State = "blocked"
 			s.Problem = err.Error()
+		}
+		s.Maintenance = held != nil && held.GUID == r.GUID
+		s.StatusUnknown = smErr != nil
+		for i := range s.Links {
+			l := &s.Links[i]
+			if !l.Mounted {
+				continue
+			}
+			for _, session := range sm.Sessions {
+				if session.Share == l.Name {
+					l.Sessions = append(l.Sessions, session)
+				}
+			}
+			l.TrashBytes = trashUsage(ctx, l.ID, &budget)
 		}
 		o.Startup = append(o.Startup, s)
 	}

@@ -22,6 +22,11 @@ def answer(route):
             body=route.request.post_data_json
             assert body['confirm']==body['op']+' '+body['name']
             actions.append(body['op'])
+            if body['op']=='impact':return route.fulfill(json=impact)
+            if body['op']=='detach':
+                assert body['revision']==impact['revision']
+                row.update(maintenance=True,state='pending')
+            if body['op']=='reconnect':row.update(maintenance=False,state='ready')
             if body['op']=='plan':
                 assert body['prune'] and body['rule']==dict(every='daily',hour=2,keep=7)
             if body['op']=='recover':
@@ -314,6 +319,36 @@ with sync_playwright() as pw:
     poolcheck.get_by_text('1 Fehler').wait_for()
     assert poolcheck.get_by_role('button',name='Jetzt prüfen').is_disabled()
     assert poolcheck.get_by_role('progressbar').get_attribute('value')=='40'
+    session=dict(user='nx_anna',address='192.168.1.25',share='Fotos')
+    row=api['/storage/options']['startup'][0]
+    row.update(state='ready',keys=[])
+    row['links'][0].update(id=fs['id'],mounted=True,nfs=True,running=['immich'],sessions=[session],trashBytes=10485760)
+    fs.update(used=314572800000,available=222298112000,limit=536870912000,mounted=True,folder=dict(icon='Medien',description='Familie',path='/srv/nexos-volumes/76',name='Fotos',docker=True))
+    impact=dict(revision='a'*64,folders=[dict(name='Fotos')],smb=True,nfs=True,containers=[dict(name='immich',blocked=False)],sessions=[session],files=[dict(**session,path='Sommer.jpg')])
+    api['/jobs']=[dict(kind='files.copy',id=8,progress=35,state='running')]
+    page.reload()
+    pools.get_by_text('Papierkorb · 10 MiB').wait_for()
+    start.get_by_role('button',name='Freigaben aushängen').click()
+    dialog.get_by_text('nx_anna · Fotos/Sommer.jpg').wait_for()
+    dialog.get_by_text('#8 · Kopieren · 35 %').wait_for()
+    assert dialog.get_by_role('button',name='Bestätigen').is_disabled()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        dialog.screenshot(path=out/('wartung-'+title+'.png'))
+    impact.update(files=[])
+    api['/jobs']=[]
+    dialog.get_by_role('button',name='Erneut prüfen').click()
+    dialog.get_by_label('Poolname zur Bestätigung').fill('archiv')
+    dialog.get_by_role('button',name='Bestätigen').click()
+    start.get_by_role('button',name='Freigaben verbinden').click()
+    dialog.get_by_label('Poolname zur Bestätigung').fill('archiv')
+    dialog.get_by_role('button',name='Bestätigen').click()
+    dialog.wait_for(state='hidden')
+    assert actions[-4:]==['impact','impact','detach','reconnect'],actions
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        pools.get_by_role('region',name='Dataset-Verwaltung').screenshot(path=out/('belegung-'+title+'.png'))
     assert not errors,errors
     browser.close()
     print('Speicher erfolgreich')

@@ -122,6 +122,7 @@ func registered(name, id string) bool {
 }
 
 type Change struct {
+	Revision    string  `json:"revision,omitempty"`
 	Rule        Rule    `json:"rule"`
 	Prune       bool    `json:"prune"`
 	SnapshotID  string  `json:"snapshotId"`
@@ -155,6 +156,14 @@ func Manage(ctx context.Context, c Change) (any, error) {
 		return nil, e
 	}
 	defer done()
+	if c.Op == "impact" || c.Op == "detach" || c.Op == "reconnect" {
+		return nil, invalid
+	}
+	if held, err := pendingMaintenance(); err != nil {
+		return nil, err
+	} else if held != nil && held.GUID == c.GUID && c.Op != "resume" && c.Op != "unlock" {
+		return nil, errors.New("Zuerst die Freigaben wieder verbinden.")
+	}
 	if c.Op == "resume" || c.Op == "auto" || c.Op == "forget" {
 		return startupChange(ctx, c)
 	}
@@ -229,6 +238,8 @@ func ValidAction(c Change) bool {
 		return false
 	}
 	switch c.Op {
+	case "impact", "reconnect", "detach":
+		return number.MatchString(c.GUID) && (c.Op != "detach" || len(c.Revision) == 64)
 	case "resume", "auto", "forget":
 		return number.MatchString(c.GUID) && len(c.Key) <= 1048576 && (c.DatasetID == "" || c.DatasetID == "luks" || number.MatchString(c.DatasetID))
 	case "create":

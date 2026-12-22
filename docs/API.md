@@ -294,6 +294,16 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Freigaben warten ab nas16
+
+`GET /api/v1/storage/options` ergänzt startup um maintenance und statusUnknown sowie links um running, sessions und trashBytes. Fehlt trashBytes, ist die Größe unbekannt.
+
+`POST /api/v1/storage/manage` nutzt HTTPS, Administratorrechte und die bestehende Bestätigung aus Aktion und Poolname.
+
+- `{"op":"impact","name":"archiv","guid":"42","confirm":"impact archiv"}` liefert die Vorschau mit folders, containers, smb, nfs, sessions, files, transfers und revision. Aktive Dateiaktionen liefert `GET /api/v1/jobs?active=1&limit=1`.
+- `detach` mit `confirm: "detach archiv"` und revision aus der Vorschau hängt ausschließlich die aufgelisteten Freigaben aus. Der Pool bleibt importiert.
+- `reconnect` mit `confirm: "reconnect archiv"` stellt die Einhängungen und ausstehenden Starts wieder her. Beide Änderungsaktionen benötigen ebenfalls name und guid. [Ablauf und Grenzen](adr/0022-freigaben-wartung.md).
+
 ### Netzwerkfreigaben ab nas15
 
 `POST /api/v1/storage/files` erfordert HTTPS und Administratorrechte.

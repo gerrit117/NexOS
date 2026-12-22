@@ -78,11 +78,23 @@ func suppressed(id, policy string) bool {
 	return e != nil || string(b) == string(boot)
 }
 func containers(ctx context.Context) ([]inspected, error) {
+	return listContainers(ctx, true)
+}
+func listContainers(ctx context.Context, managedOnly bool) ([]inspected, error) {
+	if _, err := os.Stat("/usr/bin/docker"); os.IsNotExist(err) {
+		if _, err = os.Stat("/run/docker.sock"); os.IsNotExist(err) {
+			return nil, nil
+		}
+	}
 	st, e := inspectDocker(ctx)
 	if e != nil || !st.Active {
 		return nil, e
 	}
-	ids, e := dockerCommand(ctx, "", "ps", "-aq", "--no-trunc", "--filter", "label=nexos.managed=true")
+	query := []string{"ps", "-aq", "--no-trunc"}
+	if managedOnly {
+		query = append(query, "--filter", "label=nexos.managed=true")
+	}
+	ids, e := dockerCommand(ctx, "", query...)
 	if e != nil || ids == "" {
 		return nil, e
 	}
@@ -104,7 +116,7 @@ func containers(ctx context.Context) ([]inspected, error) {
 		if dec.Decode(&c.ID) != nil || dec.Decode(&c.Name) != nil || dec.Decode(&c.State.Status) != nil || dec.Decode(&c.Config.Labels) != nil || dec.Decode(&c.Mounts) != nil || !idPattern.MatchString(c.ID) {
 			return nil, errManaged
 		}
-		if strings.HasPrefix(c.Name, "/nx-backup-") || strings.HasPrefix(c.Name, "/nx-stage-") || c.Config.Labels["nexos.managed"] != "true" || len(dependencies(c)) == 0 {
+		if managedOnly && (!ownedContainer(c) || len(dependencies(c)) == 0) {
 			continue
 		}
 		out = append(out, c)
@@ -129,6 +141,9 @@ func options(ctx context.Context) (any, error) {
 				for j, l := range r.Links {
 					if id == l.ID {
 						r.Links[j].Containers = append(l.Containers, strings.TrimPrefix(c.Name, "/"))
+						if c.State.Status == "running" {
+							r.Links[j].Running = append(l.Running, strings.TrimPrefix(c.Name, "/"))
+						}
 					}
 				}
 			}

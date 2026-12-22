@@ -29,23 +29,28 @@ type Need struct {
 	Locked bool   `json:"locked"`
 }
 type Link struct {
-	ID         string   `json:"id"`
-	Dataset    string   `json:"dataset"`
-	Name       string   `json:"name"`
-	NFS        bool     `json:"nfs"`
-	SMB        bool     `json:"smb"`
-	Docker     bool     `json:"docker"`
-	Mounted    bool     `json:"mounted"`
-	Containers []string `json:"containers"`
+	TrashBytes *int64       `json:"trashBytes,omitempty"`
+	Sessions   []Connection `json:"sessions,omitempty"`
+	Running    []string     `json:"running,omitempty"`
+	ID         string       `json:"id"`
+	Dataset    string       `json:"dataset"`
+	Name       string       `json:"name"`
+	NFS        bool         `json:"nfs"`
+	SMB        bool         `json:"smb"`
+	Docker     bool         `json:"docker"`
+	Mounted    bool         `json:"mounted"`
+	Containers []string     `json:"containers"`
 }
 type Startup struct {
-	GUID    string `json:"guid"`
-	Name    string `json:"name"`
-	State   string `json:"state"`
-	Auto    bool   `json:"auto"`
-	Keys    []Need `json:"keys"`
-	Links   []Link `json:"links"`
-	Problem string `json:"problem,omitempty"`
+	Maintenance   bool   `json:"maintenance,omitempty"`
+	StatusUnknown bool   `json:"statusUnknown,omitempty"`
+	GUID          string `json:"guid"`
+	Name          string `json:"name"`
+	State         string `json:"state"`
+	Auto          bool   `json:"auto"`
+	Keys          []Need `json:"keys"`
+	Links         []Link `json:"links"`
+	Problem       string `json:"problem,omitempty"`
 }
 
 func config(id string) (settings, error) {
@@ -331,6 +336,12 @@ func restore(ctx context.Context, r Registration, q Change) error {
 				problems = append(problems, err)
 			}
 		}
+	}
+	// During maintenance only unlock. Reconnect restores exactly the saved mounts.
+	if held, err := pendingMaintenance(); err != nil {
+		return err
+	} else if held != nil && held.GUID == r.GUID {
+		return errors.Join(problems...)
 	}
 	ds, e = datasets(ctx, run, r.Name)
 	if e != nil {

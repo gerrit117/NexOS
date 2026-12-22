@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/rbac"
@@ -113,6 +114,23 @@ func (s *Server) handleManage(w http.ResponseWriter, r *http.Request, sub *rbac.
 	if dec.Decode(&c) != nil || dec.Decode(new(any)) != io.EOF || !pool.ValidAction(c) {
 		writeError(w, 400, "Aktion oder Bestätigung ungültig.")
 		return
+	}
+	if c.Op == "impact" {
+		s.storageCall(w, r, sub, pool.ManageSocket, "storage.manage", c)
+		return
+	}
+	if c.Op == "detach" {
+		list, err := s.cfg.Store.JobHistory(r.Context(), 1, true)
+		if err != nil {
+			writeError(w, 503, "Dateiaufträge nicht lesbar.")
+			return
+		}
+		for _, j := range list {
+			if strings.HasPrefix(j.Kind, "files.") && (j.State == "running" || j.State == "queued" || j.State == "pausing" || j.State == "canceling") {
+				writeError(w, 409, "Zuerst laufende Dateiaufträge abschließen.")
+				return
+			}
+		}
 	}
 	op := "storage." + c.Op
 	detail := c.Name + " " + c.Dataset
