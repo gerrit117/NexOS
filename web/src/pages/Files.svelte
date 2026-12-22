@@ -1,6 +1,9 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {api,ApiError} from '../lib/api';
+  import {dropTarget,type FileDrag} from '../lib/fileDrag';
+  const drag:FileDrag={};
+  let revision=$state(0);
   import FileBrowser from '../lib/FileBrowser.svelte';
   let {onunauthorized}:{onunauthorized:()=>void}=$props();
   type Account={name:string;groups:string[];disabled:boolean};
@@ -39,7 +42,7 @@
 
 <div class="titlebar">
   <h1>Dateien</h1>
-  <div class="actions">{#if data}<span class="badge">{data.active?'SMB aktiv':'SMB aus'}</span>{/if}<button class="btn" disabled={busy} onclick={()=>send()}>Aktualisieren</button></div>
+  <div class="actions">{#if data}<span class="badge">{data.active?'SMB aktiv':'SMB aus'}</span>{/if}<button class="btn" disabled={busy} onclick={()=>{revision++;void send()}}>Aktualisieren</button></div>
 </div>
 <nav aria-label="Dateidienste" class="tabs">
   {#each ['Dateimanager','Freigaben','Dateikonten','SMB'] as tab}
@@ -95,14 +98,14 @@
       <aside class="panel panelbody">
         <h2>Ordner</h2>
         {#each data.shares as f}
-          <button class="user" aria-pressed={f.id===id} onclick={()=>{select(f.id);message=''}} disabled={busy}>
+          <button class="user" use:dropTarget={()=>({drag,id:f.id,dir:'',disabled:view!=='Dateimanager'})} aria-pressed={f.id===id} onclick={()=>{select(f.id);message=''}} disabled={busy}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             {f.name}
           </button>
         {/each}
       </aside>
       {#if view==='Dateimanager'}
-        {#key id}<FileBrowser bind:clip bind:cut shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
+        {#key id}<FileBrowser {drag} {revision} bind:clip bind:cut shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
       {:else}
         <section class="panel panelbody">
           <h2>{current.name}</h2>
@@ -129,6 +132,7 @@
   {/if}
 {/if}
 <style>
+  :global(.nx-drop){outline:2px solid var(--nx-accent);outline-offset:-2px;background:var(--nx-soft)!important}
   .layout,.cols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
   .line,.tabs,.choice,.user{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

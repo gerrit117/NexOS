@@ -87,6 +87,38 @@ with sync_playwright() as pw:
         p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_text('Bergsee.jpg',exact=True).wait_for()
     capture('dateien')
+    def entry(name):return p.get_by_role('button',name=name,exact=True)
+    entry('Bergsee.jpg').click()
+    entry('Notizen.txt').click(modifiers=['Shift'])
+    assert p.locator('.row.checked').count()==3
+    entry('Küste.jpg').click(modifiers=['Meta'])
+    assert p.locator('.row.checked').count()==2
+    p.keyboard.press('Meta+a')
+    assert p.locator('.row.checked').count()==7
+    p.keyboard.press('Escape')
+    entry('Küste.jpg').click()
+    p.keyboard.press('F2')
+    assert p.get_by_role('dialog').get_by_role('textbox',name='Name').input_value()=='Küste.jpg'
+    p.keyboard.press('Escape')
+    p.get_by_role('dialog').wait_for(state='hidden')
+    entry('Küste.jpg').click(button='right')
+    popup=p.get_by_role('group',name='Dateiaktionen')
+    popup.get_by_text('Ausschneiden').wait_for()
+    p.screenshot(path=out/'kontext.png')
+    p.keyboard.press('Escape')
+    popup.wait_for(state='hidden')
+    entry('Küste.jpg').drag_to(entry('Urlaub'))
+    dragdialog=p.get_by_role('dialog')
+    assert dragdialog.get_by_label('Zielordner').input_value()=='1'
+    dragdialog.get_by_text('Urlaub',exact=True).first.wait_for(state='attached')
+    click('Schließen')
+    entry('Küste.jpg').drag_to(entry('Dokumente'))
+    assert dragdialog.get_by_label('Zielordner').input_value()=='2'
+    click('Schließen')
+    p.get_by_label('Dateien suchen').fill('Küste')
+    p.keyboard.press('Control+a')
+    assert not p.locator('.row.checked').count()
+    p.get_by_label('Dateien suchen').fill('')
     click('Kacheln')
     capture('kacheln')
     click('Liste')
@@ -106,10 +138,12 @@ with sync_playwright() as pw:
     p.get_by_role('button',name='Ausschneiden',exact=True).wait_for(state='detached')
     p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_label('Küste.jpg auswählen').check()
-    click('Ausschneiden')
+    p.keyboard.press('Control+x')
+    entry('Einfügen (1)').wait_for()
     click('Dokumente')
+    p.locator('.entry:enabled').first.wait_for()
     with p.expect_response('**/storage/transfers'):
-        click('Einfügen (1)')
+        p.keyboard.press('Control+v')
     p.get_by_role('button',name='Einfügen (1)',exact=True).wait_for(state='detached')
     p.locator('aside').get_by_role('button',name='Fotos',exact=True).click()
     assert actions.count('move')==2,actions
@@ -127,7 +161,7 @@ with sync_playwright() as pw:
     assert 'transfer' in actions
     p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_label('Küste.jpg auswählen').check()
-    click('Kopieren')
+    p.keyboard.press('Meta+c')
     click('Urlaub')
     click('Einfügen (1)')
     assert p.get_by_label('Bei gleichem Namen').count()==0 or p.get_by_label('Bei gleichem Namen').input_value()=='keep'

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import {onMount,untrack} from 'svelte';
+  import {dragType,dropTarget,type FileDrag} from './fileDrag';
+  import {onMount,untrack,tick} from 'svelte';
   import {api,ApiError} from './api';
   import {activity} from './activity.svelte';
   import {jobDone} from './api';
   type Clip={source:string;path:string;directory:boolean};
-  let {id,name,shares,onunauthorized,clip=$bindable([]),cut=$bindable(false)}:{clip:Clip[];cut:boolean;shares:{id:string;name:string}[];id:string;name:string;onunauthorized:()=>void}=$props();
+  let {id,name,shares,drag,revision,active=true,activate=()=>{},onunauthorized,clip=$bindable([]),cut=$bindable(false)}:{drag:FileDrag;revision:number;active?:boolean;activate?:()=>void;clip:Clip[];cut:boolean;shares:{id:string;name:string}[];id:string;name:string;onunauthorized:()=>void}=$props();
   type Entry={name:string;size:number;directory:boolean;modified:string;mode:string};
   let cwd=$state(''),entries=$state<Entry[]>([]),busy=$state(false),problem=$state(''),query=$state(''),tiles=$state(false),bin=$state(false);
   let picked=$state<string[]>([]),upload=$state<HTMLInputElement>(),progress=$state('');
@@ -16,17 +17,24 @@
     pending.push(row.id);
     void activity.refresh();
   };
+  let last='',refreshID=0;
+  const completed=$derived(activity.list.filter(j=>j.kind.startsWith('files.')&&jobDone(j)).map(j=>j.id).join(','));
   $effect(()=>{
+    const marker=revision+'|'+completed;
     const finished=pending.map(n=>activity.jobs[n]).filter(j=>j&&jobDone(j));
-    if(!finished.length||busy||editing)return;
+    if(busy||editing||menu)return;
+    if(!last){last=marker;return}
+    if(last===marker&&!finished.length)return;
+    last=marker;
+    const seq=++refreshID;
     untrack(()=>{
       pending=pending.filter(n=>!finished.some(j=>j.id===n));
       const failed=finished.find(j=>j.state==='failed');
       if(failed)problem=failed.error||'Dateiaktion fehlgeschlagen.';
       const folder=cwd,trash=bin;
       void call<Entry[]>(trash?'bin':'list',{path:folder}).then(rows=>{
-        if(cwd===folder&&bin===trash&&!busy){entries=rows;picked=picked.filter(n=>rows.some(r=>r.name===n))}
-      }).catch(()=>{});
+        if(seq===refreshID&&cwd===folder&&bin===trash&&!busy){entries=rows;picked=picked.filter(n=>rows.some(r=>r.name===n))}
+      }).catch(()=>{if(seq===refreshID)problem='Ordner konnte nicht aktualisiert werden.'});
     });
   });
   let request=0;
@@ -55,6 +63,7 @@
     try{await fn()}catch(e){if(e instanceof ApiError&&e.status===401)onunauthorized();problem=e instanceof Error?e.message:'Anfrage fehlgeschlagen.'}finally{busy=false;progress=''}
   }
   async function load(p=cwd,b=bin){
+    refreshID++;anchor='';
     entries=await call<Entry[]>(b?'bin':'list',{path:p});
     cwd=p;bin=b;picked=[];query='';
   }
@@ -64,13 +73,14 @@
     favorites=favorites.includes(cwd)?favorites.filter(p=>p!==cwd):[...favorites,cwd];
     try{localStorage.setItem('nx-fav-'+id,JSON.stringify(favorites))}catch{}
   }
-  function ask(action:string){
+  function ask(action:string,destination?:string,dir=''){
     menu='';op=action;value=action==='move'?picked[0]:action==='restore'?display(picked[0]):'';
     if(action==='restore'||action==='move')conflict='keep';
     if(action==='transfer'||action==='relocate'){
-      conflict='keep';fileConflict='ask';value=picked[0];void browse(shares.find(f=>f.id!==id)?.id??id,'')
+      conflict='keep';fileConflict='ask';value=picked[0];void browse(destination??shares.find(f=>f.id!==id)?.id??id,dir)
     }
-    editing=true;dialog?.showModal()
+    editing=true;dialog?.showModal();
+    if(action==='move')void tick().then(()=>{const input=dialog?.querySelector('input');input?.focus();input?.select()})
   }
   function stash(move:boolean){cut=move;clip=selection();conflict='keep';fileConflict='ask';menu=''}
   const choosing=$derived(op==='transfer'||op==='relocate');
@@ -94,6 +104,61 @@
       clip=clip.slice(1);
     }
     cut=false;conflict='keep'
+  }
+  let anchor='',popup=$state<HTMLElement>(),left=$state(0),top=$state(0);
+  function selectEntry(e:MouseEvent,f:Entry,check=false){
+    menu='';
+    const add=e.ctrlKey||e.metaKey;
+    const a=visible.findIndex(x=>x.name===anchor),b=visible.indexOf(f);
+    if(e.shiftKey&&a>=0&&b>=0){
+      const range=visible.slice(Math.min(a,b),Math.max(a,b)+1).map(x=>x.name);
+      picked=add?[...new Set([...picked,...range])]:range;
+      return;
+    }
+    anchor=f.name;
+    if(add||check)picked=picked.includes(f.name)?picked.filter(n=>n!==f.name):[...picked,f.name];
+    else if(!bin&&f.directory)go(path(f.name));
+    else picked=[f.name];
+  }
+  function keys(e:KeyboardEvent){
+    if(!active||busy||editing||e.defaultPrevented||e.altKey||document.querySelector('dialog[open]'))return;
+    if(e.target instanceof HTMLElement&&e.target.closest('input:not([type=checkbox]),textarea,select,[contenteditable=true]'))return;
+    const k=e.key.toLowerCase();
+    if(k==='escape'){if(menu)menu='';else picked=[];return}
+    if(bin)return;
+    if(e.key==='F2'&&picked.length===1){e.preventDefault();ask('move');return}
+    if(!(e.ctrlKey||e.metaKey)||e.shiftKey)return;
+    if(k==='a'){e.preventDefault();picked=visible.map(f=>f.name);anchor=picked[0]??''}
+    if((k==='c'||k==='x')&&picked.length&&!window.getSelection()?.toString()){e.preventDefault();stash(k==='x')}
+    if(k==='v'&&clip.length){e.preventDefault();void run(paste)}
+  }
+  async function context(e:MouseEvent,f:Entry){
+    e.preventDefault();
+    if(busy)return;
+    activate();
+    if(!picked.includes(f.name))picked=[f.name];
+    anchor=f.name;menu=f.name;
+    const rect=(e.currentTarget as HTMLElement).getBoundingClientRect();
+    left=e.clientX||rect.left;top=e.clientY||rect.bottom;
+    await tick();
+    if(popup){
+      left=Math.max(8,Math.min(left,innerWidth-popup.offsetWidth-10));
+      top=Math.max(8,Math.min(top,innerHeight-popup.offsetHeight-10));
+      popup.querySelector('button')?.focus({preventScroll:true});
+    }
+  }
+  function startDrag(e:DragEvent,f:Entry){
+    if(bin||busy||!e.dataTransfer){e.preventDefault();return}
+    menu='';
+    if(!picked.includes(f.name))picked=[f.name];
+    const names=[...picked];
+    e.dataTransfer.effectAllowed='copyMove';
+    e.dataTransfer.setData(dragType,'internal');
+    drag.offer=(to,dir,moving)=>{
+      if(busy||bin||editing)return;
+      picked=names;
+      ask(moving?'relocate':'transfer',to,dir);
+    };
   }
   function token(){return Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')}
   async function put(file:File){
@@ -171,12 +236,13 @@
     </label>
   {/if}
 {/snippet}
-<section class="panel panelbody" aria-label="Dateimanager" ondragover={e=>e.preventDefault()} ondrop={e=>{e.preventDefault();send(Array.from(e.dataTransfer?.files??[]))}}>
+<svelte:window onkeydown={keys} onpointerdown={e=>{if(menu&&!popup?.contains(e.target as Node))menu=''}} onresize={()=>menu=''} ondragend={()=>drag.offer=undefined}/>
+<section use:dropTarget={()=>({drag,id,dir:cwd,disabled:busy||bin})} class="panel panelbody" aria-label="Dateimanager" ondragover={e=>e.preventDefault()} ondrop={e=>{e.preventDefault();send(Array.from(e.dataTransfer?.files??[]))}}>
   <div class="line">
     <div class="actions">
-      <button class="crumb" disabled={busy} onclick={()=>go('')}>{name}</button>
+      <button class="crumb" use:dropTarget={()=>({drag,id,dir:'',disabled:busy})} disabled={busy} onclick={()=>go('')}>{name}</button>
       {#each cwd.split('/').filter(Boolean) as part,i}
-        <span class="muted">/</span><button class="crumb" disabled={busy} onclick={()=>go(cwd.split('/').slice(0,i+1).join('/'))}>{part}</button>
+        <span class="muted">/</span><button class="crumb" use:dropTarget={()=>({drag,id,dir:cwd.split('/').slice(0,i+1).join('/'),disabled:busy})} disabled={busy} onclick={()=>go(cwd.split('/').slice(0,i+1).join('/'))}>{part}</button>
       {/each}
       {#if bin}<b> / Papierkorb</b>{:else if cwd}<button class="btn" aria-label="Favorit" aria-pressed={favorites.includes(cwd)} onclick={favorite}>{favorites.includes(cwd)?'★':'☆'}</button>{/if}
     </div>
@@ -199,7 +265,7 @@
         {/if}
       </div>
     {/if}
-    <input class="input search" type="search" aria-label="Dateien suchen" placeholder="Hier suchen" bind:value={query}/>
+    <input class="input search" type="search" aria-label="Dateien suchen" placeholder="Hier suchen" bind:value={query} oninput={()=>{picked=[];anchor=''}}/>
   </div>
   {#if problem}<p role="alert">{problem}</p>{/if}
   {#if busy}<p role="status">{progress||'Lädt …'}</p>{/if}
@@ -225,9 +291,11 @@
   <div class="entries" class:tiles>
     {#each visible as f (f.name)}
       <div class="row" class:checked={picked.includes(f.name)}>
-        <input type="checkbox" disabled={busy} aria-label={display(f.name)+' auswählen'} value={f.name} bind:group={picked}/>
-        <button class="entry" disabled={busy} oncontextmenu={e=>{e.preventDefault();picked=[f.name];menu=f.name}}
-          onclick={()=>{if(!bin&&f.directory)go(path(f.name));else{picked=[f.name];menu=''}}}>
+        <input type="checkbox" disabled={busy} aria-label={display(f.name)+' auswählen'} checked={picked.includes(f.name)} onclick={e=>selectEntry(e,f,true)}/>
+        <button class="entry" class:cut={cut&&clip.some(x=>x.source===id&&x.path===path(f.name))} disabled={busy}
+          use:dropTarget={()=>({drag,id,dir:path(f.name),disabled:busy||bin||!f.directory})}
+          draggable={!bin&&!busy} ondragstart={e=>startDrag(e,f)} oncontextmenu={e=>context(e,f)}
+          onclick={e=>selectEntry(e,f)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
             {#if f.directory}<path d="M3 5h7l2 3h9v12H3z" fill="var(--nx-soft)"/>{:else}<path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5"/>{/if}
           </svg>
@@ -235,13 +303,28 @@
         </button>
         <small>{f.directory?'Ordner':size(f.size)}</small>
         <small>{new Date(f.modified).toLocaleDateString('de-DE')}</small>
-        <button class="more" aria-label={'Aktionen für '+display(f.name)} onclick={()=>{picked=[f.name];menu=menu===f.name?'':f.name}}>•••</button>
-        {#if menu===f.name&&!bin}<div class="actions context"><button class="btn" onclick={()=>ask('move')}>Umbenennen</button><button class="btn" onclick={()=>stash(false)}>Kopieren</button><button class="btn" onclick={()=>ask('trash')}>In den Papierkorb</button></div>{/if}
+        <button class="more" disabled={busy} aria-label={'Aktionen für '+display(f.name)} onclick={e=>context(e,f)}>•••</button>
       </div>
     {:else}{#if !busy}<p class="muted">{query?'Keine Treffer':bin?'Papierkorb leer':'Leerer Ordner'}</p>{/if}{/each}
   </div>
   <small>{visible.length} Einträge</small>
 </section>
+{#if menu}
+  <div class="popup" role="group" aria-label="Dateiaktionen" bind:this={popup} style:left={left+'px'} style:top={top+'px'}>
+    <small>{picked.length===1?display(menu):picked.length+' ausgewählt'}</small>
+    {#if bin}
+      {#if picked.length===1}<button onclick={()=>ask('restore')}>Wiederherstellen</button>{/if}
+    {:else}
+      <button onclick={()=>stash(false)}>Kopieren <kbd>Ctrl C</kbd></button>
+      <button onclick={()=>stash(true)}>Ausschneiden <kbd>Ctrl X</kbd></button>
+      <button onclick={()=>ask('transfer')}>Kopieren nach …</button>
+      <button onclick={()=>ask('relocate')}>Verschieben nach …</button>
+      {#if picked.length===1}<button onclick={()=>ask('move')}>Umbenennen <kbd>F2</kbd></button>
+        <button onclick={()=>ask('details')}>Eigenschaften</button>{/if}
+      <button class="danger" onclick={()=>ask('trash')}>In den Papierkorb</button>
+    {/if}
+  </div>
+{/if}
 <dialog bind:this={dialog} onclose={()=>editing=false}>
   <form onsubmit={e=>{e.preventDefault();apply()}}>
     <h2>{titles[op]}</h2>
@@ -278,8 +361,14 @@
   svg{width:24px;height:24px;flex:none}
   .search{max-width:210px}
   .row{display:grid;grid-template-columns:20px minmax(0,1fr) 80px 90px 36px;align-items:center;gap:8px;border-top:1px solid var(--nx-line);padding:10px 4px}
-  .row:hover,.checked,.selected,.context{background:var(--nx-soft);border-radius:8px}
-  .context{grid-column:1/-1}
+  .row:hover,.checked,.selected{background:var(--nx-soft);border-radius:8px}
+  .cut{opacity:.55}
+  .popup{position:fixed;z-index:1000;display:grid;padding:6px;max-height:calc(100dvh - 20px);overflow:auto;width:min(242px,92vw);border:1px solid var(--nx-line);border-radius:12px;background:var(--nx-panel);box-shadow:0 12px 32px #10203028}
+  .popup small{padding:9px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid var(--nx-line)}
+  .popup button{display:flex;justify-content:space-between;border:0;border-radius:7px;background:transparent;color:inherit;padding:9px 10px;text-align:left;cursor:pointer;font:inherit}
+  .popup button:hover,.popup button:focus-visible{background:var(--nx-soft)}
+  .popup .danger{color:var(--nx-red)}
+  kbd{color:var(--nx-muted);font:inherit;font-size:.85em}
   .selected{padding:10px}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
   .tiles .row{border:1px solid var(--nx-line);border-radius:10px;grid-template-columns:20px 1fr 36px;grid-template-rows:auto auto auto;padding:10px}
