@@ -42,6 +42,10 @@ func main() {
 			err = pool.Boot(ctx)
 		case "shutdown":
 			err = pool.Shutdown(ctx)
+		case "nfs":
+			err = pool.NFSReady(ctx)
+		case "nfs-listen":
+			err = pool.NFSListening(ctx)
 		case "smb":
 			err = pool.SMBReady(ctx)
 		case "containers":

@@ -86,6 +86,13 @@ func share(ctx context.Context, c Change, d Dataset, call command) (any, error) 
 	if !number.MatchString(d.ID) {
 		return nil, invalid
 	}
+	nfsState, err := readNAS()
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := nfsState.NFS.Rules[d.ID]; ok && (c.Op == "unshare" || d.Folder == nil || c.Folder.Name != d.Folder.Name) {
+		return nil, errors.New("Zuerst die NFS-Freigabe entfernen.")
+	}
 	file := "folder-" + d.ID
 	if c.Op == "unshare" {
 		if d.Folder == nil {

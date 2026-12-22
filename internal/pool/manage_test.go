@@ -63,7 +63,7 @@ func TestChanges(t *testing.T) {
 		t.Fatal(items, e)
 	}
 	c := Change{Name: "archiv", GUID: "42", Dataset: "archiv", DatasetID: "123", Compression: "lz4", Limit: 1024, Child: "Fotos"}
-	for op, want := range map[string]string{"settings": "set quota=1024 compression=lz4 archiv", "snapshot": "snapshot archiv@Fotos", "dataset": "create -u -o mountpoint=legacy -o quota=1024 -o compression=lz4 archiv/Fotos"} {
+	for op, want := range map[string]string{"settings": "set quota=1024 compression=lz4 archiv", "snapshot": "snapshot archiv@Fotos", "dataset": "create -u -o mountpoint=legacy -o acltype=posix -o quota=1024 -o compression=lz4 archiv/Fotos"} {
 		c.Op = op
 		c.Confirm = op + " archiv"
 		if !ValidAction(c) {

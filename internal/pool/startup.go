@@ -32,6 +32,7 @@ type Link struct {
 	ID         string   `json:"id"`
 	Dataset    string   `json:"dataset"`
 	Name       string   `json:"name"`
+	NFS        bool     `json:"nfs"`
 	SMB        bool     `json:"smb"`
 	Docker     bool     `json:"docker"`
 	Mounted    bool     `json:"mounted"`
@@ -148,6 +149,7 @@ func links(r Registration, ds []Dataset) ([]Link, error) {
 			continue
 		}
 		link := Link{ID: f.ID, Name: f.Name, Dataset: f.Dataset, Docker: f.Docker, SMB: n.Rules[f.ID].SMB}
+		_, link.NFS = n.NFS.Rules[f.ID]
 		for _, d := range ds {
 			if d.ID == f.ID && d.Name == f.Dataset && d.Mounted && mounted(d.Name, f.Path) {
 				link.Mounted = true

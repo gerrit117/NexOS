@@ -8,7 +8,7 @@ out=Path('docs/screenshots/files')
 out.mkdir(parents=True,exist_ok=True)
 me=dict(id=1,username='Anna',isAdmin=True,permissions=[])
 api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[],'/notifications/summary':{}}
-info=dict(users={u:dict(name=u,groups=['Familie'.lower()],disabled=False) for u in ['anna','max']},groups=['familie','studio'],shares=[dict(id=str(i+1),name=n,path='/srv/nexos-volumes/'+str(i+1),description='Gemeinsame Aufnahmen') for i,n in enumerate(['Fotos','Dokumente','Filme','Sicherung'])],rules={'1':dict(smb=True,rights={'g:familie':'ro','u:anna':'rw'})},network=dict(enabled=False,auto=False,server='NEXOS',workgroup='WORKGROUP'),active=False,available=True,effective={'1':dict(anna='rw',max='ro')})
+info=dict(timeMachineAvailable=True,nfsAvailable=True,nfsActive=False,nfs=dict(enabled=False,auto=False,rules={}),users={u:dict(name=u,groups=['Familie'.lower()],disabled=False) for u in ['anna','max']},groups=['familie','studio'],shares=[dict(id=str(i+1),name=n,path='/srv/nexos-volumes/'+str(i+1),description='Gemeinsame Aufnahmen') for i,n in enumerate(['Fotos','Dokumente','Filme','Sicherung'])],rules={'1':dict(smb=True,rights={'g:familie':'ro','u:anna':'rw'})},network=dict(enabled=False,auto=False,server='NEXOS',workgroup='WORKGROUP'),active=False,available=True,effective={'1':dict(anna='rw',max='ro')})
 entries=[dict(name=n,directory=i<3,modified='2026-12-20T13:00:00Z',size=i*451981,mode='-rw-------') for i,n in enumerate(['Urlaub','Familie','Rohdaten','Bergsee.jpg','Küste.jpg','Projektplan.pdf','Notizen.txt'])]
 actions=[]
 retention={}
@@ -56,6 +56,12 @@ def answer(route):
         q=route.request.post_data_json
         op=q['op']
         actions.append(op)
+        if op=='connections':
+            session=dict(user='nx_anna',device='MacBook',address='192.168.1.25',share='Fotos',protocol='SMB3_11',since='2026-12-22T13:03:00+01:00')
+            return route.fulfill(json=dict(active=True,sessions=[session],files=[dict(**session,path='Urlaub/Bergsee.jpg',write=False)]))
+        if op=='nfsPolicy':
+            assert q['enabled'] and q['nfs']==dict(clients=['192.168.1.25','192.168.2.0/24'],write=False)
+            info['nfs']['rules'][q['id']]=q['nfs']
         if op=='info':return route.fulfill(json=info)
         if op=='list':return route.fulfill(json=entries if not q['path'] else [])
         if op=='retention':return route.fulfill(json=dict(days=retention.get(q['id'],0)))
@@ -66,7 +72,7 @@ def answer(route):
         if op=='mkdir':
             assert q['queue']
             return route.fulfill(status=202,json=dict(id=80))
-        if op=='policy':assert q['policy']['rights']['u:max']=='deny'
+        if op=='policy':assert q['policy']['timeMachine'] and q['policy']['rights']['u:max']=='deny'
         if op=='upload':assert q['data']=='YWJj' and q['final']
         return route.fulfill(json=True)
     if path.startswith('/api/v1/'):return route.fulfill(json=api.get(path[7:],{}))
@@ -227,6 +233,11 @@ with sync_playwright() as pw:
     p.locator('input[type=file]').set_input_files(dict(name='test.txt',mimeType='text/plain',buffer=b'abc'))
     p.get_by_text('Leerer Ordner').wait_for()
     click('Freigaben')
+    p.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.copied=t}})")
+    for name,value in [('Windows',r'\\nexos.test\Fotos'),('macOS','smb://nexos.test/Fotos'),('Linux','//nexos.test/Fotos')]:
+        click(name+'-Pfad kopieren')
+        assert p.evaluate('window.copied')==value
+    p.get_by_label('Time Machine').check()
     capture('rechte')
     p.get_by_label('nx_max',exact=False).select_option('deny')
     click('Rechte speichern')
@@ -235,6 +246,18 @@ with sync_playwright() as pw:
     capture('konten')
     click('SMB')
     capture('smb')
+    click('NFS')
+    p.get_by_label('Erlaubte Rechner').fill('192.168.1.25\n192.168.2.0/24')
+    click('NFS-Regel speichern')
+    click('NFS-Pfad kopieren')
+    assert p.evaluate('window.copied')=='nexos.test:/Fotos'
+    capture('nfs')
+    info['active']=True
+    click('Aktualisieren')
+    p.get_by_text('SMB aktiv',exact=True).wait_for()
+    click('Verbindungen')
+    p.get_by_text('Fotos/Urlaub/Bergsee.jpg').wait_for()
+    capture('verbindungen')
     assert all(op in actions for op in ['upload','mkdir','policy']) and actions.count('transfer')==2,actions
     p.goto('http://nexos.test/#/overview')
     card=p.get_by_role('region',name='Aktive Aufträge')

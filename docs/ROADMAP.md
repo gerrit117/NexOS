@@ -9,6 +9,8 @@ Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und
 
 Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
 
+[nas15](adr/0021-netzwerkfreigaben.md) ergänzt SMB-Verbindungen, Netzwerkpfade, Time-Machine-Vorbereitung und NFSv4 mit optionalem Ganesha-Dienst.
+
 [nas11](adr/0018-verschieben.md) erweitert die pausierbaren Kopien um Verschieben zwischen Freigaben. Der Praxistest zwischen zwei ZFS-Datasets ist bestanden. [nas12](adr/0019-ordner-zusammenfuehren.md) ergänzt das Zusammenführen von Ordnern und Konfliktregeln je Datei. [nas13 und nas14](adr/0020-dateimanager.md) ergänzen die Tastaturbedienung, zwei Fenster, gruppierte Aufträge und die optionale Papierkorbfrist.
 
 1. NAS in Phase 4 in dieser Reihenfolge ausbauen. Zuerst lesende Speicherübersicht und Datenträger, dann Pools und Dateisysteme, gemeinsame Ordner, Benutzer und Gruppen mit Dateirechten, SMB und schließlich den nativen Dateimanager.
@@ -20,7 +22,7 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 [Spielebibliothek, Archiv und native Dienste](ERWEITERUNGEN.md) ergänzt die Phasen um konkrete Aufgaben und Abnahmeszenarien. Gemeinsame Funktionen gehören in NexOS. Spezialisierte Funktionen sollen einzeln installierbare, abschaltbare NexOS-Pakete mit gemeinsamer Bedienung sein. Die Wahl der Software wird pro Dienst geprüft. Ein zusätzlicher Container ist für Standardaufgaben möglichst zu vermeiden.
 
-- Phase 4 berücksichtigt zuerst Startabhängigkeiten und Offline-Zustände. Nach den laufenden NAS-Aufgaben folgen Dateikatalog, Archivprüfung und NFS. FTP bleibt geräteabhängig.
+- Phase 4 berücksichtigt zuerst Startabhängigkeiten und Offline-Zustände. Nach den laufenden NAS-Aufgaben folgen Dateikatalog, Archivprüfung und NFS-Ausbau. FTP bleibt geräteabhängig.
 - Phase 5 führt native Erweiterungen im Katalog. Phase 5b integriert Proxy und Zertifikate direkt in NexOS. Ein Nginx-Proxy-Manager-Container ist keine Voraussetzung.
 - Phase 7 ergänzt die Spielebibliothek mit Geräteprofilen, getrennter Spielstandverwaltung und Offline-Auswahl. Die neuen Spezialmodule verschieben die ISO-Abnahme nicht.
 

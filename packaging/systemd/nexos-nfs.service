@@ -1,0 +1,19 @@
+[Unit]
+Description=NexOS NFSv4
+After=network.target local-fs.target nexos-restore.service
+ConditionFileIsExecutable=/usr/bin/ganesha.nfsd
+
+[Service]
+Type=exec
+RuntimeDirectory=nexos-nfs
+ExecStartPre=/usr/bin/nexos-broker --storage-task=nfs
+ExecStart=/usr/bin/ganesha.nfsd -F -x -L STDERR -f /var/lib/nexos-storage/ganesha.conf -p /run/nexos-nfs/ganesha.pid
+ExecStartPost=/usr/bin/nexos-broker --storage-task=nfs-listen
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

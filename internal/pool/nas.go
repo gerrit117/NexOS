@@ -20,8 +20,9 @@ type Account struct {
 	Disabled bool     `json:"disabled"`
 }
 type Policy struct {
-	SMB    bool              `json:"smb"`
-	Rights map[string]string `json:"rights"`
+	TimeMachine bool              `json:"timeMachine,omitempty"`
+	SMB         bool              `json:"smb"`
+	Rights      map[string]string `json:"rights"`
 }
 type Network struct {
 	Enabled   bool   `json:"enabled"`
@@ -30,12 +31,16 @@ type Network struct {
 	Workgroup string `json:"workgroup"`
 }
 type NAS struct {
+	NFS     NFSConfig          `json:"nfs"`
 	Users   map[string]Account `json:"users"`
 	Groups  []string           `json:"groups"`
 	Rules   map[string]Policy  `json:"rules"`
 	Network Network            `json:"network"`
 }
 type Info struct {
+	TimeMachineAvailable bool `json:"timeMachineAvailable"`
+	NFSAvailable         bool `json:"nfsAvailable"`
+	NFSActive            bool `json:"nfsActive"`
 	NAS
 	Shares    []Folder                     `json:"shares"`
 	Active    bool                         `json:"active"`
@@ -43,21 +48,24 @@ type Info struct {
 	Effective map[string]map[string]string `json:"effective"`
 }
 type FileRequest struct {
-	Days     *int    `json:"days,omitempty"`
-	Conflict string  `json:"conflict,omitempty"`
-	Queue    bool    `json:"queue,omitempty"`
-	Token    string  `json:"token"`
-	Final    bool    `json:"final"`
-	Op       string  `json:"op"`
-	ID       string  `json:"id"`
-	Account  Account `json:"account"`
-	Password string  `json:"password"`
-	Policy   Policy  `json:"policy"`
-	Network  Network `json:"network"`
-	Path     string  `json:"path"`
-	To       string  `json:"to"`
-	Data     []byte  `json:"data"`
-	Offset   int64   `json:"offset"`
+	NFS      *NFSRule `json:"nfs,omitempty"`
+	Enabled  *bool    `json:"enabled,omitempty"`
+	Auto     bool     `json:"auto,omitempty"`
+	Days     *int     `json:"days,omitempty"`
+	Conflict string   `json:"conflict,omitempty"`
+	Queue    bool     `json:"queue,omitempty"`
+	Token    string   `json:"token"`
+	Final    bool     `json:"final"`
+	Op       string   `json:"op"`
+	ID       string   `json:"id"`
+	Account  Account  `json:"account"`
+	Password string   `json:"password"`
+	Policy   Policy   `json:"policy"`
+	Network  Network  `json:"network"`
+	Path     string   `json:"path"`
+	To       string   `json:"to"`
+	Data     []byte   `json:"data"`
+	Offset   int64    `json:"offset"`
 }
 
 var login = regexp.MustCompile("^[a-z][a-z0-9_]{1,23}$")
@@ -191,6 +199,17 @@ func account(ctx context.Context, n *NAS, q FileRequest) error {
 	return nil
 }
 func checkPolicy(n NAS, p Policy) bool {
+	if p.TimeMachine {
+		writable := false
+		for _, u := range n.Users {
+			if effective(u, p) == "rw" {
+				writable = true
+			}
+		}
+		if !p.SMB || !writable {
+			return false
+		}
+	}
 	for key, right := range p.Rights {
 		if right != "deny" && right != "ro" && right != "rw" {
 			return false
@@ -235,6 +254,12 @@ wide links = no
 guest ok = no
 veto files = /.nexos-trash/.zfs/.nx-upload-*/
 `, s.Server, s.Workgroup, stateDir, stateDir, stateDir, stateDir, stateDir, stateDir)
+	for _, f := range list {
+		if p := n.Rules[f.ID]; p.SMB && p.TimeMachine {
+			fmt.Fprintln(&b, "vfs objects = fruit streams_xattr")
+			break
+		}
+	}
 	names := map[string]bool{"global": true, "homes": true, "printers": true, "ipc": true}
 	for _, f := range list {
 		p := n.Rules[f.ID]
@@ -266,6 +291,9 @@ veto files = /.nexos-trash/.zfs/.nx-upload-*/
 		sort.Strings(writable)
 		fmt.Fprintf(&b, "\n[%s]\npath = %s\nvalid users = %s\nread only = yes\nforce user = nexos-files\ncreate mask = 0600\ndirectory mask = 0700\n", f.Name, f.Path, strings.Join(valid, " "))
 		if len(writable) > 0 {
+			if p.TimeMachine {
+				fmt.Fprintln(&b, "fruit:time machine = yes")
+			}
 			fmt.Fprintln(&b, "write list =", strings.Join(writable, " "))
 		}
 	}
@@ -292,6 +320,9 @@ func smbUnit(ctx context.Context, action string) error {
 }
 func Files(ctx context.Context, q FileRequest) (any, error) {
 	defer clear(q.Data)
+	if q.Op == "connections" {
+		return smbConnections(ctx)
+	}
 	done, e := exclusive()
 	if e != nil {
 		return nil, e
@@ -323,10 +354,15 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 			return nil, e
 		}
 		return map[string]int{"days": plan.Days}, nil
+	case "nfsPolicy", "nfsNetwork":
+		return configureNFS(ctx, n, list, q)
 	case "info":
 		i := Info{NAS: n, Shares: list, Effective: map[string]map[string]string{}, Active: smbUnit(ctx, "is-active") == nil}
 		_, e := os.Stat("/usr/sbin/smbd")
 		i.Available = e == nil
+		i.TimeMachineAvailable = timeMachineAvailable()
+		i.NFSAvailable = nfsAvailable()
+		i.NFSActive = nfsUnit(ctx, "is-active") == nil
 		for _, f := range list {
 			i.Effective[f.ID] = map[string]string{}
 			for k, u := range n.Users {
@@ -342,6 +378,9 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 			return nil, e
 		}
 	case "policy":
+		if q.Policy.TimeMachine && (!timeMachineAvailable() || !checkPolicy(n, q.Policy)) {
+			return nil, errors.New("Time Machine benötigt die Samba-Module und ein Dateikonto mit Schreibzugriff.")
+		}
 		if _, e = SharePath(q.ID, false); e != nil || !checkPolicy(n, q.Policy) {
 			return nil, invalid
 		}

@@ -46,7 +46,7 @@
       {#if d.folder}
         <div class="folder"><strong>{d.folder.icon} · {d.folder.name}</strong> {d.folder.description}
           <code>{d.folder.path}</code>
-          <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'} · SMB aus{d.folder.docker?' · Für Docker freigegeben':''}</small>
+          <small>{d.mounted?'Lokal eingebunden':'Derzeit ausgehängt'}{d.folder.docker?' · Für Docker freigegeben':''}</small>
         </div>
       {/if}
       {#if d.snapshots?.length}<details><summary>Snapshots ({d.snapshots.length}) · {size(d.snapshotBytes??0)}</summary>{#each d.snapshots as snap}<div>{snap}</div>{/each}</details>{/if}

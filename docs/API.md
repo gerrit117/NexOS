@@ -294,6 +294,16 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Netzwerkfreigaben ab nas15
+
+`POST /api/v1/storage/files` erfordert HTTPS und Administratorrechte.
+
+- `{"op":"connections"}` liefert den SMB-Status mit active, sessions und files. Die Zuordnung kann bei mehrdeutigen Sitzungen leer bleiben.
+- `info` enthält zusätzlich timeMachineAvailable, nfsAvailable, nfsActive und nfs mit enabled, auto und rules nach Dataset-ID. rules kann vor der ersten Einrichtung null sein.
+- `policy` akzeptiert in policy zusätzlich timeMachine. Das Feld erfordert smb und effektiven Schreibzugriff.
+- `{"op":"nfsPolicy","id":"123","enabled":true,"nfs":{"clients":["192.168.1.25"],"write":false}}` speichert eine Regel. Der Broker vergibt die Export-ID. enabled false entfernt die Regel. Die letzte Entfernung schaltet den Dienst aus.
+- `{"op":"nfsNetwork","enabled":true,"auto":false}` steuert den Dienst. [Voraussetzungen und Rechte](adr/0021-netzwerkfreigaben.md).
+
 ### Übertragungen und Papierkorb ab nas14
 
 Für `POST /api/v1/storage/transfers` ist `batch` eine optionale gemeinsame Kennung aus 36 kleinen Hexadezimalzeichen oder Bindestrichen. Sie dient nur der Gruppierung aktiver Aufträge.

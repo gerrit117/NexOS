@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~nas14
+VERSION ?= 0.2.2~nas15
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~dockerui13
 DOCKER_MIN_BROKER := 0.2.2~dockerui13
@@ -73,6 +73,7 @@ deb: test bin
 	install -D -m 0644 packaging/systemd/nexos-maintain.timer $(BROKER)/usr/lib/systemd/system/nexos-maintain.timer
 	install -D -m 0644 packaging/systemd/nexos-resume.service $(BROKER)/usr/lib/systemd/system/nexos-resume.service
 	install -D -m 0644 packaging/systemd/nexos-resume.timer $(BROKER)/usr/lib/systemd/system/nexos-resume.timer
+	install -D -m 0644 packaging/systemd/nexos-nfs.service $(BROKER)/usr/lib/systemd/system/nexos-nfs.service
 	install -D -m 0644 packaging/systemd/nexos-smb.service $(BROKER)/usr/lib/systemd/system/nexos-smb.service
 	install -D -m 0644 packaging/systemd/nexos-manage.socket $(BROKER)/usr/lib/systemd/system/nexos-manage.socket
 	install -D -m 0644 packaging/systemd/nexos-manage.service $(BROKER)/usr/lib/systemd/system/nexos-manage.service
@@ -88,7 +89,7 @@ deb: test bin
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
 		"Depends: nexos-web (>= $(SPLIT)), systemd, smartmontools (>= 7.3), cryptsetup-bin, dmsetup" \
-		"Suggests: samba, samba-common-bin" \
+		"Suggests: samba, samba-common-bin, nfs-ganesha-vfs" \
 		"Replaces: nexos-web (<< $(SPLIT))" \
 		"Breaks: nexos-web (<< $(SPLIT))" \
 		"Section: admin" \

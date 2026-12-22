@@ -4,7 +4,7 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
-### Stand nas14 und nächste Schritte
+### Stand nas15 und nächste Schritte
 
 Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Nach dem einmaligen Reset der VM wurden automatische und manuelle ZFS-Entsperrung und Containerstart geprüft. Ein regulärer Neustart bleibt wegen einer Blockade der QXL-Konsole beim Herunterfahren offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
@@ -46,7 +46,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 ### 1.5 · SMB und Dateidienste
 - [x] nas5 · Zentraler Schalter, Autostart-Option, Name und Arbeitsgruppe, testparm, individuelle Freigaben ohne Gastzugriff. Schreib- und Lesezugriff mit smbclient im isolierten Netzwerk geprüft.
 - [ ] Samba zentral schaltbar, Autostart, Servername und Arbeitsgruppe. Freigabe pro Ordner, Gastzugriff nur explizit. Konfiguration vor Übernahme prüfen, Zugriffe auf macOS und Windows testen.
-- [ ] Verbindungen, offene Dateien und kopierbare Netzwerkpfade anzeigen. Time Machine und NFS anschließend erweitern.
+- [x] nas15 · [SMB-Verbindungen, offene Dateien, Netzwerkpfade, Time-Machine-Option und NFSv4](adr/0021-netzwerkfreigaben.md). Isolierter Clienttest auf ZFS bestanden.
+- [ ] Time Machine mit echtem Mac und Wiederherstellung, Bonjour, Windows-Zugriff sowie NFS-Dienststart und Autostart prüfen.
 
 ### 1.6 · Nativer Dateimanager
 - [x] nas13 · Tastenkürzel, Bereichsauswahl, Rechtsklick, Ziehen auf Ordner, Pfadabschnitte und Freigaben, Aktualisierung nach Dateiaufträgen. Im Browser mit simulierten Freigaben geprüft.

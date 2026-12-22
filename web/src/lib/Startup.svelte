@@ -1,6 +1,6 @@
 <script module lang="ts">
   type Need={id:string;name:string;format:string;saved:boolean;locked:boolean};
-  type Link={id:string;dataset:string;name:string;smb:boolean;docker:boolean;mounted:boolean;containers?:string[]};
+  type Link={id:string;dataset:string;name:string;nfs?:boolean;smb:boolean;docker:boolean;mounted:boolean;containers?:string[]};
   export type Startup={guid:string;name:string;auto:boolean;state:string;problem?:string;keys?:Need[];links?:Link[]};
 </script>
 <script lang="ts">
@@ -69,7 +69,7 @@
           <div class="row key">
             <div><b>{link.name}</b> · {link.mounted?'Eingehängt':'Wartet'}<small>{link.dataset}</small></div>
             <div class="actions">
-              {#if link.smb}<span class="badge">SMB</span>{/if}
+              {#if link.nfs}<span class="badge">NFS</span>{/if}{#if link.smb}<span class="badge">SMB</span>{/if}
               {#if link.docker}<span class="badge">Docker</span>{/if}
               {#each link.containers??[] as c}<span>{c}</span>{/each}
             </div>

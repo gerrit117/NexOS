@@ -143,7 +143,7 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 			if c.Op == "folder" && !validFolder(c.Folder) {
 				return nil, invalid
 			}
-			args = []string{"create", "-u", "-o", "mountpoint=legacy", "-o", "quota=" + quota, "-o", "compression=" + c.Compression, d.Name + "/" + c.Child}
+			args = []string{"create", "-u", "-o", "mountpoint=legacy", "-o", "acltype=posix", "-o", "quota=" + quota, "-o", "compression=" + c.Compression, d.Name + "/" + c.Child}
 		}
 	case "mount":
 		p, e := attach(ctx, d, call)
