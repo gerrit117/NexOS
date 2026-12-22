@@ -140,13 +140,14 @@ export type TempSensor = { name: string; celsius: number };
 export type NetIface = { name: string; rx_rate: number; tx_rate: number; rx_total: number; tx_total: number };
 export type NetStatus = { rates_known: boolean; ifaces: NetIface[] };
 
-export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'canceled';
+export type JobState = 'paused' | 'pausing' | 'canceling' | 'queued' | 'running' | 'done' | 'failed' | 'canceled';
 
 // Job: progress 0..100; started_at/finished_at fehlen, solange nicht gesetzt (omitzero).
 export type Job = {
   id: number;
   kind: string;
   state: JobState;
+  resumable?: boolean;
   progress: number;
   message: string;
   error?: string;
@@ -157,6 +158,9 @@ export type Job = {
 };
 
 export const JOB_STATE: Record<string, { label: string; badge: string }> = {
+  paused: { label: 'Pausiert', badge: 'warn' },
+  pausing: { label: 'Pausiert gleich', badge: '' },
+  canceling: { label: 'Wird abgebrochen', badge: '' },
   queued: { label: 'Wartet', badge: '' },
   running: { label: 'Läuft', badge: 'good' },
   done: { label: 'Fertig', badge: 'good' },

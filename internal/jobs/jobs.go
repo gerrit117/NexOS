@@ -14,6 +14,7 @@ import (
 
 var (
 	// ErrUnknownKind: für diese Auftragsart ist keine Funktion angemeldet.
+	ErrCopyPaused  = errors.New("Kopie pausiert")
 	ErrUnknownKind = errors.New("unbekannte auftragsart")
 	// ErrClosed: der Runner wurde beendet und nimmt keine Aufträge mehr an.
 	ErrClosed = errors.New("auftragsverwaltung beendet")
@@ -194,6 +195,10 @@ func (r *Runner) Close() {
 	for {
 		select {
 		case t := <-r.queue:
+			if r.st.ParkCopy(context.Background(), t.id, "Unterbrochen") == nil {
+				r.emit(t.id)
+				continue
+			}
 			r.finish(t.id, store.JobFailed, "beim herunterfahren verworfen")
 		default:
 			return
@@ -266,6 +271,11 @@ func (r *Runner) run(id int64, f Func) {
 		return
 	}
 	if ctx.Err() != nil {
+		if j.Resumable {
+			_ = r.st.ParkCopy(bg, id, "Unterbrochen")
+			r.emit(id)
+			return
+		}
 		r.finishCtx(id, ctx, false, nil)
 		return
 	}
@@ -277,7 +287,7 @@ func (r *Runner) run(id int64, f Func) {
 	var lastReport time.Time
 	report := func(p int, msg string) {
 		rmu.Lock()
-		skip := p < 100 && time.Since(lastReport) < reportEvery
+		skip := !j.Resumable && p < 100 && time.Since(lastReport) < reportEvery
 		if !skip {
 			lastReport = time.Now()
 		}
@@ -290,6 +300,20 @@ func (r *Runner) run(id int64, f Func) {
 		}
 	}
 	err = safe(ctx, f, report)
+	if j.Resumable {
+		// Copy work records its final result before acknowledging the broker.
+		if err != nil {
+			msg := "Unterbrochen"
+			if errors.Is(err, ErrCopyPaused) {
+				msg = ""
+			} else if ctx.Err() == nil {
+				msg = err.Error()
+			}
+			_ = r.st.ParkCopy(bg, id, msg)
+		}
+		r.emit(id)
+		return
+	}
 	if err != nil && ctx.Err() == nil {
 		r.log.Warn("auftrag fehlgeschlagen", "id", id, "kind", j.Kind, "err", err)
 	}
@@ -320,3 +344,26 @@ func safe(ctx context.Context, f Func, report Report) (err error) {
 	}()
 	return f(ctx, report)
 }
+
+// QueueCopy keeps the original job ID on resume. A worker only owns it until
+// the next pause. The transition also prevents concurrent resume requests.
+func (r *Runner) QueueCopy(ctx context.Context, id int64, f Func) error {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return ErrClosed
+	}
+	if len(r.queue) == cap(r.queue) {
+		r.mu.Unlock()
+		return ErrQueueFull
+	}
+	if e := r.st.CopyState(ctx, id, store.JobPaused, store.JobQueued, ""); e != nil {
+		r.mu.Unlock()
+		return e
+	}
+	r.queue <- task{id, f}
+	r.mu.Unlock()
+	r.emit(id)
+	return nil
+}
+func (r *Runner) Changed(id int64) { r.emit(id) }

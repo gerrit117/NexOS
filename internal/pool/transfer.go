@@ -36,16 +36,21 @@ func (q CopyRequest) Valid() bool {
 }
 
 type CopyStep struct {
+	Prepare bool
+	Session string
+	Ack     bool
 	CopyRequest
 	Token  string
 	Cancel bool
 }
 type CopyProgress struct {
-	Skipped      bool
-	Destination  string
-	Token        string
-	Total, Bytes int64
-	Done         bool
+	Canceled           bool
+	Entries, Completed int
+	Skipped            bool
+	Destination        string
+	Token              string
+	Total, Bytes       int64
+	Done               bool
 }
 
 const stepSize = 16 << 20
@@ -109,6 +114,9 @@ func fits(size int64, st unix.Statfs_t) bool {
 	return blocks <= st.Bavail
 }
 func beginCopy(q CopyRequest, source, target string) (*transfer, error) {
+	return openCopy(q, source, target, nil)
+}
+func openCopy(q CopyRequest, source, target string, part *partialCopy) (*transfer, error) {
 	if !q.Valid() {
 		return nil, invalid
 	}
@@ -158,6 +166,9 @@ func beginCopy(q CopyRequest, source, target string) (*transfer, error) {
 		}
 		switch q.Conflict {
 		case "skip":
+			if part != nil {
+				return nil, changedCopy
+			}
 			return nil, skipped
 		case "keep":
 		case "replace":
@@ -174,6 +185,16 @@ func beginCopy(q CopyRequest, source, target string) (*transfer, error) {
 	var st unix.Statfs_t
 	if e = unix.Fstatfs(int(t.dir.Fd()), &st); e != nil {
 		return nil, e
+	}
+	if part != nil {
+		if !fits(t.original.Size()-part.Output.Size, st) {
+			return nil, errors.New("Zu wenig Speicherplatz am Ziel.")
+		}
+		if e = t.reopen(part); e != nil {
+			return nil, e
+		}
+		ok = true
+		return t, nil
 	}
 	if !fits(t.original.Size(), st) {
 		return nil, errors.New("Zu wenig Speicherplatz am Ziel.")
@@ -278,6 +299,9 @@ func Transfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 	var p CopyProgress
 	if !q.Valid() {
 		return p, invalid
+	}
+	if q.Session != "" {
+		return savedTransfer(ctx, q)
 	}
 	var t *transfer
 	if q.Token == "" {

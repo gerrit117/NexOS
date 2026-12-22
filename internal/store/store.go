@@ -183,6 +183,8 @@ var migrations = []string{
 		enabled    INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL
 	 );`,
+	// 9: Private Fortsetzungsdaten. Kein Bestandteil der öffentlichen Job-Antwort.
+	`ALTER TABLE jobs ADD COLUMN copy_request BLOB;`,
 }
 
 func migrate(db *sql.DB) error {

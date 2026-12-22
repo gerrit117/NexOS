@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 out=Path('docs/screenshots/files')
 out.mkdir(parents=True,exist_ok=True)
-me=dict(username='Anna',isAdmin=True,permissions=[])
+me=dict(id=1,username='Anna',isAdmin=True,permissions=[])
 api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[],'/notifications/summary':{}}
 info=dict(users={u:dict(name=u,groups=['Familie'.lower()],disabled=False) for u in ['anna','max']},groups=['familie','studio'],shares=[dict(id=str(i+1),name=n,path='/srv/nexos-volumes/'+str(i+1),description='Gemeinsame Aufnahmen') for i,n in enumerate(['Fotos','Dokumente','Filme','Sicherung'])],rules={'1':dict(smb=True,rights={'g:familie':'ro','u:anna':'rw'})},network=dict(enabled=False,auto=False,server='NEXOS',workgroup='WORKGROUP'),active=False,available=True,effective={'1':dict(anna='rw',max='ro')})
 entries=[dict(name=n,directory=i<3,modified='2026-12-20T13:00:00Z',size=i*451981,mode='-rw-------') for i,n in enumerate(['Urlaub','Familie','Rohdaten','Bergsee.jpg','Küste.jpg','Projektplan.pdf','Notizen.txt'])]
@@ -15,6 +15,10 @@ api['/jobs']=[]
 api['/system/status']=dict(hostname='nexos-dev',os='Debian',cpuPercent=8,cpuCount=4,memTotal=8589934592,memAvailable=6442450944,diskTotal=128849018880,diskFree=85899345920,uptimeSeconds=49000,broker=dict(reachable=True))
 def answer(route):
     path=urlparse(route.request.url).path
+    if path in ['/api/v1/jobs/75/pause','/api/v1/jobs/75/resume']:
+        assert route.request.method=='POST'
+        api['/jobs'][0].update(state='paused' if path.endswith('pause') else 'running',progress=81,message='',resumable=True,user_id=1)
+        return route.fulfill(status=204)
     if path=='/api/v1/storage/transfers':
         n=actions.count('transfer')
         expected=[('2','skip'),('1','keep')][n]
@@ -117,10 +121,18 @@ with sync_playwright() as pw:
         p.set_viewport_size(dict(width=width,height=920))
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
         p.screenshot(path=out/('auftraege-'+title+'.png'))
-    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'running',progress:81,created_at:'2026-12-21T11:00:00Z'})}))''')
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'running',resumable:true,user_id:1,progress:81,created_at:'2026-12-21T11:00:00Z'})}))''')
     card.get_by_text('81 %').wait_for()
     p.get_by_role('link',name='Kopieren · 81 %').click()
     p.get_by_role('heading',name='Aufträge').wait_for()
+    click('Pausieren')
+    p.get_by_text('Pausiert',exact=True).wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        p.screenshot(path=out/('pause-'+title+'.png'))
+    click('Fortsetzen')
+    p.get_by_role('button',name='Pausieren').wait_for()
     p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
     p.get_by_role('link',name='Kopieren · 81 %').wait_for(state='detached')
     p.goto('http://nexos.test/#/files')

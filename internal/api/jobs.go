@@ -72,6 +72,13 @@ func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, sub *rb
 	if !ok {
 		return
 	}
+	if j, e := s.cfg.Store.JobByID(r.Context(), id); e != nil && !errors.Is(e, store.ErrNotFound) {
+		writeError(w, 500, "Auftrag nicht lesbar.")
+		return
+	} else if e == nil && j.Resumable {
+		s.controlCopy(w, r, sub, j, "cancel")
+		return
+	}
 	err := s.cfg.Jobs.Cancel(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
 		// 404, falls der Auftrag nie existierte; 409, falls er schon beendet ist.
@@ -122,7 +129,7 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request, sub *rb
 	rc.Flush()
 
 	// Startstand: alle Aufträge schicken, damit langsame Zuhörer nichts verpassen.
-	if list, err := s.cfg.Store.ListJobs(r.Context(), 0); err == nil {
+	if list, err := s.cfg.Store.JobHistory(r.Context(), 0, true); err == nil {
 		for _, j := range list {
 			if b, err := json.Marshal(j); err == nil {
 				fmt.Fprintf(w, "event: job\ndata: %s\n\n", b)

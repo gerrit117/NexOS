@@ -2,59 +2,66 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/gerrit117/nexos/internal/pool"
 	"testing"
 )
 
-func TestCopyJob(t *testing.T) {
-	for _, cancelled := range []bool{false, true} {
-		ctx, cancel := context.WithCancel(t.Context())
-		calls, progress := 0, 0
-		q := pool.CopyRequest{Source: "1", Target: "2", Path: "data", To: "data"}
-		e := copyJob(q, func(ctx context.Context, s pool.CopyStep) (pool.CopyProgress, error) {
-			calls++
-			if s.CopyRequest != q || calls > 2 {
-				t.Fatal(s)
-			}
-			if calls == 1 {
-				if cancelled {
-					cancel()
-				}
-				return pool.CopyProgress{Token: "test", Bytes: 50, Total: 100}, nil
-			}
-			if s.Token != "test" || s.Cancel != cancelled || ctx.Err() != nil {
-				t.Fatal(s)
-			}
-			return pool.CopyProgress{Done: true}, nil
-		})(ctx, func(p int, msg string) { progress = p })
-		cancel()
-		if calls != 2 || (e != nil) != cancelled || cancelled && progress != 50 || !cancelled && progress != 100 {
-			t.Fatal(calls, e, progress)
+func TestCopyRecovery(t *testing.T) {
+	st := newEnv(t).store
+	ctx := t.Context()
+	uid, e := st.CreateUser(ctx, "copyuser", "unused", true, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	q := pool.CopyStep{Prepare: true, Session: "private", CopyRequest: pool.CopyRequest{Source: "1", Target: "2", Path: "data", To: "data"}}
+	data, _ := json.Marshal(q)
+	id, e := st.CreateCopy(ctx, uid, data)
+	if e != nil {
+		t.Fatal(e)
+	}
+	start := func() {
+		if st.CopyState(ctx, id, "paused", "queued", "") != nil || st.CopyState(ctx, id, "paused", "queued", "") == nil || st.StartJob(ctx, id) != nil {
+			t.Fatal("state transition")
 		}
 	}
-}
-
-func TestTreeCopy(t *testing.T) {
-	q := pool.CopyRequest{Source: "1", Target: "2", Path: "photos", To: "album", Directory: true, Conflict: "keep"}
-	var visited []string
-	list := func(ctx context.Context, p string) ([]pool.Entry, error) {
-		if p == "photos" {
-			return []pool.Entry{{Name: "empty", Directory: true}, {Name: "nested", Directory: true}}, nil
-		}
-		if p == "photos/nested" {
-			return []pool.Entry{{Name: "a.jpg"}}, nil
-		}
-		return nil, nil
+	start()
+	if _, e = st.CopyRequest(ctx, id, uid+1); e == nil {
+		t.Fatal("foreign job")
 	}
+	calls := 0
 	step := func(ctx context.Context, s pool.CopyStep) (pool.CopyProgress, error) {
-		visited = append(visited, s.To)
-		return pool.CopyProgress{Done: true, Destination: "album (2)"}, nil
+		calls++
+		if s.Session != q.Session || s.Prepare != (calls == 1) || s.Ack != (calls == 4) {
+			t.Fatal(calls, s)
+		}
+		if calls == 2 {
+			if e := st.CopyState(ctx, id, "running", "pausing", ""); e != nil {
+				t.Fatal(e)
+			}
+			return pool.CopyProgress{Bytes: 10, Total: 20}, nil
+		}
+		if calls == 4 {
+			j, e := st.JobByID(ctx, id)
+			if e != nil || j.Resumable || j.State != "done" {
+				t.Fatal(j, e)
+			}
+		}
+		return pool.CopyProgress{Done: calls >= 3}, nil
 	}
-	end := 0
-	if err := folderJob(q, step, list)(t.Context(), func(n int, _ string) { end = n }); err != nil {
-		t.Fatal(err)
+	report := func(int, string) {}
+	if copyWork(st, id, q, step)(ctx, report) == nil || calls != 2 {
+		t.Fatal(calls)
 	}
-	if len(visited) != 4 || visited[1] != "album (2)/empty" || visited[3] != "album (2)/nested/a.jpg" || end != 100 {
-		t.Fatal(visited, end)
+	if _, e = st.RecoverJobs(ctx); e != nil {
+		t.Fatal(e)
+	}
+	data, e = st.CopyRequest(ctx, id, uid)
+	if e != nil || json.Unmarshal(data, &q) != nil || q.Prepare {
+		t.Fatal(e)
+	}
+	start()
+	if e = copyWork(st, id, q, step)(ctx, report); e != nil || calls != 4 {
+		t.Fatal(e, calls)
 	}
 }

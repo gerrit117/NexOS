@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 21. Dezember 2026
+**Stand:** 22. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -8,6 +8,8 @@ Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und
 ## Verbindlicher Arbeitsplan ab dockerui13
 
 Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
+
+Aktuell ist [nas10](adr/0017-kopierstand.md) für pausierbare Kopien geprüft. Nächster Schritt im Dateimanager ist das Verschieben zwischen Freigaben.
 
 1. NAS in Phase 4 in dieser Reihenfolge ausbauen. Zuerst lesende Speicherübersicht und Datenträger, dann Pools und Dateisysteme, gemeinsame Ordner, Benutzer und Gruppen mit Dateirechten, SMB und schließlich den nativen Dateimanager.
 2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.

@@ -1,10 +1,14 @@
 <script lang="ts">
   import {activity,jobLabel} from './activity.svelte';
-  import {jobPct} from './api';
+  import {jobPct,JOB_STATE,type Job} from './api';
   let {compact=false}:{compact?:boolean}=$props();
   const active=$derived(activity.active);
   const pct=$derived(active.length?Math.round(active.reduce((sum,j)=>sum+jobPct(j),0)/active.length):0);
-  const title=$derived(active.length===1?jobLabel(active[0])+' · '+(active[0].state==='queued'?'Wartet':pct+' %'):active.length+' Aufträge · Ø '+pct+' %');
+  function status(j:Job){
+    if(j.state==='running')return jobPct(j)+' %';
+    return JOB_STATE[j.state].label+(j.state==='paused'?' · '+jobPct(j)+' %':'');
+  }
+  const title=$derived(active.length===1?jobLabel(active[0])+' · '+status(active[0]):active.length+' Aufträge · Ø '+pct+' %');
 </script>
 {#if active.length}
   {#if compact}
@@ -20,7 +24,7 @@
       <div class="line"><strong>Aufträge · {active.length}</strong><a href="#/jobs">Alle anzeigen</a></div>
       {#each active.slice(0,4) as j (j.id)}
         <a class="task" href="#/jobs">
-          <div class="line"><span>{jobLabel(j)} <small>#{j.id}</small></span><b>{j.state==='queued'?'Wartet':jobPct(j)+' %'}</b></div>
+          <div class="line"><span>{jobLabel(j)} <small>#{j.id}</small></span><b>{status(j)}</b></div>
           <div class="meter" role="progressbar" aria-label={jobLabel(j)} aria-valuenow={jobPct(j)} aria-valuemin="0" aria-valuemax="100"><span style:width={jobPct(j)+'%'}></span></div>
           {#if j.message}<small>{j.message}</small>{/if}
         </a>

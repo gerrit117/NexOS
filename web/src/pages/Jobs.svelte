@@ -9,31 +9,24 @@
   const live=$derived(activity.live);
   const loaded=$derived(activity.loaded);
   let error = $state('');
-  let info = $state('');
 
-  let canceling = $state<Record<number, boolean>>({});
+
+  let busy = $state<Record<number, boolean>>({});
 
   const canManage = $derived(can(me, PERM.jobsManage));
 
-  async function cancel(j: Job) {
-    if (!confirm(`Auftrag „${jobLabel(j)}“ wirklich abbrechen?`)) return;
-    canceling[j.id] = true;
-    info = '';
+  async function control(j: Job, action: 'pause'|'resume'|'cancel') {
+    if (action === 'cancel' && !confirm('Auftrag „'+jobLabel(j)+'“ abbrechen?')) return;
+    busy[j.id] = true;
+    error = '';
     try {
-      await api('POST', `/jobs/${j.id}/cancel`);
-      info = 'Abbruch angefordert.';
+      await api('POST', `/jobs/${j.id}/${action}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return onunauthorized();
-      if (e instanceof ApiError && e.status === 409) {
-        info = 'Der Auftrag ist bereits beendet.';
-        activity.jobs[j.id] = await api<Job>('GET', `/jobs/${j.id}`).catch(() => j);
-      } else if (e instanceof ApiError && e.status === 403) {
-        error = 'Dir fehlt das Recht, Aufträge abzubrechen.';
-      } else {
-        error = (e as Error).message;
-      }
+      error = (e as Error).message;
     } finally {
-      canceling[j.id] = false;
+      await activity.refresh();
+      busy[j.id] = false;
     }
   }
 
@@ -50,7 +43,7 @@
 </div>
 
 {#if error||activity.error}<div class="alert alert-error" role="alert">{error||activity.error}</div>{/if}
-{#if info}<div class="alert alert-ok" role="status">{info}</div>{/if}
+
 
 <section class="panel">
   {#if !loaded}
@@ -101,10 +94,13 @@
               {/if}
               {#if canManage}
                 <td>
-                  {#if !jobDone(j)}
-                    <button class="btn btn-small" type="button" disabled={canceling[j.id]} onclick={() => cancel(j)}>
-                      {canceling[j.id] ? 'Wird abgebrochen …' : 'Abbrechen'}
-                    </button>
+                  {#if !jobDone(j) && !['pausing','canceling'].includes(j.state) && (!j.resumable || (me.isAdmin && j.user_id===me.id))}
+                    <div class="controls">
+                      {#if j.resumable}
+                        <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,j.state==='paused'?'resume':'pause')}>{j.state==='paused'?'Fortsetzen':'Pausieren'}</button>
+                      {/if}
+                      <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,'cancel')}>Abbrechen</button>
+                    </div>
                   {/if}
                 </td>
               {/if}
@@ -115,4 +111,14 @@
     </div>
   {/if}
 </section>
-{#if !me.advanced}<p class="tiny muted">Weitere technische Werte erscheinen, wenn du im Profil „Erweitert“ einschaltest.</p>{/if}
+<style>
+  .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  @media(max-width:720px){
+    table,tbody,td{display:block;width:auto;min-width:0}
+    thead{display:none}
+    tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px;gap:10px;border-bottom:1px solid var(--nx-line)}
+    td{padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+    td:nth-child(n+3){grid-column:1/-1}
+    .controls{justify-content:flex-start}
+  }
+</style>
