@@ -135,7 +135,7 @@
     <header class="topbar">
       <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
       <div class="actions">
-        {#if can(me,PERM.jobs)}<JobProgress compact/>{/if}
+        {#if can(me,PERM.jobs)}<JobProgress compact {me}/>{/if}
         {#if canNotify}
           {@const s = notifications.summary}
           {@const crit = (s?.unacked_critical ?? 0) > 0}

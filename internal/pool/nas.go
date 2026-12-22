@@ -43,6 +43,7 @@ type Info struct {
 	Effective map[string]map[string]string `json:"effective"`
 }
 type FileRequest struct {
+	Days     *int    `json:"days,omitempty"`
 	Conflict string  `json:"conflict,omitempty"`
 	Queue    bool    `json:"queue,omitempty"`
 	Token    string  `json:"token"`
@@ -305,6 +306,23 @@ func Files(ctx context.Context, q FileRequest) (any, error) {
 		return nil, e
 	}
 	switch q.Op {
+	case "retention", "setRetention":
+		if _, e := SharePath(q.ID, false); e != nil {
+			return nil, e
+		}
+		if q.Op == "setRetention" {
+			if q.Days == nil {
+				return nil, invalid
+			}
+			if e := setTrashDays(q.ID, *q.Days); e != nil {
+				return nil, e
+			}
+		}
+		plan, e := readTrashPlan(q.ID)
+		if e != nil {
+			return nil, e
+		}
+		return map[string]int{"days": plan.Days}, nil
 	case "info":
 		i := Info{NAS: n, Shares: list, Effective: map[string]map[string]string{}, Active: smbUnit(ctx, "is-active") == nil}
 		_, e := os.Stat("/usr/sbin/smbd")

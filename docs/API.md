@@ -294,6 +294,14 @@ Die folgenden Endpunkte erfordern Administratorrechte und HTTPS. Antworten werde
 
 Siehe [ADR 0011](adr/0011-speicherverwaltung.md) für Grenzen und Teststand.
 
+### Übertragungen und Papierkorb ab nas14
+
+Für `POST /api/v1/storage/transfers` ist `batch` eine optionale gemeinsame Kennung aus 36 kleinen Hexadezimalzeichen oder Bindestrichen. Sie dient nur der Gruppierung aktiver Aufträge.
+
+`GET /api/v1/jobs/{id}/transfer` liefert dem erstellenden Administratorkonto über HTTPS die gespeicherte Übertragungsanfrage, einschließlich der relativen Pfade und Dataset-IDs. Interne Sitzungskennungen und Konfliktantworten bleiben privat. Nach Abschluss ist die Anfrage nicht mehr verfügbar.
+
+`POST /api/v1/storage/files` unterstützt `{"op":"retention","id":"123"}` zum Lesen und `{"op":"setRetention","id":"123","days":30}` zum Ändern der Frist. Die Antwort enthält `days`. Zulässig sind 0 für unbegrenzt sowie 7, 30 und 90 Tage. [Verhalten und Grenzen](adr/0020-dateimanager.md).
+
 ### Ordner und Dateikonflikte ab nas12
 
 `POST /api/v1/storage/transfers` unterstützt bei Ordnern `conflict: "merge"` mit verpflichtender Dateiregel `fileConflict`. Beispiel für die interaktive Auswahl bei jedem Dateikonflikt

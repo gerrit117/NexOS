@@ -346,6 +346,18 @@ func filesAtChecked(ctx context.Context, root string, q FileRequest, expected *s
 		for i := 0; i < 10000; i++ {
 			dst := nextName(path.Base(q.To), i, info.Directory)
 			e = unix.Renameat2(int(parent.Fd()), name, int(dest.Fd()), dst, unix.RENAME_NOREPLACE)
+			if e == nil && (q.Op == "trash" || q.Op == "restore") {
+				var err error
+				if q.Op == "trash" {
+					err = rememberTrash(ctx, q.ID, dest, dst, false, time.Now())
+				} else {
+					err = rememberTrash(ctx, q.ID, parent, name, true, time.Now())
+				}
+				// The rename is committed. Never retry it if enrollment failed.
+				if err != nil {
+					fmt.Fprintln(os.Stderr, "Papierkorbfrist konnte nicht aktualisiert werden.")
+				}
+			}
 			if errors.Is(e, unix.EEXIST) && (q.Op == "move" || q.Op == "restore") {
 				switch q.Conflict {
 				case "keep":

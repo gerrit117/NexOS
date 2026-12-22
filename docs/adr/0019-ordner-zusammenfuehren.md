@@ -28,3 +28,7 @@ Beim Verschieben zwischen Freigaben können vorhandene Zielordner zusätzliche E
 ## Prüfung
 
 Automatisierte Tests prüfen verschachtelte Ordner, zusätzliche Zieldateien, Konfliktregeln, veränderte Dateien, mehrteilige Inhaltsvergleiche, Ablehnung von Symlinks, die Übernahme für weitere Dateien und die Behandlung der Quelle beim Verschieben. Ein API-Test prüft private Konfliktdaten, Wiederaufnahme nach Prozessende und veraltete Antworten. Playwright verwendet simulierte Freigaben für [Ordnerauswahl](../screenshots/files/zusammenfuehren-breit.png) und [Konfliktentscheidung](../screenshots/files/konflikt-schmal.png).
+
+## ZFS-Abnahme mit nas14
+
+Der isolierte Broker wurde auf nexos-dev mit zwei Datasets eines temporären Pools geprüft. Alle fünf Durchläufe waren erfolgreich. Getestet wurden die Rückfrage mit Ersetzen für weitere Konflikte, der Zeitvergleich, der Vergleich einer identischen 18-MiB-Datei und einer abweichenden gleich großen Datei, Verschieben mit übersprungenen Dateien sowie Verschieben mit nummerierten Zielnamen. Zusätzliche Zielinhalte blieben erhalten. Ein leerer Unterordner wurde jeweils mit übernommen.

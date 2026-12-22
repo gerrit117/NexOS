@@ -80,6 +80,26 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 	return func(ctx context.Context, report jobs.Report) error {
 		start := time.Now()
 		var baseline int64 = -1
+		lastIndex := -1
+		verifying := false
+		speed := func(p pool.CopyProgress) string {
+			if p.Planned > 0 {
+				p.Total, p.Bytes, p.Completed = p.Planned, p.Processed, 0
+			}
+			if lastIndex != p.Completed || verifying != p.Verifying {
+				lastIndex = p.Completed
+				verifying = p.Verifying
+				start = time.Now()
+				baseline = p.Bytes
+				return ""
+			}
+			if p.Bytes <= baseline || p.Total <= p.Bytes {
+				return ""
+			}
+			rate := float64(p.Bytes-baseline) / time.Since(start).Seconds()
+			remaining := time.Duration(float64(p.Total-p.Bytes) / rate * float64(time.Second)).Round(time.Second)
+			return fmt.Sprintf(" · %.1f MiB/s · ca. %s", rate/(1<<20), max(time.Second, remaining))
+		}
 		for {
 			j, e := st.JobByID(ctx, id)
 			if e != nil {
@@ -167,7 +187,7 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 					label = "Ziel prüfen"
 					pct += 50
 				}
-				report(min(pct, 99), label)
+				report(min(pct, 99), label+speed(p))
 				continue
 			}
 			if p.Entries > 0 {
@@ -175,20 +195,14 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 				if p.Total > 0 && p.Bytes < p.Total {
 					pct += float64(p.Bytes) / float64(p.Total)
 				}
-				report(int(100*pct/float64(p.Entries)), fmt.Sprintf("%d von %d Einträgen", p.Completed, p.Entries))
+				report(int(100*pct/float64(p.Entries)), fmt.Sprintf("%d von %d Einträgen", p.Completed, p.Entries)+speed(p))
 				continue
 			}
 			if p.Total <= 0 || p.Bytes <= 0 || p.Bytes >= p.Total {
 				return errors.New("Ungültiger Kopierfortschritt.")
 			}
 			msg := fmt.Sprintf("%.1f / %.1f MiB", float64(p.Bytes)/(1<<20), float64(p.Total)/(1<<20))
-			if baseline < 0 {
-				baseline = p.Bytes
-				start = time.Now()
-			} else if p.Bytes > baseline {
-				rate := float64(p.Bytes-baseline) / time.Since(start).Seconds()
-				msg += fmt.Sprintf(" · %.1f MiB/s · ca. %s", rate/(1<<20), (time.Duration(float64(p.Total-p.Bytes) / rate * float64(time.Second))).Round(time.Second))
-			}
+			msg += speed(p)
 			report(int(100*float64(p.Bytes)/float64(p.Total)), msg)
 		}
 	}
@@ -220,6 +234,11 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	var req pool.CopyStep
 	if e != nil || json.Unmarshal(data, &req) != nil || !req.Valid() || req.Session == "" {
 		writeError(w, 409, "Auftrag nicht verfügbar.")
+		return
+	}
+	if action == "transfer" {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, req.CopyRequest)
 		return
 	}
 	if action == "conflict" {

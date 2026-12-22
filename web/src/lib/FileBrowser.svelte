@@ -12,8 +12,9 @@
   let dialog=$state<HTMLDialogElement>(),op=$state(''),value=$state(''),preview=$state(''),menu=$state('');
   let target=$state(''),folder=$state(''),dirs=$state<string[]>([]),targetError=$state(''),loading=$state(false),pending=$state<number[]>([]),conflict=$state("keep"),fileConflict=$state("ask");
   const selection=()=>picked.map(n=>({source:id,path:path(n),directory:!!entries.find(e=>e.name===n)?.directory}));
+  let batch="";
   const queue=async (fields:object,copy=false)=>{
-    const row=await api<{id:number}>('POST',copy?'/storage/transfers':'/storage/files',copy?fields:{...fields,id,queue:true});
+    const row=await api<{id:number}>('POST',copy?'/storage/transfers':'/storage/files',copy?{...fields,...(batch?{batch}:{})}:{...fields,id,queue:true});
     pending.push(row.id);
     void activity.refresh();
   };
@@ -37,6 +38,20 @@
       }).catch(()=>{if(seq===refreshID)problem='Ordner konnte nicht aktualisiert werden.'});
     });
   });
+  let days=$state(0),savedDays=$state(0),retentionReady=$state(false);
+  async function retention(){
+    retentionReady=false;
+    const plan=await call<{days:number}>('retention');
+    savedDays=days=plan.days;
+    retentionReady=true;
+  }
+  async function saveDays(){
+    if(days&&!confirm((savedDays?'Erfasste und neue':'Neue')+' Papierkorbeinträge in „'+name+'“ nach '+days+' Tagen endgültig löschen?'))return;
+    await run(async()=>{
+      const plan=await call<{days:number}>('setRetention',{days});
+      savedDays=days=plan.days;
+    })
+  }
   let request=0;
   let editing=$state(false);
   async function browse(v:string,p:string){
@@ -66,6 +81,7 @@
     refreshID++;anchor='';
     entries=await call<Entry[]>(b?'bin':'list',{path:p});
     cwd=p;bin=b;picked=[];query='';
+    if(b)await retention();
   }
   function go(p:string,b=false){void run(()=>load(p,b))}
   onMount(()=>{try{favorites=JSON.parse(localStorage.getItem('nx-fav-'+id)??'[]')}catch{}go('')});
@@ -98,6 +114,7 @@
     }
   }
   async function paste(){
+    batch=clip.length>1?token():'';
     for(const src of [...clip]){
       const to=path(src.path.split('/').pop()!);
       await transfer(src,id,to,cut);
@@ -105,6 +122,7 @@
     }
     cut=false;conflict='keep'
   }
+  const mod=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
   let anchor='',popup=$state<HTMLElement>(),left=$state(0),top=$state(0);
   function selectEntry(e:MouseEvent,f:Entry,check=false){
     menu='';
@@ -193,6 +211,7 @@
     dialog?.close();
     void run(async()=>{
       if(choosing){
+        batch=picked.length>1?token():'';
         for(const src of selection()){
           await transfer(src,target,join(folder,picked.length===1?value:src.path.split('/').pop()!),op==='relocate')
         }
@@ -264,6 +283,16 @@
           <button class="crumb" aria-label="Zwischenablage leeren" onclick={()=>clip=[]}>×</button>
         {/if}
       </div>
+    {:else if retentionReady}
+      <div class="actions">
+        <label class="policy">Aufbewahrung
+          <select class="input" bind:value={days} disabled={busy}>
+            <option value={0}>Unbegrenzt</option>
+            {#each [7,30,90] as n}<option value={n}>{n} Tage</option>{/each}
+          </select>
+        </label>
+        {#if days!==savedDays}<button class="btn" disabled={busy} onclick={saveDays}>Speichern</button>{/if}
+      </div>
     {/if}
     <input class="input search" type="search" aria-label="Dateien suchen" placeholder="Hier suchen" bind:value={query} oninput={()=>{picked=[];anchor=''}}/>
   </div>
@@ -315,8 +344,8 @@
     {#if bin}
       {#if picked.length===1}<button onclick={()=>ask('restore')}>Wiederherstellen</button>{/if}
     {:else}
-      <button onclick={()=>stash(false)}>Kopieren <kbd>Ctrl C</kbd></button>
-      <button onclick={()=>stash(true)}>Ausschneiden <kbd>Ctrl X</kbd></button>
+      <button onclick={()=>stash(false)}>Kopieren <kbd>{mod} C</kbd></button>
+      <button onclick={()=>stash(true)}>Ausschneiden <kbd>{mod} X</kbd></button>
       <button onclick={()=>ask('transfer')}>Kopieren nach …</button>
       <button onclick={()=>ask('relocate')}>Verschieben nach …</button>
       {#if picked.length===1}<button onclick={()=>ask('move')}>Umbenennen <kbd>F2</kbd></button>
@@ -386,5 +415,7 @@
   form,label{display:grid;gap:14px;min-width:0}
   pre{white-space:pre-wrap;overflow:auto;max-height:55vh}
   [role=alert]{color:var(--nx-red)}
+  .actions .policy select{max-width:100%}
+  @container(max-width:610px){.row{grid-template-columns:20px minmax(0,1fr) 36px}.row small{display:none}.search{max-width:none}.bar{margin:10px 0}.btn{padding:7px 9px}.entry{min-width:0}.actions{min-width:0}}
   @media(max-width:740px){.row{grid-template-columns:20px minmax(0,1fr) 36px}.row small{display:none}.search{max-width:none}}
 </style>

@@ -9,7 +9,7 @@ Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und
 
 Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
 
-[nas11](adr/0018-verschieben.md) erweitert die pausierbaren Kopien um Verschieben zwischen Freigaben. Der Praxistest zwischen zwei ZFS-Datasets ist bestanden. [nas12](adr/0019-ordner-zusammenfuehren.md) ergänzt das Zusammenführen von Ordnern und Konfliktregeln je Datei.
+[nas11](adr/0018-verschieben.md) erweitert die pausierbaren Kopien um Verschieben zwischen Freigaben. Der Praxistest zwischen zwei ZFS-Datasets ist bestanden. [nas12](adr/0019-ordner-zusammenfuehren.md) ergänzt das Zusammenführen von Ordnern und Konfliktregeln je Datei. [nas13 und nas14](adr/0020-dateimanager.md) ergänzen die Tastaturbedienung, zwei Fenster, gruppierte Aufträge und die optionale Papierkorbfrist.
 
 1. NAS in Phase 4 in dieser Reihenfolge ausbauen. Zuerst lesende Speicherübersicht und Datenträger, dann Pools und Dateisysteme, gemeinsame Ordner, Benutzer und Gruppen mit Dateirechten, SMB und schließlich den nativen Dateimanager.
 2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.

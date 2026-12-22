@@ -254,6 +254,14 @@ func maintain(ctx context.Context, call command, now time.Time) error {
 			problems = append(problems, e)
 		}
 	}
+	for _, f := range files {
+		if strings.HasPrefix(f.Name(), "trash-") {
+			if e = maintainTrash(ctx, call, now); e != nil {
+				problems = append(problems, e)
+			}
+			break
+		}
+	}
 	return errors.Join(problems...)
 }
 

@@ -139,6 +139,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/jobs/{id}/resume", s.admin(s.handleCopyControl))
 	mux.Handle("POST /api/v1/jobs/{id}/resolve", s.admin(s.handleCopyControl))
 	mux.Handle("GET /api/v1/jobs/{id}/conflict", s.admin(s.handleCopyControl))
+	mux.Handle("GET /api/v1/jobs/{id}/transfer", s.admin(s.handleCopyControl))
 	mux.Handle("POST /api/v1/jobs/{id}/cancel", s.perm(rbac.JobsManage, s.handleJobCancel))
 	mux.Handle("GET /api/v1/notifications", s.perm(rbac.NotificationsRead, s.handleNotifications))
 	mux.Handle("GET /api/v1/notifications/summary", s.perm(rbac.NotificationsRead, s.handleNotificationSummary))

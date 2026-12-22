@@ -145,6 +145,9 @@ func (c *checkpoint) plan(ctx context.Context, src, file string) error {
 			if len(items) >= 50000 || strings.Count(rel, "/") >= 48 || path.Base(f.Name) != f.Name || !relative(f.Name) || !relative(path.Join(c.Request.Path, rel)) {
 				return errors.New("Ordner zu groß oder ungültiger Eintrag.")
 			}
+			if !f.Directory && f.Size > 0 {
+				c.Progress.Planned += f.Size
+			}
 			items = append(items, copyItemRef{rel, f.Directory})
 		}
 	}
@@ -356,7 +359,11 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 					return zero, e
 				}
 			}
+			previous := t.copied
 			p, e = t.advance(ctx, block, owner)
+			if e == nil && q.Directory {
+				c.Progress.Processed += p.Bytes - previous
+			}
 			if e != nil {
 				// Before publication the private partial must remain owned by the broker.
 				if t.temp != "" && t.matches() {
@@ -413,6 +420,10 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 		c.Part = nil
 	}
 	if q.Move && c.Progress.Done && !c.Progress.Skipped && c.Progress.Omitted == 0 {
+		if !q.Directory {
+			c.Progress.Planned = c.Progress.Total
+		}
+		c.Progress.Processed = 0
 		c.Progress.Verifying = true
 		c.Progress.Done = false
 		c.Progress.Completed = 0

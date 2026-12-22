@@ -134,10 +134,10 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	}
 	defer clear(q.Data)
 	switch q.Op {
-	case "info", "list", "read", "bin":
+	case "info", "list", "read", "bin", "retention":
 		s.storageCall(w, r, sub, pool.ManageSocket, "storage.files", q)
 		return
-	case "account", "group", "network", "policy", "prepare", "mkdir", "upload", "copy", "move", "restore", "trash":
+	case "account", "group", "network", "policy", "prepare", "mkdir", "upload", "copy", "move", "restore", "trash", "setRetention":
 	default:
 		writeError(w, 400, "Unbekannte Aktion.")
 		return

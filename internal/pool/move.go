@@ -177,7 +177,11 @@ func (c *checkpoint) verifyMove(ctx context.Context, src, dst, name, tree string
 			q.To = p.Destination
 		}
 		if !q.Directory {
+			previous := p.Bytes
 			p.Bytes, p.Total, e = compareMoveBlock(ctx, src, dst, q, p.Bytes, block)
+			if e == nil {
+				p.Processed += p.Bytes - previous
+			}
 			if e != nil {
 				return *p, e
 			}
@@ -205,7 +209,7 @@ func (c *checkpoint) verifyMove(ctx context.Context, src, dst, name, tree string
 	if e = save(name, c); e != nil {
 		return *p, e
 	}
-	if _, e = filesAtChecked(ctx, src, FileRequest{Op: "trash", Path: c.Request.Path}, c.MoveRoot); e != nil {
+	if _, e = filesAtChecked(ctx, src, FileRequest{Op: "trash", Path: c.Request.Path, ID: c.Request.Source}, c.MoveRoot); e != nil {
 		return *p, e
 	}
 	c.Pending = false

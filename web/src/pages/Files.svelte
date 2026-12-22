@@ -3,7 +3,18 @@
   import {api,ApiError} from '../lib/api';
   import {dropTarget,type FileDrag} from '../lib/fileDrag';
   const drag:FileDrag={};
-  let revision=$state(0);
+  let revision=$state(0),dual=$state(false),right=$state(''),side=$state(0);
+  function toggleSplit(){
+    if(!dual&&!right)right=data?.shares.find(f=>f.id!==id)?.id??id;
+    side=0;
+    dual=!dual;
+  }
+  function focusPane(node:HTMLElement,index:number){
+    const focus=()=>{side=index};
+    node.addEventListener('pointerdown',focus,true);
+    node.addEventListener('focusin',focus);
+    return {destroy(){node.removeEventListener('pointerdown',focus,true);node.removeEventListener('focusin',focus)}};
+  }
   import FileBrowser from '../lib/FileBrowser.svelte';
   let {onunauthorized}:{onunauthorized:()=>void}=$props();
   type Account={name:string;groups:string[];disabled:boolean};
@@ -16,6 +27,8 @@
   let id=$state(''),policy=$state<Policy>({smb:false,rights:{}}),net=$state<Net>({server:'',workgroup:'',enabled:false,auto:false});
   let group=$state(''),account=$state<Account>({name:'',groups:[],disabled:false}),editing=$state(false),password=$state<HTMLInputElement>();
   const current=$derived(data?.shares.find(f=>f.id===id));
+  const second=$derived(data?.shares.find(f=>f.id===right)??current);
+  const split=$derived(dual&&view==='Dateimanager');
   const names:Record<string,string>={deny:'Kein Zugriff',ro:'Lesen',rw:'Lesen und schreiben'};
   function select(v:string){id=v;policy=structuredClone($state.snapshot(data?.rules[v]??{smb:false,rights:{}}))}
   function edit(u?:Account){
@@ -42,7 +55,7 @@
 
 <div class="titlebar">
   <h1>Dateien</h1>
-  <div class="actions">{#if data}<span class="badge">{data.active?'SMB aktiv':'SMB aus'}</span>{/if}<button class="btn" disabled={busy} onclick={()=>{revision++;void send()}}>Aktualisieren</button></div>
+  <div class="actions">{#if current&&view==='Dateimanager'}<button class="btn" aria-pressed={dual} onclick={toggleSplit}>{dual?'Ein Fenster':'Zwei Fenster'}</button>{/if}{#if data}<span class="badge">{data.active?'SMB aktiv':'SMB aus'}</span>{/if}<button class="btn" disabled={busy} onclick={()=>{revision++;void send()}}>Aktualisieren</button></div>
 </div>
 <nav aria-label="Dateidienste" class="tabs">
   {#each ['Dateimanager','Freigaben','Dateikonten','SMB'] as tab}
@@ -94,8 +107,8 @@
   {:else if !current}
     <section class="panel panelbody"><h2>Keine gemeinsamen Ordner eingebunden</h2><a href="#/storage">Speicher öffnen</a></section>
   {:else}
-    <div class="layout">
-      <aside class="panel panelbody">
+    <div class="layout" class:split>
+      {#if !split}<aside class="panel panelbody">
         <h2>Ordner</h2>
         {#each data.shares as f}
           <button class="user" use:dropTarget={()=>({drag,id:f.id,dir:'',disabled:view!=='Dateimanager'})} aria-pressed={f.id===id} onclick={()=>{select(f.id);message=''}} disabled={busy}>
@@ -103,9 +116,22 @@
             {f.name}
           </button>
         {/each}
-      </aside>
+      </aside>{/if}
       {#if view==='Dateimanager'}
-        {#key id}<FileBrowser {drag} {revision} bind:clip bind:cut shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
+        <div class="pane" class:focused={split&&side===0} use:focusPane={0}>
+          {#if split}<select class="input" aria-label="Linke Freigabe" value={id} onchange={e=>select(e.currentTarget.value)}>
+            {#each data.shares as share}<option value={share.id}>{share.name}</option>{/each}
+          </select>{/if}
+          {#key id}<FileBrowser {drag} {revision} active={!split||side===0} activate={()=>side=0} bind:clip bind:cut shares={data.shares} {id} name={current.name} {onunauthorized}/>{/key}
+        </div>
+        {#if split&&second}
+          <div class="pane" class:focused={side===1} use:focusPane={1}>
+            <select class="input" aria-label="Rechte Freigabe" value={second.id} onchange={e=>right=e.currentTarget.value}>
+              {#each data.shares as share}<option value={share.id}>{share.name}</option>{/each}
+            </select>
+            {#key second.id}<FileBrowser {drag} {revision} active={side===1} activate={()=>side=1} bind:clip bind:cut shares={data.shares} id={second.id} name={second.name} {onunauthorized}/>{/key}
+          </div>
+        {/if}
       {:else}
         <section class="panel panelbody">
           <h2>{current.name}</h2>
@@ -134,6 +160,11 @@
 <style>
   :global(.nx-drop){outline:2px solid var(--nx-accent);outline-offset:-2px;background:var(--nx-soft)!important}
   .layout,.cols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+  .pane{display:grid;min-width:0;gap:8px;grid-template-columns:minmax(0,1fr);container-type:inline-size}
+  .focused>select{border-color:var(--nx-accent);box-shadow:0 0 0 1px var(--nx-accent)}
+  .layout.split{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split :global(.entries){max-height:52vh;overflow:auto}
+  @media(max-width:850px){.layout.split{grid-template-columns:minmax(0,1fr)}}
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
   .line,.tabs,.choice,.user{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .line{justify-content:space-between}

@@ -11,6 +11,8 @@ api={'/setup/status':{},'/me':me,'/navigation':dict(items=[]),'/notifications':[
 info=dict(users={u:dict(name=u,groups=['Familie'.lower()],disabled=False) for u in ['anna','max']},groups=['familie','studio'],shares=[dict(id=str(i+1),name=n,path='/srv/nexos-volumes/'+str(i+1),description='Gemeinsame Aufnahmen') for i,n in enumerate(['Fotos','Dokumente','Filme','Sicherung'])],rules={'1':dict(smb=True,rights={'g:familie':'ro','u:anna':'rw'})},network=dict(enabled=False,auto=False,server='NEXOS',workgroup='WORKGROUP'),active=False,available=True,effective={'1':dict(anna='rw',max='ro')})
 entries=[dict(name=n,directory=i<3,modified='2026-12-20T13:00:00Z',size=i*451981,mode='-rw-------') for i,n in enumerate(['Urlaub','Familie','Rohdaten','Bergsee.jpg','Küste.jpg','Projektplan.pdf','Notizen.txt'])]
 actions=[]
+retention={}
+batches=[]
 api['/jobs']=[]
 api['/system/status']=dict(hostname='nexos-dev',os='Debian',cpuPercent=8,cpuCount=4,memTotal=8589934592,memAvailable=6442450944,diskTotal=128849018880,diskFree=85899345920,uptimeSeconds=49000,broker=dict(reachable=True))
 def answer(route):
@@ -19,6 +21,9 @@ def answer(route):
         assert route.request.method=='POST'
         api['/jobs'][0].update(state='paused' if path.endswith('pause') else 'running',progress=81,message='',resumable=True,user_id=1)
         return route.fulfill(status=204)
+    if path in ['/api/v1/jobs/75/transfer','/api/v1/jobs/76/transfer']:
+        name='Küste.jpg' if '/75/' in path else 'Bergsee.jpg'
+        return route.fulfill(json=dict(source='1',target='2',path=name,to='Urlaub/'+name,batch='together'))
     if path=='/api/v1/jobs/75/conflict':
         return route.fulfill(json=dict(key='current',source='1',target='2',path='Urlaub/Küste.jpg',to='Archiv/Urlaub/Küste.jpg',sourceBytes=5242880,targetBytes=4194304,sourceTime='2026-12-20T13:00:00Z',targetTime='2025-09-01T14:00:00Z',move=False))
     if path=='/api/v1/jobs/75/resolve':
@@ -27,6 +32,11 @@ def answer(route):
         api['/jobs'][0].update(state='running',message='')
         return route.fulfill(status=204)
     if path=='/api/v1/storage/transfers':
+        if route.request.post_data_json.get('batch'):
+            q=route.request.post_data_json
+            assert len(q['batch'])==36 and q['path'] in ['Küste.jpg','Bergsee.jpg'] and q['target']=='2'
+            batches.append(q['batch'])
+            return route.fulfill(status=202,json=dict(id=200+len(batches)))
         if route.request.post_data_json.get('conflict')=='merge':
             assert route.request.post_data_json==dict(source='1',target='2',path='Urlaub',to='Urlaub',directory=True,conflict='merge',fileConflict='ask')
             actions.append('merged')
@@ -48,6 +58,10 @@ def answer(route):
         actions.append(op)
         if op=='info':return route.fulfill(json=info)
         if op=='list':return route.fulfill(json=entries if not q['path'] else [])
+        if op=='retention':return route.fulfill(json=dict(days=retention.get(q['id'],0)))
+        if op=='setRetention':
+            retention[q['id']]=q['days']
+            return route.fulfill(json=dict(days=q['days']))
         if op=='bin':return route.fulfill(json=[])
         if op=='mkdir':
             assert q['queue']
@@ -87,6 +101,46 @@ with sync_playwright() as pw:
         p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_text('Bergsee.jpg',exact=True).wait_for()
     capture('dateien')
+    click('Zwei Fenster')
+    panes=p.get_by_role('region',name='Dateimanager')
+    assert panes.count()==2
+    assert p.get_by_label('Rechte Freigabe').input_value()=='2'
+    left,right=panes.nth(0),panes.nth(1)
+    right.get_by_role('button',name='Urlaub',exact=True).click()
+    right.get_by_text('Leerer Ordner').wait_for()
+    left.get_by_role('button',name='Küste.jpg',exact=True).drag_to(right.get_by_text('Leerer Ordner'))
+    splitdialog=p.get_by_role('dialog')
+    assert splitdialog.get_by_label('Zielordner').input_value()=='2'
+    splitdialog.get_by_text('Urlaub',exact=True).first.wait_for(state='attached')
+    click('Schließen')
+    left.get_by_role('button',name='Bergsee.jpg',exact=True).click()
+    p.keyboard.press('Meta+a')
+    assert left.locator('.checked').count()==7 and not right.locator('.checked').count()
+    p.keyboard.press('Escape')
+    capture('zwei-fenster')
+    left.get_by_label('Bergsee.jpg auswählen').check()
+    left.get_by_label('Küste.jpg auswählen').check()
+    p.keyboard.press('Meta+c')
+    right.get_by_role('button',name='Einfügen (2)').click()
+    right.get_by_role('button',name='Einfügen (2)').wait_for(state='detached')
+    assert len(batches)==2 and len(set(batches))==1,batches
+    reads=actions.count('list')
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:201,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
+    p.wait_for_function("() => !document.querySelector('.indicator')")
+    for _ in range(40):
+        if actions.count('list')>=reads+2:break
+        p.wait_for_timeout(50)
+    assert actions.count('list')>=reads+2
+    click('Ein Fenster')
+    click('Papierkorb')
+    assert p.get_by_label('Aufbewahrung').input_value()=='0'
+    p.get_by_label('Aufbewahrung').select_option('30')
+    p.once('dialog',lambda d:d.accept())
+    with p.expect_response('**/storage/files'):
+        click('Speichern')
+    assert retention=={'1':30}
+    click('Zurück')
+    p.keyboard.press('Escape')
     def entry(name):return p.get_by_role('button',name=name,exact=True)
     entry('Bergsee.jpg').click()
     entry('Notizen.txt').click(modifiers=['Shift'])
@@ -157,7 +211,7 @@ with sync_playwright() as pw:
     assert dialog.get_by_label('Bei gleichem Namen').input_value()=='keep'
     dialog.get_by_label('Bei gleichem Namen').select_option('skip')
     dialog.get_by_role('button',name='Kopieren',exact=True).click()
-    p.get_by_role('link',name='Kopieren · 42 %').wait_for()
+    p.get_by_role('button',name='Kopieren · 42 %').wait_for()
     assert 'transfer' in actions
     p.set_viewport_size(dict(width=1320,height=900))
     p.get_by_label('Küste.jpg auswählen').check()
@@ -192,7 +246,18 @@ with sync_playwright() as pw:
         p.screenshot(path=out/('auftraege-'+title+'.png'))
     p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'running',resumable:true,user_id:1,progress:81,created_at:'2026-12-21T11:00:00Z'})}))''')
     card.get_by_text('81 %').wait_for()
-    p.get_by_role('link',name='Kopieren · 81 %').click()
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:76,kind:'files.copy',state:'running',resumable:true,user_id:1,progress:34,message:'68 / 200 MiB · 12 MiB/s · ca. 11s',created_at:'2026-12-21T11:00:00Z'})}))''')
+    p.locator('.indicator').click()
+    panel=p.get_by_role('region',name='Laufende Aufträge')
+    panel.get_by_text('Kopieren · 2 Einträge').wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        panel.screenshot(path=out/('aktivitaet-'+title+'.png'))
+    p.keyboard.press('Escape')
+    p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:76,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
+    p.get_by_role('button',name='Kopieren · 81 %').click()
+    p.get_by_role('region',name='Laufende Aufträge').get_by_text('Alle anzeigen').click()
     p.get_by_role('heading',name='Aufträge').wait_for()
     click('Pausieren')
     p.get_by_text('Pausiert',exact=True).wait_for()
@@ -215,7 +280,7 @@ with sync_playwright() as pw:
     assert 'resolved' in actions
     p.get_by_role('button',name='Pausieren').wait_for()
     p.evaluate('''() => window.jobsFeed.dispatchEvent(new MessageEvent('job',{data:JSON.stringify({id:75,kind:'files.copy',state:'done',progress:100,created_at:'2026-12-21T11:00:00Z'})}))''')
-    p.get_by_role('link',name='Kopieren · 81 %').wait_for(state='detached')
+    p.get_by_role('button',name='Kopieren · 81 %').wait_for(state='detached')
     p.goto('http://nexos.test/#/files')
     p.get_by_label('Urlaub auswählen').check()
     click('Kopieren nach …')

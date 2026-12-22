@@ -17,6 +17,7 @@ import (
 )
 
 type CopyRequest struct {
+	Batch        string `json:"batch,omitempty"`
 	FileConflict string `json:"fileConflict,omitempty"`
 	Move         bool   `json:"move,omitempty"`
 	Conflict     string `json:"conflict,omitempty"`
@@ -28,6 +29,9 @@ type CopyRequest struct {
 }
 
 func (q CopyRequest) Valid() bool {
+	if q.Batch != "" && !jobID.MatchString(q.Batch) {
+		return false
+	}
 	if q.Move && (q.Source == q.Target || q.Conflict == "replace" || len(path.Base(q.Path)) > 242) {
 		return false
 	}
@@ -65,6 +69,7 @@ type CopyProgress struct {
 	Destination        string
 	Token              string
 	Total, Bytes       int64
+	Planned, Processed int64
 	Done               bool
 }
 

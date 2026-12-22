@@ -4,7 +4,7 @@ Beschluss vom 20. Dezember 2026 · Bestandteil der [Roadmap](ROADMAP.md). Die An
 
 ## 1 · NAS-Grundausbau in dieser Reihenfolge
 
-### Stand nas12 und nächste Schritte
+### Stand nas14 und nächste Schritte
 
 Automatischer Poolstart, zentrale Entsperrung und Container mit Speicherabhängigkeiten sind implementiert. [Entscheidung und Testgrenzen](adr/0013-speicherstart.md). Nach dem einmaligen Reset der VM wurden automatische und manuelle ZFS-Entsperrung und Containerstart geprüft. Ein regulärer Neustart bleibt wegen einer Blockade der QXL-Konsole beim Herunterfahren offen. Weitere Prüfungen betreffen physische Geräte, LUKS beim Booten und eingeschaltetes SMB.
 
@@ -49,12 +49,14 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Verbindungen, offene Dateien und kopierbare Netzwerkpfade anzeigen. Time Machine und NFS anschließend erweitern.
 
 ### 1.6 · Nativer Dateimanager
-- [ ] nas12 · Ordner zusammenführen, Inhaltsvergleich und Rückfragen je Auftrag implementiert. ZFS-Abnahme offen.
+- [x] nas13 · Tastenkürzel, Bereichsauswahl, Rechtsklick, Ziehen auf Ordner, Pfadabschnitte und Freigaben, Aktualisierung nach Dateiaufträgen. Im Browser mit simulierten Freigaben geprüft.
+- [x] nas14 · [Zwei Fenster, gruppierte Aufträge und optionale Papierkorbfrist](adr/0020-dateimanager.md) im Browser und mit isoliertem ZFS-Testpool geprüft.
+- [x] nas12 · Ordner zusammenführen, Inhaltsvergleich und Rückfragen je Auftrag mit nas14 auf zwei ZFS-Datasets geprüft.
 - [x] nas11 · Verschieben zwischen zwei ZFS-Datasets auf nexos-dev geprüft, einschließlich Abbruch, Zielprüfung und Wiederherstellung. [Testprotokoll](adr/0018-verschieben.md#zfs-praxistest)
 - [x] nas10 · Kopien pausieren, nach Prozessneustart fortsetzen und abbrechen. Auftragsansicht und Dashboard zeigen den gespeicherten Stand.
 - [x] nas5 · Listen und Kacheln, Suche im Ordner, lokale Favoriten, Textvorschau, Eigenschaften, Mehrfachauswahl und Dateiaktionen innerhalb einer Freigabe. Blockweiser Transfer, Ordnerkopie und Papierkorb auf verschlüsseltem Testpool geprüft.
 - [ ] Wiederverwendbarer Verzeichnisbrowser, Listen und Kacheln, Suche, Favoriten, Vorschau, Eigenschaften und Rechte. Pfadgrenzen, Symlinks und Berechtigungen serverseitig prüfen.
-- [ ] Ordner und Dateien erstellen, Upload, Download, Kopieren, Ausschneiden, Einfügen, Verschieben, Umbenennen, Mehrfachauswahl, Kontextmenü, Drag-and-drop, Fortschritt, Konfliktbehandlung, Papierkorb und Wiederherstellung. Zwei-Fenster-Modus als späterer Ausbau.
+- [ ] Ordner und Dateien erstellen, Upload, Download, Kopieren, Ausschneiden, Einfügen, Verschieben, Umbenennen, Mehrfachauswahl, Kontextmenü, Drag-and-drop, Fortschritt, Konfliktbehandlung, Papierkorb und Wiederherstellung. Zwei-Fenster-Modus ab nas14.
 
 ## 2 · Docker nach dem NAS-Grundausbau
 

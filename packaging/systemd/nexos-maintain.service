@@ -1,7 +1,8 @@
 [Unit]
 Description=NexOS Snapshot- und Scrub-Zeitpläne
 After=nexos-restore.service zfs.target
-ConditionPathExistsGlob=/var/lib/nexos-storage/plan-*
+ConditionPathExistsGlob=|/var/lib/nexos-storage/plan-*
+ConditionPathExistsGlob=|/var/lib/nexos-storage/trash-*
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/nexos-broker --storage-task=maintain
@@ -10,7 +11,7 @@ UMask=0077
 StateDirectory=nexos-storage
 StateDirectoryMode=0700
 ProtectSystem=strict
-ReadWritePaths=/run/lock
+ReadWritePaths=/run/lock -/srv/nexos-volumes
 ProtectHome=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE

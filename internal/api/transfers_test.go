@@ -116,7 +116,7 @@ func TestPrivateConflictAfterRecovery(t *testing.T) {
 		user   int64
 		action string
 		status int
-	}{{uid + 1, "conflict", 403}, {uid, "conflict", 200}, {uid, "resolve", 409}} {
+	}{{uid + 1, "transfer", 403}, {uid, "transfer", 200}, {uid + 1, "conflict", 403}, {uid, "conflict", 200}, {uid, "resolve", 409}} {
 		r := httptest.NewRequest("POST", "https://example.test/", strings.NewReader(`{"key":"stale","rule":"replace"}`))
 		w := httptest.NewRecorder()
 		s.controlCopy(w, r, &rbac.Subject{UserID: tc.user, IsAdmin: true}, j, tc.action)
