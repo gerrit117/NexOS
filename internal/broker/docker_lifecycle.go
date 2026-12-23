@@ -40,6 +40,11 @@ func lifecycleAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	if err := q.Validate(); err != nil {
 		return nil, err
 	}
+	if q.Action != "discard" && q.Action != "restore" {
+		if err := checkRules(ctx, q.Name, q.Action, true); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := lifecycleInspect(ctx, q.ID, q.Name, q.State, q.Action); err != nil {
 		return nil, err
 	}

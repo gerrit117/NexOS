@@ -1,7 +1,7 @@
-VERSION ?= 0.2.2~organize1
+VERSION ?= 0.2.2~organize2
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
-DOCKER_MIN_WEB := 0.2.2~organize1
-DOCKER_MIN_BROKER := 0.2.2~dockerui13
+DOCKER_MIN_WEB := 0.2.2~organize2
+DOCKER_MIN_BROKER := 0.2.2~organize2
 ARCH    ?= amd64
 BUILD   := build
 MAINT   := NexOS <gerrit@nexos.local>

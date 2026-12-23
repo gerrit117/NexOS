@@ -4,9 +4,18 @@
   import DockerControl from './DockerControl.svelte';
   import { api, ApiError, type Me } from './api';
   let preparing=$state(false);
-  async function updateCheck(id?:string){
+  async function groupStatus(id:number){
+    if(!manage||settings||!Number.isSafeInteger(id))throw new Error('Zugriff verweigert.');
+    return api('GET','/system/docker/install/'+id);
+  }
+  async function groupAction(method:'GET'|'PUT'|'POST',data?:unknown){
     if(!manage||settings)throw new Error('Zugriff verweigert.');
-    try{return await api(id===undefined?'GET':'POST','/system/docker/updates',id===undefined?undefined:{id})}
+    try{return await api(method,'/system/docker/group',data)}
+    catch(e){if(e instanceof ApiError&&e.status===401)onlogout();throw e}
+  }
+  async function updateCheck(id?:string|string[]){
+    if(!manage||settings)throw new Error('Zugriff verweigert.');
+    try{return await api(id===undefined?'GET':'POST','/system/docker/updates',id===undefined?undefined:Array.isArray(id)?{ids:id}:{id})}
     catch(e){if(e instanceof ApiError && e.status===401)onlogout();throw e}
   }
   async function layout(data?:unknown){
@@ -57,7 +66,7 @@
         const el = document.createElement(it.element);
         Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
         if(it.plugin==='docker'&&!isSettings)Object.assign(el,{layout});
-        if (allow) Object.assign(el,{containerAction,updateCheck,networkAction,manageList:()=>wizard='manage'});
+        if (allow) Object.assign(el,{containerAction,groupAction,groupStatus,updateCheck,networkAction,manageList:()=>wizard='manage'});
         if (isSettings) Object.assign(el, { view: 'settings' });
         h.replaceChildren(el);
         phase = 'ready';

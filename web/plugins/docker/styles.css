@@ -178,3 +178,8 @@ dialog fieldset{margin:16px 0 0;padding:8px 12px;border:1px solid var(--nx-line)
  .compact .tools.opened{grid-row:auto}
  .compact .usage{font-size:.77rem}
 }
+.group-dialog h3{margin:18px 0 6px;font-size:15px}
+.group-dialog p{margin:8px 0 16px;line-height:1.55}
+.group-dialog>.controls{margin-top:22px;justify-content:flex-end}
+.group-dialog select{min-width:0}
+.markers input[type=checkbox]{width:18px;height:18px;accent-color:var(--nx-accent);cursor:pointer}

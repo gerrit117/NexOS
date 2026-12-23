@@ -80,7 +80,8 @@ func (s *Server) handleDockerUpdates(w http.ResponseWriter, r *http.Request, sub
 	w.Header().Set("Cache-Control", "no-store")
 	var plan store.DockerSchedule
 	var q struct {
-		ID string `json:"id"`
+		ID  string   `json:"id"`
+		IDs []string `json:"ids"`
 	}
 	if r.Method == "PUT" {
 		if !readJSON(w, r, &plan) {
@@ -95,7 +96,19 @@ func (s *Server) handleDockerUpdates(w http.ResponseWriter, r *http.Request, sub
 		if !readJSON(w, r, &q) {
 			return
 		}
-		if q.ID != "" && !di.ValidDigest("sha256:"+q.ID) {
+		if q.IDs != nil {
+			if len(q.IDs) == 0 || len(q.IDs) > 100 || q.ID != "" {
+				writeError(w, 400, "Ungültige Auswahl.")
+				return
+			}
+			for _, id := range q.IDs {
+				if !di.ValidDigest("sha256:" + id) {
+					writeError(w, 400, "Ungültige Container-ID.")
+					return
+				}
+			}
+			q.ID = strings.Join(q.IDs, ",")
+		} else if q.ID != "" && !di.ValidDigest("sha256:"+q.ID) {
 			writeError(w, 400, "Ungültige Container-ID.")
 			return
 		}
@@ -130,7 +143,7 @@ func (s *Server) handleDockerUpdates(w http.ResponseWriter, r *http.Request, sub
 		u.only = q.ID
 		u.ignored = map[string]bool{}
 		u.requests <- q.ID
-		s.audit(r, sub, "docker.updates.check", q.ID, "angefordert", "")
+		s.audit(r, sub, "docker.updates.check", strings.Split(q.ID, ",")[0], "angefordert", fmt.Sprint(len(q.IDs)))
 		status = 202
 	}
 	writeJSON(w, status, struct {
@@ -246,9 +259,13 @@ func (s *Server) collectUpdates(ctx context.Context, only string) (map[string]st
 	if err := readPlugin(ctx, plugin.Socket, "containers", &list); err != nil {
 		return nil, err
 	}
+	selected := map[string]bool{}
+	for _, id := range strings.Split(only, ",") {
+		selected[id] = true
+	}
 	tags := map[string][]string{}
 	for _, c := range list {
-		if c.Managed && !c.Backup && c.UpdateTag == "" && (only == "" || only == c.IDFull) {
+		if c.Managed && !c.Backup && c.UpdateTag == "" && (only == "" || selected[c.IDFull]) {
 			var images []struct {
 				IDFull string
 				Tags   []string
@@ -268,7 +285,7 @@ func (s *Server) collectUpdates(ctx context.Context, only string) (map[string]st
 	}
 	cache := map[string]answer{}
 	for _, c := range list {
-		if !c.Managed || c.Backup || !di.ValidDigest("sha256:"+c.IDFull) || (only != "" && c.IDFull != only) {
+		if !c.Managed || c.Backup || !di.ValidDigest("sha256:"+c.IDFull) || (only != "" && !selected[c.IDFull]) {
 			continue
 		}
 		if ctx.Err() != nil {

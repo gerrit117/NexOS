@@ -177,7 +177,7 @@ func ResumeContainers(ctx context.Context) error {
 	}
 	for _, c := range cs {
 		p := c.Config.Labels[policyLabel]
-		if (p != "always" && p != "unless-stopped") || c.State.Status != "exited" || suppressed(c.ID, p) || canStart(c) != nil {
+		if (p != "always" && p != "unless-stopped") || c.State.Status != "exited" || suppressed(c.ID, p) || canStart(c) != nil || checkRules(ctx, strings.TrimPrefix(c.Name, "/"), "start", false) != nil {
 			continue
 		}
 		if _, err := dockerCommand(ctx, "", "start", c.ID); err != nil {

@@ -39,6 +39,16 @@ def respond(route):
         if k.endswith('/stats'):
             statRequests.append(k)
             return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
+        if k=='/system/docker/group':
+            if req.method=='PUT':
+                rules.update(req.post_data_json)
+                rules['revision']+=1
+            if req.method=='POST':
+                groups.append(req.post_data_json)
+                return route.fulfill(status=202,json=dict(id=712))
+            return route.fulfill(json=rules)
+        if k=='/system/docker/install/712':
+            return route.fulfill(json=dict(id=712,state='done',message='2 von 2 erfolgreich'))
         if k=='/system/docker/layout':
             if req.method=='PUT':
                 board.update(req.post_data_json)
@@ -54,7 +64,7 @@ def respond(route):
             return route.fulfill(json={})
         if k == '/system/docker/updates':
             if req.method=='POST':
-                which=req.post_data_json['id']
+                which=req.post_data_json.get('id',','.join(req.post_data_json.get('ids',[])))
                 checks.append(which)
                 update_status.update(last=1797735600,results={
                     cid:dict(installed='old',latest='new',checked=1797735600),
@@ -398,6 +408,38 @@ with sync_playwright() as pw:
     page.locator('.compact .tile').first.wait_for()
     assert page.locator('.pins button').count()==1 and button('Favorit jellyfin-1').get_attribute('aria-pressed')=='true'
     assert board['cards']['navidrome-3']['rank']==2 and board['cpu'] and board['ram'] and board['network']
+    groups=[]
+    rules=dict(revision=0,entries={})
+    page.set_viewport_size(dict(width=1320,height=920))
+    click('Startregeln')
+    dialog=page.get_by_role('dialog')
+    dialog.get_by_role('combobox',name='Container',exact=True).select_option('jellyfin-1')
+    dialog.get_by_label('Start nach').select_option('immich-2')
+    click('Hinzufügen')
+    dialog.get_by_label('Bedingung immich-2').select_option(label='Healthcheck bestanden')
+    dialog.get_by_label('Mindestlaufzeit',exact=False).fill('3')
+    page.screenshot(path=out/'startregeln.png')
+    click('Speichern')
+    dialog.wait_for(state='hidden')
+    assert rules['entries']['jellyfin-1']==dict(after={'immich-2':True},delay=3)
+    click('Aktionen Multimedia')
+    dialog.get_by_role('combobox',name='Aktion',exact=True).select_option('check')
+    dialog.get_by_role('button',name='Updates prüfen (').click()
+    dialog.wait_for(state='hidden')
+    assert ',' in checks[-1]
+    click('Auswählen')
+    for n in ['jellyfin-1','immich-2']:
+        page.get_by_label('Auswählen '+n,exact=True).check()
+    click('Aktionen (2)')
+    dialog.get_by_text('immich-2 → jellyfin-1',exact=True).wait_for()
+    dialog.get_by_text('jellyfin-1 → immich-2',exact=True).wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path=out/('gruppe-'+title+'.png'))
+    click('Neu starten (2)')
+    dialog.wait_for(state='hidden')
+    assert groups[-1]['action']=='restart' and len(groups[-1]['members'])==2
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')

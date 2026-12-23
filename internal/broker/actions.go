@@ -64,6 +64,7 @@ func DefaultActions(version string) map[string]Action {
 	}
 	addDockerActions(actions)
 	actions["docker.network"] = Action{Perm: "docker.admin", Run: networkAction}
+	actions["docker.rules"] = Action{Perm: "docker.admin", Run: ruleAction}
 	actions["docker.lifecycle"] = Action{Perm: "docker.admin", Run: lifecycleAction}
 	actions["docker.shares"] = Action{Perm: "docker.admin", Run: func(ctx context.Context, p json.RawMessage) (any, error) { return pool.DockerFolders() }}
 	actions["docker.folders"] = Action{Perm: "docker.admin", Run: folderAction}

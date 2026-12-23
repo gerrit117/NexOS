@@ -391,3 +391,12 @@ POST /api/v1/storage/files ist auf Webadministratoren über HTTPS beschränkt. D
 - GET /api/v1/system/docker/shares erfordert docker.admin und die aktive Docker-Verwaltung. Die Antwort enthält id und name freigegebener Mount-Quellen. Der Installationsplan verwendet type share und die ID als source. Die Prüfung erfolgt vor der Containeranlage erneut.
 
 Siehe [ADR 0012](adr/0012-dateidienste.md).
+
+## Docker-Gruppen ab organize2
+
+Aktives Docker-Plugin, docker.read und docker.admin erforderlich.
+
+- GET `/api/v1/system/docker/group` liefert revision und entries. Die Schlüssel sind technische Containernamen. Pro Regel enthält after die vorausgesetzten Namen. true verlangt einen erfolgreichen Healthcheck, false nur den laufenden Dienst. delay ist die Mindestlaufzeit in Sekunden von 0 bis 15.
+- PUT auf denselben Pfad ersetzt die vollständige Regelliste mit Revisionsprüfung. Beispiel `{"revision":0,"entries":{"app":{"after":{"db":true,"redis":false},"delay":2}}}`.
+- POST auf denselben Pfad erhält revision, action (start, stop oder restart) und members mit 1 bis 100 Einzelbefehlen. Jeder Befehl enthält die gleiche action, vollständige id, name, state und bei stop oder restart den Namen in confirm. Antwort 202 mit id des Auftrags. Fortschritt über `/api/v1/system/docker/install/{id}` oder die globale Auftragsverwaltung.
+- POST `/api/v1/system/docker/updates` akzeptiert auch ids mit 1 bis 100 vollständigen IDs anstelle von id. Während der Prüfung enthält only diese IDs kommasepariert.

@@ -7,16 +7,19 @@
 <script lang='ts'>
   import { get, PluginApiError, UNAUTHORIZED_EVENT } from './api';
   import { webTarget, appKind, formatPercent, formatBytes, formatDate, portText, stateInfo } from './format';
+  import GroupDialog from './GroupDialog.svelte';
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
 
   // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { layout,networkAction,manageList,containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+  let { groupStatus,groupAction,layout,networkAction,manageList,containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    groupStatus?:(id:number)=>Promise<{state:string;message:string;error?:string}>;
+    groupAction?:(method:'GET'|'PUT'|'POST',data?:unknown)=>Promise<any>;
     layout?:(data?:Layout)=>Promise<Layout>;
     networkAction?:(data:Record<string,string>)=>Promise<void>;
     manageList?:()=>void;
-    updateCheck?: (id?:string)=>Promise<UpdateStatus>;
+    updateCheck?: (id?:string|string[])=>Promise<UpdateStatus>;
     containerAction?: (command:Record<string,string>)=>Promise<void>;
     apiBase?: string;
     view?: 'operation' | 'settings';
@@ -205,11 +208,33 @@
   let updateError=$state('');
   let generation=0;
   let timer:ReturnType<typeof setTimeout>;
+  let lastGroup=$state(0);
+  $effect(()=>{
+    const id=lastGroup,status=groupStatus;
+    if(!id||!status)return;
+    let active=true,timeout:ReturnType<typeof setTimeout>;
+    async function refresh(){
+      try{
+        const job=await status!(id);
+        if(!active)return;
+        if(['done','failed','canceled'].includes(job.state)){
+          lastGroup=0;notice=job.message;failure=job.error??'';reload++;
+        }else timeout=setTimeout(refresh,1200);
+      }catch{if(active){lastGroup=0;failure='Status unter Aufträge prüfen.'}}
+    }
+    void refresh();
+    return ()=>{active=false;clearTimeout(timeout)};
+  });
+  let choosing=$state(false),picked=$state<string[]>([]),batch=$state<Container[]>(),rulesMode=$state(false);
+  function openBatch(items:Container[],edit=false){
+    rulesMode=edit;
+    batch=items.filter(c=>c.managed&&!c.backup);
+  }
   const eligible=$derived(containers.filter(c=>c.managed&&!c.backup));
   const pendingUpdates=$derived(eligible.filter(c=>available(updates?.results[c.idFull])).length);
   function available(r?:UpdateResult){return !!r?.latest && r.latest!==r.installed}
   function stamp(seconds:number){return new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
-  async function readUpdates(id?:string){
+  async function readUpdates(id?:string|string[]){
     if(!updateCheck)return;
     clearTimeout(timer);
     const request=++generation;
@@ -565,6 +590,9 @@
           </div>
         </div>
         <div class="markers">
+          {#if choosing&&c.managed&&!c.backup}
+            <input type="checkbox" aria-label={'Auswählen '+c.name} bind:group={picked} value={c.idFull}/>
+          {/if}
           {#if ready&&!c.backup}
             <button class="mini star" title="Favorit" aria-label={'Favorit '+c.name} aria-pressed={!!a.favorite} disabled={saving} onclick={()=>flag(c.name,'favorite')}>{a.favorite?'★':'☆'}</button>
             <button class="mini" title={a.pinned?'Lösen':'Anheften'} aria-label={'Anheften '+c.name} aria-pressed={!!a.pinned} disabled={saving} onclick={()=>flag(c.name,'pinned')}>
@@ -594,7 +622,7 @@
           {#if updateCheck&&c.managed}
             {@const r=updates?.results[c.idFull]}
             {#if updates?.installing===c.idFull}<span class="badge">Update läuft …</span>
-            {:else if updates?.busy&&(!updates.only||updates.only===c.idFull)}<span class="badge">Prüfung läuft …</span>
+            {:else if updates?.busy&&(!updates.only||updates.only.split(',').includes(c.idFull))}<span class="badge">Prüfung läuft …</span>
             {:else if updates?.failed?.[c.idFull]}<span class="badge bad">Update fehlgeschlagen</span>
             {:else if r?.error}<span class="badge bad">Prüfung fehlgeschlagen</span>
             {:else if available(r)}<button class="badge warn" disabled={working||!!updates?.installing} onclick={()=>perform(c,'update')}>Update verfügbar</button>
@@ -667,6 +695,14 @@
 
 {#snippet dashboard()}
   <div class="toolbar">
+    {#if groupAction&&eligible.length}
+      <button class="btn" aria-pressed={choosing} onclick={()=>{choosing=!choosing;picked=[]}}>{choosing?'Auswahl beenden':'Auswählen'}</button>
+      {#if choosing}
+        <button class="btn" disabled={!picked.length} onclick={()=>openBatch(eligible.filter(c=>picked.includes(c.idFull)))}>Aktionen ({picked.length})</button>
+      {:else}
+        <button class="btn" onclick={()=>openBatch(eligible,true)}>Startregeln</button>
+      {/if}
+    {/if}
     <input type="search" aria-label="Container suchen" placeholder="Name, Image oder Tag suchen" bind:value={query}/>
     <select aria-label="Status filtern" bind:value={filter}>
       <option value="">Alle ({apps.length})</option>
@@ -725,6 +761,9 @@
           {g.name} <span class="muted">{g.list.length}</span>
           {#if g.count}<span class="badge warn">{g.count} {g.count===1?'Update':'Updates'}</span>{/if}
         </button>
+        {#if groupAction&&g.list.some(c=>c.managed&&!c.backup)}
+          <button class="plain" aria-label={'Aktionen '+g.name} onclick={()=>openBatch(g.list)}>{searching?'Treffer':'Aktionen'}</button>
+        {/if}
         <button class="plain" disabled={saving} aria-label={'Ordner bearbeiten '+g.name} onclick={()=>editView('folder',g.name)}>Bearbeiten</button>
       </div>
     {:else if board.folders.length}<h2 class="groupbar" class:target={hover==='folder:'} use:dropZone={{folder:''}}>Ohne Ordner <span class="muted">{g.list.length}</span></h2>{/if}
@@ -736,6 +775,13 @@
     <section class="panel">{#if searching}Keine passenden Container. <button class="btn" onclick={()=>query=tag=filter=''}>Filter löschen</button>{:else}Keine Container vorhanden.{/if}</section>
   {/each}
   </div>
+  {#if batch&&groupAction}
+    <GroupDialog items={batch} edit={rulesMode} call={groupAction} check={readUpdates} close={(msg,id)=>{
+      batch=undefined;
+      if(id){lastGroup=id;failure=''}
+      if(msg){notice=msg;choosing=false;picked=[];reload++}
+    }}/>
+  {/if}
   {#if editor}
     <dialog use:modal aria-labelledby="edit-title" oncancel={e=>{if(saving||decoding)e.preventDefault();else editor=''}}>
       <form onsubmit={e=>{e.preventDefault();saveEditor()}}>

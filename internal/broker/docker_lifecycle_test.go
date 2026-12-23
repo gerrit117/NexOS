@@ -11,6 +11,9 @@ import (
 )
 
 func TestDockerLifecycle(t *testing.T) {
+	oldDir := stopDir
+	stopDir = t.TempDir()
+	t.Cleanup(func() { stopDir = oldDir })
 	id := strings.Repeat("a", 64)
 	old := dockerCommand
 	t.Cleanup(func() { dockerCommand = old })

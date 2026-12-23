@@ -110,6 +110,16 @@ func TestDockerUpdates(t *testing.T) {
 	const url = "/api/v1/system/docker/updates"
 	e.createUser(admin, "leser", "docker.read")
 	reader := e.login("leser", "passwort-fuer-leser")
+	for _, m := range []string{"GET", "PUT", "POST"} {
+		if status, _, _ := e.do(m, "/api/v1/system/docker/group", reader, nil); status != 403 {
+			t.Fatal(m, status)
+		}
+	}
+	for _, ids := range [][]string{{}, {"bad"}, {id, "bad"}} {
+		if status, _, _ := e.do("POST", url, admin, map[string]any{"ids": ids}); status != 400 {
+			t.Fatal(ids, status)
+		}
+	}
 	const layoutURL = "/api/v1/system/docker/layout"
 	layout := store.DockerLayout{Folders: []store.DockerFolder{{Name: "Medien"}}, Cards: map[string]store.DockerCard{}}
 	if status, _, _ := e.do("PUT", layoutURL, reader, layout); status != 200 {

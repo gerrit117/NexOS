@@ -70,7 +70,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Automatische App-Icons aus geprüften Community-Vorlagen beim Katalogausbau ergänzen.
 
 ### Steuerung
-- [ ] Hohe Priorität · Ordner starten, stoppen und neu starten, Mehrfachaktionen, Startreihenfolge, Abhängigkeiten, Verzögerungen und Healthchecks. Zyklen erkennen und Teilfehler pro Container melden.
+- [x] [Docker 2](adr/0025-docker-gruppen.md) · Ordner starten, stoppen und neu starten, Mehrfachaktionen, Startreihenfolge, Abhängigkeiten, Verzögerungen und Healthchecks. Zyklen erkennen und Teilfehler pro Container melden.
+- [ ] Native Docker-Autostarts, Wartung und Containerwechsel mit Startregeln koordinieren. Übernahme bestehender Neustartregeln ausdrücklich bestätigen lassen.
 - [ ] Mittlere Priorität · Zeitpläne, Duplizieren, Konfiguration exportieren und importieren. Geheimnisse schützen.
 
 ### NAS-Integration
