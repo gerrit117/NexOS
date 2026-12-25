@@ -38,3 +38,27 @@ func TestGuard(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+func TestManagedAutostart(t *testing.T) {
+	p := samplePlan()
+	p.Restart = "unless-stopped"
+	p.ManagedStart = true
+	args, _, e := createArgs(p)
+	opts := strings.Join(args, " ")
+	if e != nil || !strings.Contains(opts, "--restart no") || !strings.Contains(opts, managedLabel+"=true") || !strings.Contains(opts, policyLabel+"=unless-stopped") {
+		t.Fatal(args, e)
+	}
+	p.ManagedStart = false
+	if nativePolicy(p) != "unless-stopped" {
+		t.Fatal("native policy")
+	}
+	p.StartRule = &di.Rule{After: map[string]bool{"db": true}}
+	if p.Validate() == nil {
+		t.Fatal("automatic start bypass")
+	}
+	p.ManagedStart = true
+	p.StartRule.After[p.Name] = true
+	if p.Validate() == nil {
+		t.Fatal("cycle")
+	}
+}

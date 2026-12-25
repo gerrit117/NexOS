@@ -117,7 +117,9 @@ func checkRules(ctx context.Context, name, action string, wait bool) error {
 	if action != "start" && action != "restart" {
 		return nil
 	}
-	rule := rules.Entries[name]
+	return waitRule(ctx, rules.Entries[name], wait)
+}
+func waitRule(ctx context.Context, rule di.Rule, wait bool) error {
 	if len(rule.After) == 0 {
 		return nil
 	}

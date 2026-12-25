@@ -18,7 +18,15 @@ const policyLabel = "nexos.storage.restart"
 
 var stopDir = "/var/lib/nexos-containers"
 
+const managedLabel = "nexos.start.managed"
+
+func guardedContainer(c inspected) bool {
+	return len(dependencies(c)) > 0 || c.Config.Labels[managedLabel] == "true"
+}
 func guarded(p di.Plan) bool {
+	if p.ManagedStart {
+		return true
+	}
 	for _, m := range p.Mounts {
 		if m.Type == "share" {
 			return true
@@ -116,7 +124,7 @@ func listContainers(ctx context.Context, managedOnly bool) ([]inspected, error) 
 		if dec.Decode(&c.ID) != nil || dec.Decode(&c.Name) != nil || dec.Decode(&c.State.Status) != nil || dec.Decode(&c.Config.Labels) != nil || dec.Decode(&c.Mounts) != nil || !idPattern.MatchString(c.ID) {
 			return nil, errManaged
 		}
-		if managedOnly && (!ownedContainer(c) || len(dependencies(c)) == 0) {
+		if managedOnly && (!ownedContainer(c) || !guardedContainer(c)) {
 			continue
 		}
 		out = append(out, c)

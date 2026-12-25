@@ -51,6 +51,8 @@ func TestDockerGroupJob(t *testing.T) {
 				return
 			}
 			switch req.Action {
+			case "docker.managed":
+				fmt.Fprintf(conn, `{"ok":true,"result":[{"id":%q,"name":"db","state":"exited"}]}`, strings.Repeat("b", 64))
 			case "docker.rules":
 				fmt.Fprint(conn, `{"ok":true,"result":{"revision":1,"entries":{"app":{"after":{"db":true}}}}}`)
 			case "docker.lifecycle":
@@ -88,6 +90,7 @@ func TestDockerGroupJob(t *testing.T) {
 			if len(calls) != 3 || <-calls != "start db" || <-calls != "start app" || <-calls != "start other" || !strings.Contains(j.Message, "2 von 3") || !strings.Contains(j.Error, "app") {
 				t.Fatal(j)
 			}
+			exerciseTimers(t, s, e, admin, calls)
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

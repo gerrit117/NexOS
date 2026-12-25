@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 23. Dezember 2026
+**Stand:** 25. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -11,7 +11,9 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 [Docker 1](adr/0024-docker-organisation.md) ergänzt die Organisation der persönlichen Containeransicht.
 
-[Docker 2](adr/0025-docker-gruppen.md) ergänzt Gruppenaktionen und serverweite Startregeln für NexOS. Als Nächstes folgen Zeitpläne, Duplizieren und der geschützte Konfigurationstransfer.
+[Docker 2](adr/0025-docker-gruppen.md) ergänzt Gruppenaktionen und serverweite Startregeln für NexOS.
+
+[Docker 3](adr/0026-docker-zeitplaene.md) ergänzt Zeitpläne, Duplizieren, Konfigurationstransfer und die optionale Übernahme des Autostarts. Als Nächstes folgt die Auswahl und Erstellung von Unterordnern in NAS-Freigaben.
 
 [nas17](adr/0023-fruehere-versionen.md) bringt die Snapshot-Auswahl, den Vergleich und die Wiederherstellung in den Dateimanager.
 

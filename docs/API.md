@@ -400,3 +400,13 @@ Aktives Docker-Plugin, docker.read und docker.admin erforderlich.
 - PUT auf denselben Pfad ersetzt die vollständige Regelliste mit Revisionsprüfung. Beispiel `{"revision":0,"entries":{"app":{"after":{"db":true,"redis":false},"delay":2}}}`.
 - POST auf denselben Pfad erhält revision, action (start, stop oder restart) und members mit 1 bis 100 Einzelbefehlen. Jeder Befehl enthält die gleiche action, vollständige id, name, state und bei stop oder restart den Namen in confirm. Antwort 202 mit id des Auftrags. Fortschritt über `/api/v1/system/docker/install/{id}` oder die globale Auftragsverwaltung.
 - POST `/api/v1/system/docker/updates` akzeptiert auch ids mit 1 bis 100 vollständigen IDs anstelle von id. Während der Prüfung enthält only diese IDs kommasepariert.
+
+## Docker-Zeitpläne und Transfer ab organize3
+
+Alle Routen erfordern aktive Docker-Verwaltung, docker.read und docker.admin.
+
+- GET `/api/v1/system/docker/timers` liefert timers und zone. Die Felder owner, enabled und last bezeichnen ausführenden Nutzer, Aktivierung und letzten reservierten Kalendertag in Serverzeit.
+- POST auf denselben Pfad speichert etwa `{"action":"start","clock":"07:20","days":[1,2,3,4,5],"targets":[{"id":"<64 Hexzeichen>","name":"web"}]}`. Sonntag hat den Wert 0. Erlaubt sind start, stop und restart. Optional ersetzt replace mit einer bestehenden Zeitplan-ID den Eintrag atomar.
+- PUT mit id und enabled pausiert oder aktiviert. PUT mit id und remove=true entfernt einen Zeitplan.
+- GET `/api/v1/system/docker/transfer?id=…` liefert format=nexos.container.v1 sowie plan ohne replace und ohne Variablenwerte. POST auf denselben Pfad validiert die Datei bis 48 KiB ohne Installation.
+- POST `/api/v1/system/docker/install` akzeptiert zusätzlich managedStart für always und unless-stopped sowie bei einer Neuinstallation optional startRule mit after und delay gemäß Docker 2. Die Übernahme einer Startregel mit automatischem Start setzt managedStart voraus.

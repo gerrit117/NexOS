@@ -3,8 +3,8 @@
   import type {Container} from './types';
   type Rule={after:Record<string,boolean>,delay:number};
   type Rules={revision:number,entries:Record<string,Rule>};
-  let {items,edit,call,check,close}:{
-    items:Container[],edit:boolean,call:(m:'GET'|'PUT'|'POST',data?:unknown)=>Promise<any>,
+  let {items,edit,schedule,call,check,close}:{
+    items:Container[],edit:boolean,schedule:()=>void,call:(m:'GET'|'PUT'|'POST',data?:unknown)=>Promise<any>,
     check:(ids:string[])=>Promise<void>,close:(msg?:string,id?:number)=>void
   }=$props();
   let dialog:HTMLDialogElement;
@@ -67,7 +67,7 @@
   <h2 id="group-title">{edit?'Startregeln':items.length+' Container'}</h2>
   {#if rules}
     {#if edit}
-      <p class="muted small">Serverweit für NexOS-Starts. Docker-Autostart folgt eigenen Regeln.</p>
+      <p class="muted small">Serverweit für NexOS-Starts. Autostart beim Bearbeiten des Containers auf NexOS umstellen.</p>
       <label>Container<select bind:value={name} onchange={()=>dep=''}>
         {#each options as n}<option value={n}>{n}{names.includes(n)?'':' (fehlt)'}{getRule(n)?' · geregelt':''}</option>{/each}
       </select></label>
@@ -91,6 +91,7 @@
         <button class="plain" disabled={!dep} onclick={add}>Hinzufügen</button>
       {/if}
     {:else}
+      <button class="plain" onclick={schedule}>Zeitplan anlegen</button>
       <label>Aktion<select bind:value={action}>
         {#each Object.entries(labels) as [key,title]}<option value={key}>{title}</option>{/each}
       </select></label>

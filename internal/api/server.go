@@ -102,6 +102,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
 	mux.Handle("GET /api/v1/system/docker/managed", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("POST /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("PUT /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("GET /api/v1/system/docker/transfer", s.perm("docker.admin", s.handleDockerTransfer))
+	mux.Handle("POST /api/v1/system/docker/transfer", s.perm("docker.admin", s.handleDockerTransfer))
 	mux.Handle("GET /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
 	mux.Handle("PUT /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
 	mux.Handle("POST /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
@@ -293,7 +298,10 @@ func (s *Server) subject(r *http.Request) (*rbac.Subject, error) {
 		_ = s.cfg.Store.DeleteSession(ctx, sess.TokenHash)
 		return nil, errors.New("abgelaufen")
 	}
-	u, err := s.cfg.Store.UserByID(ctx, sess.UserID)
+	return s.userSubject(ctx, sess.UserID)
+}
+func (s *Server) userSubject(ctx context.Context, id int64) (*rbac.Subject, error) {
+	u, err := s.cfg.Store.UserByID(ctx, id)
 	if err != nil || u.Disabled {
 		return nil, errors.New("benutzer ungültig")
 	}

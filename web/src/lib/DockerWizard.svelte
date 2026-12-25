@@ -15,7 +15,10 @@
   }
   $effect(()=>{if(step===1&&mounts.some(m=>m.type==='share'))void loadShares()});
   let webUI=$state('');
-  type Plan = {webUI?:string;name:string;repo:string;tag:string;digest:string;replace?:string;network:string;restart:string;cpus:number;memory:number;env:{key:string;value:string;keep?:boolean}[];ports:Binding[];mounts:Mount[]};
+  type StartRule={after:Record<string,boolean>;delay:number};
+  let managedStart=$state(false),startRule=$state<StartRule>(),transfer=$state(''),changedTag=$state(false);
+
+  type Plan = {managedStart?:boolean;startRule?:StartRule;webUI?:string;name:string;repo:string;tag:string;digest:string;replace?:string;network:string;restart:string;cpus:number;memory:number;env:{key:string;value:string;keep?:boolean}[];ports:Binding[];mounts:Mount[]};
   let managed=$state<{id:string;name:string;state:string}[]>([]);
   let updates=$state<Record<string,{current:Plan;running:boolean;latest:Preview}>>({});
   async function checkUpdate(id:string){
@@ -32,7 +35,7 @@
   }
   let original=$state<Plan>();
   let running=$state(false);
-  onMount(()=>{if(mode==='manage'){if(editID&&preparing)void openUpdate(editID);else if(editID)void edit(editID);else void listManaged()}});
+  onMount(()=>{if(mode==='duplicate')void transferPlan();else if(mode==='manage'){if(editID&&preparing)void openUpdate(editID);else if(editID)void edit(editID);else void listManaged()}});
   async function openUpdate(id:string){
     await checkUpdate(id);
     const u=updates[id];
@@ -45,7 +48,31 @@
     try{managed=await api<typeof managed>('GET','/system/docker/managed')}
     catch(e){fail(e)}finally{busy=false}
   }
+  async function transferPlan(file?:File){
+    busy=true;error='';
+    try{
+      if(file&&file.size>48*1024)throw new Error('Maximal 48 KiB.');
+      const {plan:p}=file
+        ?await api<{plan:Plan}>('POST','/system/docker/transfer',JSON.parse(await file.text()))
+        :await api<{plan:Plan}>('GET','/system/docker/transfer?id='+encodeURIComponent(editID));
+      const data=await api<Preview>('GET','/system/docker/hub?'+new URLSearchParams({repo:p.repo,tag:p.tag}));
+      if(!file){
+        p.name=p.name.slice(0,57)+'-kopie';
+        p.webUI='';
+        for(const port of p.ports??[])delete port.host;
+      }
+      for(const m of p.mounts??[]){
+        if(m.type==='share'||(!file&&m.type==='bind'&&!m.readOnly))m.source='';
+      }
+      fromTemplate=true;
+      applyPlan(p,data);
+      transfer=file?'Import':'Duplikat';
+      changedTag=data.digest!==p.digest;
+    }catch(e){if(e instanceof SyntaxError)error='Ungültige JSON-Datei.';else fail(e)}
+    finally{busy=false}
+  }
   function applyPlan(p:Plan,data:Preview){
+    managedStart=!!p.managedStart;startRule=p.startRule;transfer='';changedTag=false;
     webUI=p.webUI??'';name=p.name;repo=p.repo;tag=p.tag;network=p.network;restart=p.restart;
     cpus=p.cpus||undefined;memory=p.memory||undefined;
     ports=structuredClone(p.ports||[]);mounts=structuredClone(p.mounts||[]);
@@ -61,6 +88,7 @@
       applyPlan(data.plan,{digest:data.plan.digest,keys:[],ports:[],volumes:[]});
     }catch(e){fail(e)}finally{busy=false}
   }
+  let configInput=$state<HTMLInputElement>();
   let picker=$state<Mount>();
   let folder=$state('');
   let fresh=$state('');
@@ -148,6 +176,8 @@
       .catch(e=>{if(e instanceof ApiError&&e.status===401)onlogout();else networkError='Eigene Netzwerke konnten nicht geladen werden.'});
   });
   let restart = $state('no');
+  const automaticStart=$derived(['always','unless-stopped'].includes(restart));
+  const guardedStart=$derived(automaticStart&&(managedStart||mounts.some(m=>m.type==='share')||!!startRule));
   let cpus = $state<number>();
   let memory = $state<number>();
   let busy = $state(false);
@@ -163,7 +193,7 @@
   const link = $derived('https://hub.docker.com/' + (repo.startsWith('library/') ? '_/' + repo.slice(8) : 'r/' + repo));
   const titles = $derived([mode==='manage'?'Container auswählen':mode==='catalog'?'App-Katalog':'Image auswählen', 'Container einrichten', 'Prüfen und starten', 'Installation']);
   async function move(next: number) {
-    if(next===0 && mode==='manage' && editID){close();return}
+    if(next===0 && (mode==='manage'||mode==='duplicate') && editID){close();return}
     step = next;
     error = '';
     await tick();
@@ -214,7 +244,7 @@
     try {
       const data = await api<Preview>('GET', '/system/docker/hub?' + new URLSearchParams({repo, tag}));
       if (preview?.digest !== data.digest) {
-        webUI='';fromTemplate=false; name = repo.split('/')[1];
+        webUI='';fromTemplate=false;managedStart=false;startRule=undefined;transfer='';changedTag=false; name = repo.split('/')[1];
         env = [];
         ports = data.ports.filter(v => /^\d+\/(tcp|udp)$/.test(v)).map(v => {
           const [n, proto] = v.split('/');
@@ -256,7 +286,7 @@
     try {
       const res = await api<{id:number}>('POST', '/system/docker/install', {
         repo, tag, digest: preview.digest, name, network, restart, cpus: cpus ?? 0, memory: memory ?? 0,
-        webUI, replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts,
+        webUI, managedStart:automaticStart&&(managedStart||!!startRule)||undefined,startRule,replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts,
       });
       jobId = res.id;
       job = undefined;
@@ -312,8 +342,14 @@
           {/if}
       {:else}<p class="muted">{busy?'Lädt …':'Keine verwalteten Container gefunden.'}</p>{/each}
     </section>
+  {:else if step===0 && mode==='duplicate'}
+    {#if busy}<p>Konfiguration wird geladen …</p>{/if}
   {:else if step === 0}
     <section class="panel panelbody">
+      <input hidden type="file" accept=".json,application/json" bind:this={configInput} onchange={e=>{
+        const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void transferPlan(file)
+      }}/>
+      <button class="btn" disabled={busy} onclick={()=>configInput?.click()}>Konfiguration importieren</button>
       {#if Object.keys(templates).length}
         <h2>Meine Vorlagen</h2>
         {#each Object.entries(templates) as [title,p]}
@@ -363,12 +399,27 @@
     <form class="wizard" onsubmit={e => {e.preventDefault();review();}}>
       <section class="panel panelbody">
         <h2>{image}</h2>
-        {#if fromTemplate}<p class="alert alert-warn">Vorlage geladen. Bitte Variablenwerte neu eintragen und Ports sowie Datenordner prüfen. Gleiche Quellen können vorhandene Daten verwenden.</p>{/if}
+        {#if transfer}
+          <p class="muted">{transfer} · Variablenwerte ergänzen und Datenquellen prüfen.</p>
+          {#if changedTag}<p class="alert alert-warn">Der Tag verweist inzwischen auf ein anderes Image. Beim Installieren wird die aktuelle Version geladen.</p>{/if}
+          {#if startRule}
+            <p>Start nach {Object.entries(startRule.after).map(([n,h])=>n+(h?' (Healthcheck)':'')).join(', ')} · {startRule.delay} s</p>
+            <button type="button" class="btn" onclick={()=>startRule=undefined}>Startregel weglassen</button>
+          {/if}
+        {:else if fromTemplate}<p class="alert alert-warn">Vorlage geladen. Bitte Variablenwerte neu eintragen und Ports sowie Datenordner prüfen. Gleiche Quellen können vorhandene Daten verwenden.</p>{/if}
         <div class="fields">
           <label class="field">Containername<input class="input" readonly={!!original} bind:value={name} maxlength="63" required /></label>
           <label class="field">Netzwerk<select class="input" bind:value={network}><option value="bridge">Bridge</option>{#each bridges as net}<option value={net}>{net}</option>{/each}{#if network && !['bridge','none',...bridges].includes(network)}<option value={network}>{network} · prüfen</option>{/if}<option value="none">Kein Netzwerk</option></select>{#if networkError}<small>{networkError}</small>{/if}</label>
           <label class="field">Neustart<select class="input" bind:value={restart}><option value="no">Nie</option><option value="unless-stopped">Außer bei manuellem Stopp</option><option value="always">Immer</option><option value="on-failure">Bei Fehler</option></select></label>
         </div>
+        {#if automaticStart}
+          {#if startRule||mounts.some(m=>m.type==='share')}
+            <p class="muted">NexOS startet nach Prüfung der Abhängigkeiten.</p>
+          {:else}
+            <label class="check"><input type="checkbox" bind:checked={managedStart}/> Autostart über NexOS</label>
+            <p class="muted">{managedStart?'NexOS prüft die Startregeln alle 30 Sekunden.':'Docker startet unabhängig von den NexOS-Startregeln.'}</p>
+          {/if}
+        {/if}
         <div class="fields">
           <label class="field">CPU-Kerne<input class="input" type="number" step="0.1" min="0.1" max="128" placeholder="Unbegrenzt" bind:value={cpus}/></label>
           <label class="field">Arbeitsspeicher (MiB)<input class="input" type="number" min="16" max="1048576" placeholder="Unbegrenzt" bind:value={memory}/></label>
@@ -460,7 +511,8 @@
       <dl class="kv">
         <dt>Image</dt><dd class="mono">{image}</dd>
         <dt>Netzwerk</dt><dd>{network}</dd>
-        <dt>Neustart</dt><dd>{restart}</dd>
+        <dt>Neustart</dt><dd>{restart}{automaticStart?(guardedStart?' · NexOS':' · Docker'):''}</dd>
+        {#if startRule}<dt>Start nach</dt><dd>{Object.keys(startRule.after).join(', ')}</dd>{/if}
         <dt>CPU / RAM</dt><dd>{cpus ?? 'Unbegrenzt'} / {memory ? memory + ' MiB' : 'Unbegrenzt'}</dd>
         <dt>Ports</dt><dd>{#each published as p}<div class="mono">{p.ip}:{p.host} → {p.container}/{p.protocol}</div>{:else}Keine veröffentlicht{/each}</dd>
         <dt>WebUI</dt><dd>{webUI==='none'?'Kein Link':webUI || 'Automatisch'}</dd>

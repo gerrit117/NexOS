@@ -4,6 +4,11 @@
   import DockerControl from './DockerControl.svelte';
   import { api, ApiError, type Me } from './api';
   let preparing=$state(false);
+  async function timerAction(method:'GET'|'POST'|'PUT',data?:unknown){
+    if(!manage||settings)throw new Error('Zugriff verweigert.');
+    try{return await api(method,'/system/docker/timers',data)}
+    catch(e){if(e instanceof ApiError&&e.status===401)onlogout();throw e}
+  }
   async function groupStatus(id:number){
     if(!manage||settings||!Number.isSafeInteger(id))throw new Error('Zugriff verweigert.');
     return api('GET','/system/docker/install/'+id);
@@ -28,8 +33,16 @@
     catch(e){if(e instanceof ApiError&&e.status===401)onlogout();throw e}
   }
   let editID=$state('');
-  async function containerAction(command:{action:string;id:string}){
+  async function containerAction(command:{action:string;id:string;name:string}){
     if (!manage || settings) throw new Error('Zugriff verweigert.');
+    if(command.action==='duplicate'){editID=command.id;wizard='duplicate';return}
+    if(command.action==='export'){
+      const data=await api('GET','/system/docker/transfer?id='+encodeURIComponent(command.id));
+      const a=document.createElement('a');
+      a.download=command.name+'.nexos.json';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return;
+    }
     if (command.action==='edit'||command.action==='update'){preparing=command.action==='update';editID=command.id;wizard='manage';return}
     try{await api('POST','/system/docker/container',command)}
     catch(e){if(e instanceof ApiError && e.status===401)onlogout();throw e}
@@ -66,7 +79,7 @@
         const el = document.createElement(it.element);
         Object.assign(el, pluginProps(it, { username: me.username, permissions: me.permissions }));
         if(it.plugin==='docker'&&!isSettings)Object.assign(el,{layout});
-        if (allow) Object.assign(el,{containerAction,groupAction,groupStatus,updateCheck,networkAction,manageList:()=>wizard='manage'});
+        if (allow) Object.assign(el,{containerAction,timerAction,groupAction,groupStatus,updateCheck,networkAction,manageList:()=>wizard='manage'});
         if (isSettings) Object.assign(el, { view: 'settings' });
         h.replaceChildren(el);
         phase = 'ready';

@@ -7,13 +7,15 @@
 <script lang='ts'>
   import { get, PluginApiError, UNAUTHORIZED_EVENT } from './api';
   import { webTarget, appKind, formatPercent, formatBytes, formatDate, portText, stateInfo } from './format';
+  import Timers from './Timers.svelte';
   import GroupDialog from './GroupDialog.svelte';
   import ContainerDetail from './ContainerDetail.svelte';
   import type { Container, DockerImage, DockerInfo, DockerNetwork, DockerVolume } from './types';
 
   // Der Kern setzt apiBase, username und permissions. Die Ansicht wählt der Kern über view: Das Plugin
   // selbst prüft das Recht und antwortet sonst mit 403, das die Seite als Meldung zeigt.
-  let { groupStatus,groupAction,layout,networkAction,manageList,containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+  let { timerAction,groupStatus,groupAction,layout,networkAction,manageList,containerAction, updateCheck, apiBase = '/api/v1/plugins/docker', view = 'operation' }: {
+    timerAction?:(method:'GET'|'PUT'|'POST',data?:unknown)=>Promise<any>;
     groupStatus?:(id:number)=>Promise<{state:string;message:string;error?:string}>;
     groupAction?:(method:'GET'|'PUT'|'POST',data?:unknown)=>Promise<any>;
     layout?:(data?:Layout)=>Promise<Layout>;
@@ -208,6 +210,7 @@
   let updateError=$state('');
   let generation=0;
   let timer:ReturnType<typeof setTimeout>;
+  let timers=$state<Container[]>();
   let lastGroup=$state(0);
   $effect(()=>{
     const id=lastGroup,status=groupStatus;
@@ -310,6 +313,7 @@
     try{
       await containerAction(cmd);
       pending=undefined;
+      if(action==='duplicate'||action==='export')return;
       if(action!=='edit'&&action!=='update'){
         notice=action==='restore'?'Wiederhergestellt als '+target+'.':c.name+' · Aktion ausgeführt.';
         reload++;
@@ -661,6 +665,8 @@
               <button class="btn" disabled={working} onclick={()=>ask(c,'restart')}>Neu starten</button>
             {/if}
             <button class="btn" disabled={working} onclick={()=>perform(c,'edit')}>Bearbeiten</button>
+            <button class="btn" disabled={working} onclick={()=>perform(c,'duplicate')}>Duplizieren</button>
+            <button class="btn" disabled={working} onclick={()=>perform(c,'export')}>Exportieren</button>
             {#if stopped}<button class="btn danger" disabled={working} onclick={()=>ask(c,'remove')}>Entfernen</button>{/if}
           {:else}<span class="muted">In diesem Status sind keine Aktionen verfügbar.</span>{/if}
         </div>
@@ -695,6 +701,7 @@
 
 {#snippet dashboard()}
   <div class="toolbar">
+    {#if timerAction}<button class="btn" onclick={()=>timers=choosing?eligible.filter(c=>picked.includes(c.idFull)):[]}>Zeitpläne</button>{/if}
     {#if groupAction&&eligible.length}
       <button class="btn" aria-pressed={choosing} onclick={()=>{choosing=!choosing;picked=[]}}>{choosing?'Auswahl beenden':'Auswählen'}</button>
       {#if choosing}
@@ -775,8 +782,11 @@
     <section class="panel">{#if searching}Keine passenden Container. <button class="btn" onclick={()=>query=tag=filter=''}>Filter löschen</button>{:else}Keine Container vorhanden.{/if}</section>
   {/each}
   </div>
+  {#if timers&&timerAction}
+    <Timers call={timerAction} items={eligible} initial={timers} close={()=>timers=undefined}/>
+  {/if}
   {#if batch&&groupAction}
-    <GroupDialog items={batch} edit={rulesMode} call={groupAction} check={readUpdates} close={(msg,id)=>{
+    <GroupDialog schedule={()=>{timers=batch;batch=undefined}} items={batch} edit={rulesMode} call={groupAction} check={readUpdates} close={(msg,id)=>{
       batch=undefined;
       if(id){lastGroup=id;failure=''}
       if(msg){notice=msg;choosing=false;picked=[];reload++}

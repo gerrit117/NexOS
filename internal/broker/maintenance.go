@@ -51,7 +51,7 @@ func (dockerMaintenance) Switch(ctx context.Context, id string, start bool) erro
 		return e
 	}
 	for _, c := range cs {
-		if c.ID != id {
+		if c.ID != id || len(dependencies(c)) == 0 {
 			continue
 		}
 		if start {
@@ -61,10 +61,16 @@ func (dockerMaintenance) Switch(ctx context.Context, id string, start bool) erro
 			if c.State.Status != "exited" || canStart(c) != nil {
 				return errManaged
 			}
+			if err := checkRules(ctx, strings.TrimPrefix(c.Name, "/"), "start", true); err != nil {
+				return err
+			}
 			_, e = dockerCommand(ctx, "", "start", id)
 		} else {
 			if c.State.Status != "running" {
 				return errManaged
+			}
+			if err := checkRules(ctx, strings.TrimPrefix(c.Name, "/"), "stop", false); err != nil {
+				return err
 			}
 			_, e = dockerCommand(ctx, "", "stop", "--timeout", "30", id)
 		}

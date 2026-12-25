@@ -39,6 +39,9 @@ func TestWizardValidation(t *testing.T) {
 }
 
 func TestWizardCreate(t *testing.T) {
+	oldDir := stopDir
+	stopDir = t.TempDir()
+	t.Cleanup(func() { stopDir = oldDir })
 	original := dockerCommand
 	t.Cleanup(func() { dockerCommand = original })
 	p := samplePlan()
@@ -79,6 +82,9 @@ func TestWizardCreate(t *testing.T) {
 }
 
 func TestManagedSwap(t *testing.T) {
+	oldDir := stopDir
+	stopDir = t.TempDir()
+	t.Cleanup(func() { stopDir = oldDir })
 	original := dockerCommand
 	t.Cleanup(func() { dockerCommand = original })
 	p := samplePlan()

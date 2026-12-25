@@ -102,7 +102,8 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 	h := c.HostConfig
 	p.Network = h.NetworkMode
 	p.Restart = h.RestartPolicy.Name
-	if v := c.Config.Labels[policyLabel]; v != "" && len(dependencies(c)) > 0 {
+	p.ManagedStart = c.Config.Labels[managedLabel] == "true"
+	if v := c.Config.Labels[policyLabel]; v != "" && guardedContainer(c) {
 		p.Restart = v
 	}
 	p.Memory = int(h.Memory >> 20)
@@ -176,6 +177,11 @@ func preserve(p *di.Plan, old di.Plan) error {
 
 // Den Ersatz vor dem Stopp vorbereiten. Die alte Schreibschicht bleibt erhalten.
 func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, env string) (any, error) {
+	if running {
+		if err := checkRules(ctx, old.Name, "restart", true); err != nil {
+			return nil, err
+		}
+	}
 	id := old.Replace
 	backup := di.BackupName(id, old.Name, nativePolicy(old))
 	if backup == "" {

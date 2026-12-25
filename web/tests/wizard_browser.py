@@ -15,6 +15,8 @@ board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
 api['/plugins/docker/images']=[]
 checks=[]
+timers=[]
+portable=dict(format='nexos.container.v1',plan=dict(name='web',repo='library/nginx',tag='alpine',digest='sha256:'+'a'*64,network='bridge',restart='always',managedStart=True,env=[dict(key='TZ',value='')],ports=[dict(host=18081,container=80,ip='127.0.0.1',protocol='tcp')],mounts=[dict(type='bind',source='old',target='/data',readOnly=False)],startRule=dict(after={'postgres':True},delay=2)))
 update_status=dict(busy=False,only='',results={},last=0)
 commands=[]
 templates = {}
@@ -39,6 +41,16 @@ def respond(route):
         if k.endswith('/stats'):
             statRequests.append(k)
             return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
+        if k=='/system/docker/timers':
+            if req.method=='POST':
+                if req.post_data_json.get('replace'):timers.clear()
+                timers.append(dict(req.post_data_json,id=1,enabled=True))
+            if req.method=='PUT':
+                if req.post_data_json.get('remove'):timers.clear()
+                else:timers[0]['enabled']=req.post_data_json['enabled']
+            return route.fulfill(json=dict(zone='CET',timers=timers))
+        if k=='/system/docker/transfer':
+            return route.fulfill(json=portable)
         if k=='/system/docker/group':
             if req.method=='PUT':
                 rules.update(req.post_data_json)
@@ -440,6 +452,53 @@ with sync_playwright() as pw:
     click('Neu starten (2)')
     dialog.wait_for(state='hidden')
     assert groups[-1]['action']=='restart' and len(groups[-1]['members'])==2
+    page.set_viewport_size(dict(width=1320,height=920))
+    click('Aktionen Multimedia')
+    click('Zeitplan anlegen')
+    dialog.get_by_label('Serverzeit').fill('07:20')
+    click('So')
+    click('Sa')
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path=out/('zeitplan-'+title+'.png'))
+    click('Zeitplan speichern')
+    click('Pausieren')
+    page.get_by_text('Pausiert · Mo, Di, Mi, Do, Fr').wait_for()
+    assert len(timers[0]['targets'])==3 and timers[0]['clock']=='07:20' and not timers[0]['enabled']
+    click('Aktivieren')
+    dialog.get_by_role('button',name='Bearbeiten',exact=True).click()
+    dialog.get_by_label('Serverzeit').fill('06:30')
+    click('Zeitplan speichern')
+    dialog.get_by_text('#1 · Starten · 06:30 CET').wait_for()
+    dialog.get_by_role('button',name='Entfernen').click()
+    click('Zeitplan entfernen')
+    click('Schließen')
+    page.set_viewport_size(dict(width=1320,height=920))
+    api['/plugins/docker/containers']=[web]
+    board.update(folders=[],cards={})
+    page.reload()
+    click('Aktionen web')
+    with page.expect_download() as dl:click('Exportieren')
+    import json
+    assert json.loads(dl.value.path().read_text())==portable
+    click('Duplizieren')
+    page.get_by_text('Duplikat · Variablenwerte ergänzen und Datenquellen prüfen.').wait_for()
+    assert page.get_by_label('Containername').input_value()=='web-kopie'
+    for field in ['Host-Port','Quelle','Wert']:
+        assert page.get_by_label(field,exact=True).input_value()==''
+    click('Abbrechen')
+    click('+ Container hinzufügen')
+    page.locator('input[type=file]').first.set_input_files(dict(name='web.json',mimeType='application/json',buffer=json.dumps(portable).encode()))
+    page.get_by_text('Import · Variablenwerte ergänzen und Datenquellen prüfen.').wait_for()
+    assert page.get_by_label('Host-Port',exact=True).input_value()=='18081'
+    fill('Wert','Europe/Berlin')
+    page.evaluate('window.scrollTo(0,0)')
+    page.screenshot(path=out/'import-container.png')
+    click('Weiter zur Prüfung')
+    click('Image laden und starten')
+    click('Zur Docker-Übersicht')
+    assert sent[-1]['managedStart'] and sent[-1]['startRule']==portable['plan']['startRule'] and not sent[-1].get('replace')
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')

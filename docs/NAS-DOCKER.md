@@ -71,8 +71,9 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 
 ### Steuerung
 - [x] [Docker 2](adr/0025-docker-gruppen.md) · Ordner starten, stoppen und neu starten, Mehrfachaktionen, Startreihenfolge, Abhängigkeiten, Verzögerungen und Healthchecks. Zyklen erkennen und Teilfehler pro Container melden.
-- [ ] Native Docker-Autostarts, Wartung und Containerwechsel mit Startregeln koordinieren. Übernahme bestehender Neustartregeln ausdrücklich bestätigen lassen.
-- [ ] Mittlere Priorität · Zeitpläne, Duplizieren, Konfiguration exportieren und importieren. Geheimnisse schützen.
+- [x] [Docker 3](adr/0026-docker-zeitplaene.md) · Optionaler NexOS-Autostart, Prüfung der Startregeln bei Wartung und Containerwechsel.
+- [x] Docker 3 · Zeitpläne, Duplizieren, Export und Import ohne Variablenwerte.
+- [ ] Zeitpläne nach Containerwechsel im Update-Assistenten direkt neu zuordnen. Bisher erfolgt die Bestätigung unter Zeitpläne → Bearbeiten.
 
 ### NAS-Integration
 - [x] nas5 · Für Docker markierte, eingehängte Ordner als Mount-Quelle. Schreibschutz als Vorauswahl. Separater Lesetest mit temporärem Container erfolgreich.

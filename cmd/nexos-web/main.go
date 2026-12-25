@@ -164,7 +164,8 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	jobEvents, unsubJobs := runner.Subscribe()
 	notifyCtx, stopNotify := context.WithCancel(context.Background())
 	var notifyWG sync.WaitGroup
-	notifyWG.Add(3)
+	notifyWG.Add(4)
+	go func() { defer notifyWG.Done(); srv.RunDockerTimers(notifyCtx) }()
 	go func() { defer notifyWG.Done(); srv.RunDockerUpdates(notifyCtx) }()
 	go func() { defer notifyWG.Done(); notifier.Run(notifyCtx) }()
 	go func() { defer notifyWG.Done(); notifier.WatchJobs(notifyCtx, jobEvents) }()

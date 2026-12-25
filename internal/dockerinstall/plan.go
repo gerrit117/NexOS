@@ -43,19 +43,21 @@ type Variable struct {
 	Value string `json:"value"`
 }
 type Plan struct {
-	WebUI   string     `json:"webUI,omitempty"`
-	Replace string     `json:"replace,omitempty"`
-	Repo    string     `json:"repo"`
-	Tag     string     `json:"tag"`
-	Digest  string     `json:"digest"`
-	Name    string     `json:"name"`
-	Env     []Variable `json:"env"`
-	Ports   []Port     `json:"ports"`
-	Mounts  []Mount    `json:"mounts"`
-	Network string     `json:"network"`
-	Restart string     `json:"restart"`
-	CPUs    float64    `json:"cpus"`
-	Memory  int        `json:"memory"`
+	ManagedStart bool       `json:"managedStart,omitempty"`
+	StartRule    *Rule      `json:"startRule,omitempty"`
+	WebUI        string     `json:"webUI,omitempty"`
+	Replace      string     `json:"replace,omitempty"`
+	Repo         string     `json:"repo"`
+	Tag          string     `json:"tag"`
+	Digest       string     `json:"digest"`
+	Name         string     `json:"name"`
+	Env          []Variable `json:"env"`
+	Ports        []Port     `json:"ports"`
+	Mounts       []Mount    `json:"mounts"`
+	Network      string     `json:"network"`
+	Restart      string     `json:"restart"`
+	CPUs         float64    `json:"cpus"`
+	Memory       int        `json:"memory"`
 }
 
 func ValidFolder(s string) bool {
@@ -93,6 +95,20 @@ func (p Plan) Validate() error {
 	}
 	if p.Network == "none" && len(p.Ports) > 0 {
 		return errors.New("Ohne Netzwerk sind keine Portbindungen möglich.")
+	}
+	if p.ManagedStart && p.Restart != "always" && p.Restart != "unless-stopped" {
+		return errors.New("NexOS-Autostart braucht eine automatische Neustartregel.")
+	}
+	if p.StartRule != nil {
+		if p.Replace != "" || len(p.StartRule.After) == 0 {
+			return errors.New("Startregel nur für neue Container.")
+		}
+		if err := (Rules{Entries: map[string]Rule{p.Name: *p.StartRule}}).Validate(); err != nil {
+			return err
+		}
+		if (p.Restart == "always" || p.Restart == "unless-stopped") && !p.ManagedStart {
+			return errors.New("Startregel benötigt NexOS-Autostart.")
+		}
 	}
 	switch p.Restart {
 	case "no", "unless-stopped", "always", "on-failure":

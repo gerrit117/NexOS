@@ -41,6 +41,9 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 		return nil, "", err
 	}
 	args := []string{"create", "--pull=never", "--name", p.Name, "--network", p.Network, "--restart", nativePolicy(p), "--security-opt=no-new-privileges", "--label", "nexos.managed=true"}
+	if p.ManagedStart {
+		args = append(args, "--label", managedLabel+"=true")
+	}
 	if guarded(p) {
 		args = append(args, "--label", policyLabel+"="+p.Restart)
 	}
@@ -155,9 +158,39 @@ func installAction(pull bool) Action {
 		if p.Replace != "" {
 			return swapManaged(ctx, old, running, args, env)
 		}
+		var next *dockerinstall.Rules
+		if p.StartRule != nil {
+			r, e := loadRules()
+			if e != nil {
+				return nil, e
+			}
+			if _, ok := r.Entries[p.Name]; ok {
+				return nil, errors.New("Für den Namen existiert bereits eine Startregel.")
+			}
+			r.Entries[p.Name] = *p.StartRule
+			if e = r.Validate(); e != nil {
+				return nil, e
+			}
+			if err := waitRule(ctx, *p.StartRule, true); err != nil {
+				return nil, err
+			}
+			next = &r
+		}
+		if err := checkRules(ctx, p.Name, "start", true); err != nil {
+			return nil, err
+		}
 		id, err := dockerCommand(ctx, env, args...)
 		if err != nil || !idPattern.MatchString(id) {
 			return nil, errors.New("Container konnte nicht angelegt werden. Namen, Mounts und Ressourcen prüfen.")
+		}
+		if next != nil {
+			data, _ := json.Marshal(map[string]any{"save": next})
+			if _, e := ruleAction(ctx, data); e != nil {
+				return nil, errors.New("Container angelegt, Startregel nicht gespeichert. " + e.Error())
+			}
+			if e := checkRules(ctx, p.Name, "start", true); e != nil {
+				return nil, e
+			}
 		}
 		if _, err := dockerCommand(ctx, "", "start", id); err != nil {
 			return nil, errors.New("Container angelegt, Start fehlgeschlagen. Portbelegung und Containerdetails prüfen.")

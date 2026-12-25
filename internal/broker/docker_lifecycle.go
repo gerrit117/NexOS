@@ -22,7 +22,7 @@ func lifecycleInspect(ctx context.Context, id, name, state, action string) (stri
 			return "", e
 		}
 	}
-	if c.Config.Labels[policyLabel] != "" && len(dependencies(c)) > 0 && action == "stop" {
+	if c.Config.Labels[policyLabel] != "" && guardedContainer(c) && action == "stop" {
 		if e := markStop(id, true); e != nil {
 			return "", e
 		}
