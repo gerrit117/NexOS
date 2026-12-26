@@ -13,7 +13,7 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 [Docker 2](adr/0025-docker-gruppen.md) ergänzt Gruppenaktionen und serverweite Startregeln für NexOS.
 
-[Docker 3](adr/0026-docker-zeitplaene.md) ergänzt Zeitpläne, Duplizieren, Konfigurationstransfer und die optionale Übernahme des Autostarts. [Docker 4](adr/0027-docker-unterordner.md) ergänzt Unterordner in NAS-Freigaben. Nach der Praxisabnahme folgt Docker 5 mit Appdata, Migration und Sicherungen.
+[Docker 3](adr/0026-docker-zeitplaene.md) ergänzt Zeitpläne, Duplizieren, Konfigurationstransfer und die optionale Übernahme des Autostarts. [Docker 4](adr/0027-docker-unterordner.md) ergänzt Unterordner in NAS-Freigaben. Die Praxisabnahme auf nexos-dev ist bestanden. Als Nächstes folgt Docker 5 mit Appdata, Migration und Sicherungen.
 
 [nas17](adr/0023-fruehere-versionen.md) bringt die Snapshot-Auswahl, den Vergleich und die Wiederherstellung in den Dateimanager.
 
