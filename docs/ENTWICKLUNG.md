@@ -19,9 +19,10 @@ packaging/            systemd-Dienst und Debian-Paketskripte
 Der Code liegt im Repo auf dem Mac und wird zum Bauen auf die VM gespiegelt:
 
 ```bash
-rsync -a --delete --exclude .git --exclude web/node_modules --exclude 'web/dist/*' --exclude build \
-  ~/NexOS/ nexos-dev:/nexdata/work/nexos/
-ssh nexos-dev 'cd /nexdata/work/nexos && make deb'
+cd ~/Developer/NexOS/repo
+target=$(ssh nexos-dev 'mktemp -d /nexdata/development/nexos/builds/check.XXXXXXXX')
+test -n "$target" || exit 1
+git archive HEAD | ssh nexos-dev "cd '$target' && tar xf - && make deb && bash packaging/repo/test.sh"
 ```
 
 | Befehl | Wirkung |
@@ -29,7 +30,7 @@ ssh nexos-dev 'cd /nexdata/work/nexos && make deb'
 | `make test` | `go vet` und alle Go-Tests |
 | `make ui` | Oberfläche prüfen (`svelte-check`) und bauen |
 | `make bin` | Oberfläche bauen und in ein einzelnes Programm einbetten |
-| `make deb` | Tests, Programm und drei Debian-Pakete in `build/`: `nexos-web`, `nexos-broker` und das Metapaket `nexos` (ADR 0006) |
+| `make deb` | Tests, Programm und vier Debian-Pakete in `build/`: `nexos-web`, `nexos-broker`, `nexos-plugin-docker` und das Metapaket `nexos` (ADR 0006) |
 | `make repo SIGN_KEY=<Fingerabdruck>` | Baut aus den Paketen ein signiertes APT-Repository in `build/repo` (braucht `reprepro` und den Schlüssel im Schlüsselbund, `GNUPGHOME`). Der Suite-Name `trixie` ist vorläufig (ADR 0005). Der Schlüssel liegt nie im Repo. |
 
 Installieren auf der VM: `sudo apt install ./build/nexos_0.2.0_all.deb ./build/nexos-web_0.2.0_amd64.deb ./build/nexos-broker_0.2.0_amd64.deb`
