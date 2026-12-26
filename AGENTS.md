@@ -42,10 +42,12 @@ Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und
 - Agenten erhalten keine produktiven Secrets und keinen unbeschränkten Root-Zugriff.
 - Kein roher Docker-Socket für Agenten.
 
-## 4. Mehrere Agenten gleichzeitig
+## 4. Git und Zusammenarbeit
 
-- **Ein Worktree pro Agent.** Nie zwei Agenten im selben Arbeitsverzeichnis.
-- **Eigener Branch pro Agent**, Zusammenführung nur über Pull Request.
+- Im bestehenden Projektordner auf `main` arbeiten. Zu Beginn `git pull --ff-only` ausführen.
+- Für NexOS ist der Push auf GitHub dauerhaft freigegeben. Nach jeder abgeschlossenen Aufgabe die Änderungen prüfen, auf `main` committen und ohne erneute Rückfrage mit `git push origin main` veröffentlichen. Anschließend den Stand auf GitHub mit dem lokalen Commit vergleichen. Bei Fehlern ausstehende Commits melden. Kein Force-Push.
+- Zusätzliche Branches, Worktrees, Klone oder Projektkopien erfordern die ausdrückliche Zustimmung des Nutzers, auch auf anderen Rechnern.
+- Falls bereits ein anderer Agent am Projekt arbeitet, dessen Änderungen unangetastet lassen und den Nutzer fragen.
 - **Eigener Portbereich pro Agent** für Testserver.
 - **Keine gemeinsame Testdatenbank** mit Schreibzugriff; eigene Instanz oder nur lesend.
 
