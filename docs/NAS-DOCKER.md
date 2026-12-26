@@ -85,6 +85,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 ### Erweiterungen
 - [ ] Compose und Stacks als eigenen Arbeitsschritt entwickeln. Community-Katalog ausbauen, freie Installation über Docker Hub erhalten.
 - [ ] Mehrere Netzwerke je Container, feste IP-Adressen, VLAN, macvlan und ipvlan.
+- [ ] [WireGuard in Phase 5d](ROADMAP.md#wireguard-und-ddns) · Dienste für einzelne Geräte freigeben und Docker-Netze gezielt über einen Tunnel mit Ausfallsperre leiten.
 - [ ] Gerätezuweisung, GPU-Durchreichung, Hardware-Transcoding und erweiterte Ressourcenverwaltung.
 - [ ] Ungenutzte Images und Volumes mit Vorschau, Belegungsprüfung und ausdrücklicher Bestätigung bereinigen.
 

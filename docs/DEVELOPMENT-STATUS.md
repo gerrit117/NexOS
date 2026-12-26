@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 26. Dezember 2026. Zuletzt installiert und geprüft ist Docker 4, Version `0.2.2~organize4` aus Commit `3dad7ae` auf `nexos-dev`. GitHub main enthält NAS 1–17 und Docker 1–3 einschließlich ADR 0009 seit PR #43 (a2718ec).
+Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 4, Version `0.2.2~organize4` aus Commit `3dad7ae` auf `nexos-dev`. GitHub main enthält NAS 1–17 und Docker 1–3 einschließlich ADR 0009 seit PR #43 (a2718ec).
 
 ## Abgeschlossen
 
@@ -18,6 +18,10 @@ Docker 5 beginnt mit der zentralen Appdata-Konfiguration. Danach folgen Migratio
 ## Einstieg
 
 [Projektregeln](../AGENTS.md) und [Bauanleitung](ENTWICKLUNG.md) lesen. Vor Arbeiten an einer VM den tatsächlichen Paketstand und offene Aufträge prüfen. Freigaben für vergangene Praxistests gelten nur für die damaligen Testressourcen.
+
+## Roadmap
+
+27.12.2026 · [WireGuard und DDNS](ROADMAP.md#wireguard-und-ddns) in Phase 5d um Schnellstart, erweiterte Einstellungen und beide Verkehrsrichtungen für Docker ergänzt. Phase 5a verweist auf die zentrale Datenbankverwaltung im Masterplan. Lokale Planung ohne Änderungen an Software oder Installation. Docker 5 bleibt der nächste Schritt.
 
 ## Projektübergreifende Planung
 

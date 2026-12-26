@@ -117,10 +117,10 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **3a** | **Plugin-/Erweiterungssystem** (`nexos-plugin-<name>`, ADR 0006): Manifest, Installation per apt, Rechte, Oberfläche-Einhängepunkte | Testplugin per apt installierbar, erscheint in der UI, lässt sich ohne Systemupdate aktualisieren und entfernen |
 | **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
-| **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
+| **5a** | [Zentrale Datenbankverwaltung](../MASTERPLAN.md#18-zentrale-datenbankverwaltung) für PostgreSQL und MariaDB mit App-Zuordnung, Rollen und geplanten Sicherungen | DB + Rolle anlegen, Export und echte Wiederherstellung |
 | **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | **KVM/QEMU (virtuelle Maschinen)**, fester Bestandteil von NexOS. Form (Plugin oder Kern) und Verwaltungsebene (libvirt oder QEMU direkt) offen, siehe Abschnitt „Phase 5c“ | VM aus der NexOS-UI erstellen und starten |
-| **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
+| **5d** | [WireGuard und DDNS](#wireguard-und-ddns) mit Assistent, erweiterten Einstellungen und Docker-Netzen | Gerät verbinden und sperren, DDNS aktualisieren, Docker-Zugriff und Tunnelausfall prüfen |
 | **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
 | **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
@@ -170,6 +170,28 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - **Rechte:** Welche Rechte gibt es (Vorschlag des Nutzers: `vm.read`, `vm.manage`)? Braucht es einen Broker oder bei einem Plugin einen eigenen Helfer (ADR 0009, Punkt 4)?
 
 ---
+
+## WireGuard und DDNS
+
+Phase 5d baut auf dem [Masterplan](../MASTERPLAN.md) auf. NexOS verwaltet WireGuard direkt in der Weboberfläche. Ein Cloud-Konto ist optional. Der bestehende Unraid-Tunnel bleibt während der Entwicklung unverändert.
+
+### Schnellstart
+
+1. **Ziel wählen.** „Nur NexOS“, „Ausgewählte Dienste“, „Heimnetz“ oder „Gesamter Internetverkehr über zuhause“. Standard ist nur NexOS. Vor dem Speichern zeigt der Assistent, welche Ziele das Gerät erreichen darf.
+2. **Erreichbarkeit prüfen.** Adresse, UDP-Port und freie Tunneladressen vorschlagen. Bei wechselnder IP optional dynamisches DNS einrichten. Bei fehlender Erreichbarkeit die Ursache soweit erkennbar und den nächsten Schritt anzeigen. Routerfreigaben nur nach Bestätigung ändern.
+3. **Gerät hinzufügen.** Nutzer und Gerätenamen wählen, Schlüssel erzeugen und das Profil einmalig als QR-Code oder Konfigurationsdatei übergeben. Private Schlüssel aus Protokollen und Diagnoseexporten ausschließen.
+4. **Verbindung testen.** Zum Test über Mobilfunk anleiten. Letzten Handshake und Erreichbarkeit des gewählten Dienstes getrennt anzeigen. Ein verlorenes Gerät einzeln sperren, ohne die übrigen Geräte neu einzurichten.
+
+### Erweiterte Einstellungen
+
+Pro Tunnel und Gegenstelle lassen sich Endpunkt, Port, Schlüssel, IPv4/IPv6, AllowedIPs, DNS, MTU und PersistentKeepalive anpassen. Split- und Full-Tunnel sowie eigene Routen unterstützen. Überschneidungen mit LAN, Docker und anderen Tunneln vorab melden. Zugriffsregeln separat von Routen durchsetzen. Änderungen mit Vorschau und automatischer Rückkehr zur vorherigen Konfiguration bei verlorenem Verwaltungszugriff absichern.
+
+### Docker-Netze
+
+- **Zugriff von unterwegs.** Pro Gerät einzelne Dienste und Ports oder ausdrücklich ein ganzes Docker-Netz freigeben. Andere Netze und die Host-Verwaltung bleiben ohne eigene Freigabe gesperrt.
+- **Ausgehender Verkehr.** Ein WireGuard-Profil importieren oder anlegen und einem Docker-Netz als Ausgang zuweisen. Im Docker-Assistenten das Netz auswählbar machen und betroffene Container anzeigen. Bei mehreren Netzen je Container widersprüchliche Routen vorab klären.
+- **Tunnelausfall.** Standardmäßig den direkten Internetzugang des zugewiesenen Netzes sperren, einschließlich DNS und IPv6. Ausnahmen für lokale Dienste gezielt konfigurieren. Andere Netze und der Host behalten ihre bisherigen Wege.
+- **Abnahme.** Mit zwei getrennten Docker-Netzen erlaubte und gesperrte Ziele, öffentliche Ausgangsadresse, DNS, IPv6, Tunnelausfall, Wiederverbindung und Neustart prüfen. Gerätewiderruf und DDNS-Aktualisierung nach Adresswechsel separat testen.
 
 ## Offene Punkte mit Einfluss auf die Reihenfolge
 
