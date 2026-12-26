@@ -117,9 +117,11 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 		}
 	}
 	for _, m := range c.Mounts {
+		sub := ""
 		src, ok := strings.CutPrefix(m.Source, di.Root)
 		if m.Type == "bind" && strings.HasPrefix(m.Source, di.Shares) {
 			src, ok = strings.CutPrefix(m.Source, di.Shares)
+			src, sub, _ = strings.Cut(src, "/")
 			m.Type = "share"
 		}
 		if m.Type == "volume" {
@@ -128,7 +130,7 @@ func loadManaged(ctx context.Context, id string) (di.Plan, bool, error) {
 		if !ok {
 			return p, false, errManaged
 		}
-		p.Mounts = append(p.Mounts, di.Mount{Type: m.Type, Source: src, Target: m.Destination, ReadOnly: !m.RW})
+		p.Mounts = append(p.Mounts, di.Mount{Type: m.Type, Source: src, Subpath: sub, Target: m.Destination, ReadOnly: !m.RW})
 	}
 	keys, labeled := c.Config.Labels["nexos.overrides"]
 	defaults := map[string]bool{}

@@ -410,3 +410,11 @@ Alle Routen erfordern aktive Docker-Verwaltung, docker.read und docker.admin.
 - PUT mit id und enabled pausiert oder aktiviert. PUT mit id und remove=true entfernt einen Zeitplan.
 - GET `/api/v1/system/docker/transfer?id=…` liefert format=nexos.container.v1 sowie plan ohne replace und ohne Variablenwerte. POST auf denselben Pfad validiert die Datei bis 48 KiB ohne Installation.
 - POST `/api/v1/system/docker/install` akzeptiert zusätzlich managedStart für always und unless-stopped sowie bei einer Neuinstallation optional startRule mit after und delay gemäß Docker 2. Die Übernahme einer Startregel mit automatischem Start setzt managedStart voraus.
+
+### NAS-Ordner im Docker-Assistenten
+
+HTTPS und Docker-Verwaltungsrechte erforderlich.
+
+- `GET /api/v1/system/docker/directory?id=42&path=Filme` liefert Unterordner (`folders`), Hostrechte (`mode`, `uid`, `gid`, `writable`), `canCreate` und betroffene Container (`users`). Bei `unknown: true` ist die Nutzung ungeklärt. Ein leerer Pfad wählt die Freigabewurzel.
+- `POST /api/v1/system/docker/directory` mit `{"id":"42","path":"Filme","name":"Archiv"}` erstellt sofort einen Unterordner. Nur Administratoren dürfen diese protokollierte Aktion ausführen.
+- Im Installationsplan ist `subpath` optional und nur bei `type: "share"` erlaubt. `source` bleibt die Freigabe-ID. Beispiel für eine Quelle ist `{"type":"share","source":"42","subpath":"Filme/Archiv","target":"/media","readOnly":true}`.

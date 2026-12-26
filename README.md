@@ -2,7 +2,7 @@
 
 Selbst gehostete All-in-One-Serverplattform auf Linux-Basis.
 
-**Status:** Phase 1 – erster lauffähiger Prototyp (Anmeldung, Rechte, Systemstatus, Protokoll). Arbeitsname, Markenprüfung offen.
+**Status:** Siehe [Entwicklungsstand](docs/DEVELOPMENT-STATUS.md) für getestete und installierte Versionen. Arbeitsname, Markenprüfung offen.
 
 ## Dokumente
 

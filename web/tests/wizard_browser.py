@@ -10,10 +10,11 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
-api['/system/docker/shares']=[dict(id='42',name='Fotos')]
+api['/system/docker/shares']=[dict(id='42',name='Fotos'),dict(id='43',name='Archiv',offline=True)]
 board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
 api['/plugins/docker/images']=[]
+made=[]
 checks=[]
 timers=[]
 portable=dict(format='nexos.container.v1',plan=dict(name='web',repo='library/nginx',tag='alpine',digest='sha256:'+'a'*64,network='bridge',restart='always',managedStart=True,env=[dict(key='TZ',value='')],ports=[dict(host=18081,container=80,ip='127.0.0.1',protocol='tcp')],mounts=[dict(type='bind',source='old',target='/data',readOnly=False)],startRule=dict(after={'postgres':True},delay=2)))
@@ -41,6 +42,13 @@ def respond(route):
         if k.endswith('/stats'):
             statRequests.append(k)
             return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
+        if k=='/system/docker/directory':
+            if req.method=='POST':
+                made.append(req.post_data_json)
+                return route.fulfill(json=True)
+            sub=parse_qs(url.query).get('path',[''])[0]
+            names={'':['Familie','Reisen','Urlaub 2026'],'Reisen':['Berlin','Köln','Wien']}.get(sub,[])
+            return route.fulfill(json=dict(folders=names,users=['immich','jellyfin'],writable=sub!="Familie",mode='0750',uid=998,gid=998,canCreate=True))
         if k=='/system/docker/timers':
             if req.method=='POST':
                 if req.post_data_json.get('replace'):timers.clear()
@@ -150,6 +158,34 @@ with sync_playwright() as pw:
     page.get_by_role('combobox',name='Typ').select_option('share')
     page.get_by_role('combobox',name='Freigabe').select_option('42')
     assert page.get_by_label('Nur lesen').is_checked()
+    click('Durchsuchen')
+    assert page.get_by_role('option',name='Archiv · Nicht verfügbar').count()==1 or page.locator('option[value="43"]').is_disabled()
+    click('Familie')
+    page.get_by_text('Schreibgeschützt',exact=False).wait_for()
+    click('Ordner auswählen')
+    assert page.get_by_label('Nur lesen').is_disabled()
+    click('Durchsuchen')
+    page.get_by_role('dialog').get_by_role('button',name='Fotos',exact=True).click()
+    click('Reisen')
+    picker=page.get_by_role('dialog',name='Ordner auswählen')
+    picker.get_by_text('Verwendet von immich, jellyfin').wait_for()
+    for width,title in [(1320,'breit'),(375,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert picker.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path=out/('nas-ordner-'+title+'.png'))
+    click('+ Ordner')
+    fill('Ordnername','Hamburg')
+    click('Anlegen')
+    picker.get_by_text('Hamburg').wait_for()
+    click('Ordner auswählen')
+    page.get_by_text('Fotos / Reisen/Hamburg',exact=True).wait_for()
+    assert page.get_by_label('Nur lesen').is_enabled()
+    assert made==[dict(id='42',path='Reisen',name='Hamburg')]
+    fill('Pfad im Container','/photos')
+    click('Weiter zur Prüfung')
+    page.get_by_text('Fotos/Reisen/Hamburg → /photos (nur lesen)').wait_for()
+    click('Zurück')
+    page.set_viewport_size(dict(width=1320,height=920))
     page.get_by_role('combobox',name='Typ').select_option('bind')
     click('Durchsuchen')
     click('webtest ›')

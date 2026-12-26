@@ -74,6 +74,10 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		writeError(w, 400, err.Error())
 		return
 	}
+	if err := checkDockerAccess(r.Context(), sub, p); err != nil {
+		writeError(w, 409, err.Error())
+		return
+	}
 	ports := p.Ports
 	ops := []string{"docker.pull", "docker.create"}
 	action := "docker.install"
@@ -142,6 +146,9 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 				report(10, "Image von Docker Hub laden …")
 				c.Timeout = 16 * time.Minute
 			} else {
+				if err := checkDockerAccess(ctx, subject, p); err != nil {
+					return err
+				}
 				report(80, "Container erstellen und starten …")
 				c.Timeout = 65 * time.Second
 				if err := checkPorts(ctx, ports); err != nil {

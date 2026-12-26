@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerSharePicker from './DockerSharePicker.svelte';
   import { imageRef } from './dockerImage';
 
   let { mode, close, onlogout, editID='', preparing=false }: { preparing?:boolean;editID?:string; mode:string; close: () => void; onlogout: () => void } = $props();
@@ -8,8 +9,8 @@
   type Preview = { digest: string; ports: string[]; volumes: string[]; keys: string[] };
   type Job = { state: string; message: string; error?: string; progress: number };
   type Binding = { host?: number; container?: number; ip: string; protocol: string };
-  type Mount = { type: string; source: string; target: string; readOnly: boolean };
-  let shares=$state<{id:string;name:string}[]>([]);
+  type Mount = { subpath?:string;type: string; source: string; target: string; readOnly: boolean };
+  let shares=$state<{id:string;name:string;offline?:boolean}[]>([]);
   async function loadShares(){
     try{shares=await api('GET','/system/docker/shares')}catch{shares=[]}
   }
@@ -62,7 +63,8 @@
         for(const port of p.ports??[])delete port.host;
       }
       for(const m of p.mounts??[]){
-        if(m.type==='share'||(!file&&m.type==='bind'&&!m.readOnly))m.source='';
+        if(m.type==='share'){m.source='';m.subpath='';m.readOnly=true}
+        if(!file&&m.type==='bind'&&!m.readOnly)m.source='';
       }
       fromTemplate=true;
       applyPlan(p,data);
@@ -89,6 +91,8 @@
     }catch(e){fail(e)}finally{busy=false}
   }
   let configInput=$state<HTMLInputElement>();
+  let lockedMounts=$state<Mount[]>([]);
+  let sharePicker=$state<Mount>();
   let picker=$state<Mount>();
   let folder=$state('');
   let fresh=$state('');
@@ -261,6 +265,7 @@
     finally { busy = false; }
   }
   function review() {
+    if(mounts.some(m=>m.type==='share'&&!shares.some(s=>s.id===m.source&&!s.offline))){error='Freigabe fehlt oder ist gesperrt.';return}
     saved="";
     if(webUI && webUI!=='none' && !published.some(p=>p.protocol==='tcp' && String(p.host)===webUI.split(':')[1])){error='Bitte den WebUI-Port neu auswählen.';return}
     if(selected?.keys.some(k=>!env.some(v=>v.key===k&&v.value.trim()))){error='Bitte die erforderlichen Variablen ausfüllen.';return}
@@ -450,19 +455,35 @@
       </section>
       <section class="panel panelbody">
         <div class="line"><h2>Ordner und Volumes</h2><button class="btn" type="button" onclick={() => mounts.push(mount())}>+ Mount</button></div>
-        <p class="muted">Ordner liegen unter /nexdata/appdata/. Benannte Volumes erhalten das Präfix nexos-{name}-. Fehlende Quellen werden beim Erstellen angelegt.</p>
+        {#if mounts.some(m=>m.type==='bind')}<p class="muted">Host-Ordner · /nexdata/appdata/</p>{/if}
         {#each mounts as m,i}
           <div class="fields">
-            <label class="field">Typ<select class="input" bind:value={m.type} onchange={e=>{m.source='';m.readOnly=e.currentTarget.value==='share'}}><option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option><option value="share">Gemeinsamer Ordner</option></select></label>
+            <label class="field">Typ<select class="input" bind:value={m.type} onchange={e=>{lockedMounts=lockedMounts.filter(item=>item!==m);m.source='';m.subpath=undefined;m.readOnly=e.currentTarget.value==='share'}}><option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option><option value="share">Gemeinsamer Ordner</option></select></label>
             {#if m.type==='share'}
-              <label class="field">Freigabe<select class="input" required bind:value={m.source}><option value="">Ordner wählen</option>{#each shares as s}<option value={s.id}>{s.name}</option>{/each}</select></label>
-              {#if !shares.length}<small>Keine für Docker freigegebenen Ordner eingehängt.</small>{/if}
+              <label class="field">Freigabe<select class="input" required bind:value={m.source} onchange={()=>{lockedMounts=lockedMounts.filter(item=>item!==m);m.subpath=undefined;m.readOnly=true}}><option value="">Ordner wählen</option>
+                {#if m.source&&!shares.some(s=>s.id===m.source)}<option value={m.source}>Nicht verfügbar · {m.source}</option>{/if}{#each shares as s}<option value={s.id} disabled={s.offline}>{s.name}{s.offline?' · Nicht verfügbar':''}</option>{/each}</select></label>
+              {#if !shares.length}<small>Keine Freigaben verfügbar</small>{/if}
+              {#if m.source}
+                <button type="button" class="btn" disabled={busy||!shares.some(s=>s.id===m.source&&!s.offline)} onclick={()=>sharePicker=m}>Durchsuchen</button>
+              {/if}
             {:else}<label class="field">Quelle<input class="input" required maxlength={m.type==='bind'?240:63} placeholder="z. B. mediendaten" bind:value={m.source}/></label>{/if}
             {#if m.type==='bind'}<button type="button" class="btn" disabled={busy} onclick={()=>browse(m)}>Durchsuchen</button>{/if}
             <label class="field">Pfad im Container<input class="input" required placeholder="/data" bind:value={m.target}/></label>
-            <label class="check"><input type="checkbox" bind:checked={m.readOnly}/> Nur lesen</label>
+            <label class="check"><input type="checkbox" disabled={lockedMounts.includes(m)} bind:checked={m.readOnly}/> Nur lesen</label>
             <button type="button" class="btn" aria-label={'Mount entfernen ' + (i+1)} onclick={() => mounts.splice(i,1)}>Entfernen</button>
           </div>
+          {#if m.type==='share'&&m.source}
+            <p class="mono" style="overflow-wrap:anywhere">{shares.find(s=>s.id===m.source)?.name??'Nicht verfügbar'} / {m.subpath??''}</p>
+            {#if sharePicker===m}
+              <DockerSharePicker id={m.source} title={shares.find(s=>s.id===m.source)?.name??m.source}
+                initial={m.subpath??''} {onlogout} close={()=>sharePicker=undefined}
+                choose={(path,locked)=>{
+                  lockedMounts=lockedMounts.filter(item=>item!==m);
+                  if(locked)lockedMounts.push(m);
+                  m.subpath=path;m.readOnly=true;sharePicker=undefined
+                }}/>
+            {/if}
+          {/if}
           {#if picker===m && m.type==='bind'}
             <div class="panel panelbody">
               <div class="line"><strong class="mono">/nexdata/appdata/{folder}</strong>
@@ -516,7 +537,7 @@
         <dt>CPU / RAM</dt><dd>{cpus ?? 'Unbegrenzt'} / {memory ? memory + ' MiB' : 'Unbegrenzt'}</dd>
         <dt>Ports</dt><dd>{#each published as p}<div class="mono">{p.ip}:{p.host} → {p.container}/{p.protocol}</div>{:else}Keine veröffentlicht{/each}</dd>
         <dt>WebUI</dt><dd>{webUI==='none'?'Kein Link':webUI || 'Automatisch'}</dd>
-        <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type==='share'?shares.find(s=>s.id===m.source)?.name??m.source:(m.type==='bind'?'/nexdata/appdata/':'nexos-'+name+'-')+m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
+        <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type==='share'?(shares.find(s=>s.id===m.source)?.name??m.source)+(m.subpath?'/'+m.subpath:''):(m.type==='bind'?'/nexdata/appdata/':'nexos-'+name+'-')+m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
         <dt>Variablen</dt><dd>{env.map(v=>v.key).join(', ') || 'Keine Änderungen'}</dd>
       </dl>
       {#if published.some(p => p.ip === '0.0.0.0')}<p class="alert alert-warn">Mindestens ein Port ist über alle IPv4-Adressen des Servers erreichbar. Prüfe, wer darauf zugreifen kann.</p>{/if}

@@ -117,7 +117,8 @@ func has(list []string, item string) bool {
 	}
 	return false
 }
-func folders() ([]Folder, error) {
+func folders() ([]Folder, error) { return registeredFolders(false) }
+func registeredFolders(includeOffline bool) ([]Folder, error) {
 	entries, e := os.ReadDir(stateDir)
 	if e != nil {
 		return nil, e
@@ -129,7 +130,7 @@ func folders() ([]Folder, error) {
 		}
 		var f Folder
 		b, e := os.ReadFile(filepath.Join(stateDir, entry.Name()))
-		if e != nil || json.Unmarshal(b, &f) != nil || !validFolder(f) || !number.MatchString(f.ID) || "folder-"+f.ID != entry.Name() || f.Path != filepath.Join(volumeDir, f.ID) || !mounted(f.Dataset, f.Path) {
+		if e != nil || json.Unmarshal(b, &f) != nil || !validFolder(f) || !number.MatchString(f.ID) || "folder-"+f.ID != entry.Name() || f.Path != filepath.Join(volumeDir, f.ID) || (!includeOffline && !mounted(f.Dataset, f.Path)) {
 			continue
 		}
 		list = append(list, f)
@@ -465,15 +466,22 @@ func RefreshSMB() error {
 	}
 	return smbUnit(ctx, "restart")
 }
-func DockerFolders() ([]map[string]string, error) {
-	entries, e := folders()
+
+type DockerFolder struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Offline bool   `json:"offline,omitempty"`
+}
+
+func DockerFolders() ([]DockerFolder, error) {
+	entries, e := registeredFolders(true)
 	if e != nil {
 		return nil, e
 	}
-	list := []map[string]string{}
+	list := []DockerFolder{}
 	for _, f := range entries {
 		if f.Docker {
-			list = append(list, map[string]string{"id": f.ID, "name": f.Name})
+			list = append(list, DockerFolder{ID: f.ID, Name: f.Name, Offline: !mounted(f.Dataset, f.Path)})
 		}
 	}
 	return list, nil

@@ -59,11 +59,11 @@ func createArgs(p dockerinstall.Plan) ([]string, string, error) {
 	for _, m := range p.Mounts {
 		src := "nexos-" + p.Name + "-" + m.Source
 		if m.Type == "share" {
-			path, e := pool.SharePath(m.Source, true)
+			path, e := pool.DockerMountPath(m.Source, m.Subpath)
 			if e != nil {
 				return nil, "", e
 			}
-			spec := "type=bind,src=" + path + ",dst=" + m.Target
+			spec := "type=bind,src=" + path + ",dst=" + m.Target + ",bind-recursive=disabled"
 			if m.ReadOnly {
 				spec += ",readonly"
 			}
