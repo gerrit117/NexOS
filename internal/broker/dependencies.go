@@ -44,15 +44,20 @@ func dependencies(c inspected) []string {
 	var ids []string
 	for _, m := range c.Mounts {
 		if m.Type == "bind" && strings.HasPrefix(m.Source, di.Shares) {
-			ids = append(ids, strings.TrimPrefix(m.Source, di.Shares))
+			id, _, _ := strings.Cut(strings.TrimPrefix(m.Source, di.Shares), "/")
+			ids = append(ids, id)
 		}
 	}
 	return ids
 }
 func canStart(c inspected) error {
-	for _, id := range dependencies(c) {
-		if _, e := pool.SharePath(id, true); e != nil {
-			return errors.New("Gemeinsamer Ordner fehlt oder ist gesperrt. Speicher prüfen.")
+	for _, m := range c.Mounts {
+		if m.Type != "bind" || !strings.HasPrefix(m.Source, di.Shares) {
+			continue
+		}
+		id, sub, _ := strings.Cut(strings.TrimPrefix(m.Source, di.Shares), "/")
+		if _, e := pool.DockerMountPath(id, sub); e != nil {
+			return errors.New("Freigabe oder Unterordner fehlt oder ist gesperrt.")
 		}
 	}
 	return nil

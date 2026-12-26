@@ -77,7 +77,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 
 ### NAS-Integration
 - [x] nas5 · Für Docker markierte, eingehängte Ordner als Mount-Quelle. Schreibschutz als Vorauswahl. Separater Lesetest mit temporärem Container erfolgreich.
-- [ ] Hohe Priorität · Gemeinsame Ordner und Unterordner im Assistenten auswählen und erstellen. Schreibzugriff explizit wählen, Rechte vor Start prüfen und Auswirkungen späterer Änderungen auf Mounts ausweisen.
+- [x] [Docker 4](adr/0027-docker-unterordner.md) · Unterordner bestehender Docker-Freigaben auswählen und anlegen, Schreibzugriff freigeben, Hostrechte prüfen und betroffene Container anzeigen.
+- [ ] Neue gemeinsame Ordner direkt aus dem Assistenten einrichten. Bisher erfolgt die Freigabe im NAS-Bereich.
 - [ ] Hohe Priorität · Appdata zentral konfigurieren und verschieben, Docker-Datenverzeichnis auswählen und migrieren, Appdata sichern und wiederherstellen, Zugriffsrechte verwalten. Container-Sicherungen allein sichern keine Volume-Daten.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 

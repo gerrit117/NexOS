@@ -32,6 +32,7 @@ type Port struct {
 	IP        string `json:"ip"`
 }
 type Mount struct {
+	Subpath  string `json:"subpath,omitempty"`
 	Type     string `json:"type"`
 	Source   string `json:"source"`
 	Target   string `json:"target"`
@@ -143,6 +144,16 @@ func (p Plan) Validate() error {
 		}
 	}
 	for _, v := range p.Mounts {
+		if v.Subpath != "" {
+			if v.Type != "share" || len(v.Subpath) > 2048 || path.Clean(v.Subpath) != v.Subpath || strings.HasPrefix(v.Subpath, "/") || strings.ContainsAny(v.Subpath, "\\\r\n\x00,\"") {
+				return errors.New("Ungültiger Unterordner.")
+			}
+			for _, n := range strings.Split(v.Subpath, "/") {
+				if n == "." || n == ".." || n == ".zfs" || n == ".nexos-trash" || strings.HasPrefix(n, ".nx-upload-") || len(n) > 255 {
+					return errors.New("Ungültiger Unterordner.")
+				}
+			}
+		}
 		if !(v.Type == "share" && shareID.MatchString(v.Source) || v.Type == "bind" && ValidFolder(v.Source) || v.Type == "volume" && nameRE.MatchString(v.Source)) {
 			return errors.New("Als Quelle einen relativen Ordnerpfad oder einen Volume-Namen angeben.")
 		}

@@ -47,6 +47,9 @@ func progressAction() Action {
 }
 func ManageActions() map[string]Action {
 	return map[string]Action{
+		"docker.access":    {Perm: "docker.admin", Run: dockerAccessAction},
+		"docker.directory": {Perm: "docker.admin", Run: dockerDirectoryAction},
+		"docker.mkdir":     {Perm: adminOnly, Run: dockerMkdirAction},
 		"storage.progress": progressAction(),
 		"storage.move": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
 			var q pool.CopyStep
