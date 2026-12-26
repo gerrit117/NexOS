@@ -1,6 +1,6 @@
 # NexMedia · Gemeinsamer Einstieg
 
-Bestandsaufnahme vom 26.12.2026. **Geplant.** Die Anwendungen laufen getrennt. Es gibt noch keine geprüfte Versionskombination für NexMedia. [Architektur und Schnittstellenentwurf](ARCHITECTURE.md) · [Abhängigkeiten und Abnahme](ROADMAP.md)
+[Grundsätze und erweiterbare gemeinsame Identität](../adr/0028-nexmedia-identitaet.md) am 27.12.2026 bestätigt. **Umsetzung geplant.** Bestandsaufnahme vom 26.12.2026. Die Anwendungen laufen getrennt. Es gibt noch keine geprüfte Versionskombination für NexMedia. [Architektur und Schnittstellenentwurf](ARCHITECTURE.md) · [Abhängigkeiten und Abnahme](ROADMAP.md)
 
 ## Wer pflegt was?
 
@@ -10,9 +10,9 @@ Bestandsaufnahme vom 26.12.2026. **Geplant.** Die Anwendungen laufen getrennt. E
 | 01 NexOS | System und Plugin-Kern, Speicher, Dienstbetrieb, Plattformrechte, Sicherungen und NexOS-Oberfläche. Pflegt [Status](../DEVELOPMENT-STATUS.md), [Roadmap](../ROADMAP.md) und [ADRs](../adr/). |
 | 02 MediaManager | Anfragen, Auswahl, Aufträge, Import, Medienserver, Medienrechte und eigenständige Oberfläche. Pflegt im separaten öffentlichen Repository docs/DEVELOPMENT-STATUS.md und docs/ROADMAP.md sowie die öffentliche API-Dokumentation. |
 
-Vor jedem Einstieg beide Git-Wurzeln, Branches, Remotes, Worktrees, laufende Chats und Änderungen prüfen. Bei Überschneidung anhalten und Nutzer fragen. Bei freier Arbeitskopie mit git pull --ff-only aktualisieren, beide Statusdateien und Roadmaps lesen, vor Schreibzugriff erneut prüfen. Ein aktiver Stand je Projekt, NexOS main und MediaManager master. Die neuere Nutzerregel ersetzt die parallelen Agenten-Branches und Worktrees aus Abschnitt 4 der lokalen AGENTS.md. Vorhandene Altbranches erhalten.
+Vor jedem Einstieg beide Git-Wurzeln, Branches, Remotes, Worktrees, laufende Chats und Änderungen prüfen. Bei Überschneidung anhalten und Nutzer fragen. Bei freier Arbeitskopie mit git pull --ff-only aktualisieren, beide Statusdateien und Roadmaps lesen, vor Schreibzugriff erneut prüfen. Ein aktiver Stand je Projekt, NexOS main und MediaManager master. Vorhandene Altbranches erhalten.
 
-Bei Übergabe pro Änderung Datum, verantwortlichen Chat, beide Revisionen, Vertragsversion, Nachweis, Grenzen und nächsten Schritt eintragen. Projektstatus im selben lokalen Commit aktualisieren. Push, Veröffentlichung und Installation getrennt freigeben. Öffentlich nur allgemeine Schnittstellen, synthetische Beispiele und eigene Testergebnisse dokumentieren. Private Betriebsdaten und interne Verweise bleiben draußen.
+Bei Übergabe pro Änderung Datum, verantwortlichen Chat, beide Revisionen, Vertragsversion, Nachweis, Grenzen und nächsten Schritt eintragen. Projektstatus im selben lokalen Commit aktualisieren. Die dauerhafte Push-Freigabe gilt für NexOS. Für MediaManager den Push ausdrücklich freigeben lassen. Releases und Installationen separat freigeben. Öffentlich nur allgemeine Schnittstellen, synthetische Beispiele und eigene Testergebnisse dokumentieren. Private Betriebsdaten und interne Verweise bleiben draußen.
 
 ## Vergleich der Stände
 
@@ -37,5 +37,5 @@ Bei Übergabe pro Änderung Datum, verantwortlichen Chat, beide Revisionen, Vert
 
 1. Der nächste Schritt in der NexOS-README und der historische Stand vom 14.12. in der Roadmap sind überholt. Broker, Router und echte Kopieraufträge existieren. Maßgeblich sind der obere Arbeitsplan und [NAS und Docker](../NAS-DOCKER.md). Das alte Installationsbeispiel nennt drei Pakete, aktuell sind es vier.
 2. Der MediaManager-Audit vom 26.12. beschreibt ce88f7f. Lokal prüft der Scheduler alle 30 Sekunden fällige Anfragen. request_schedule.py reserviert vor dem Netzwerkzugriff den Folgetermin und fängt Fehler je Anfrage ab. Ein Fehlschlag kann trotzdem bis zum regulären Termin warten (Film/Staffel 24 Stunden, Folge 15 Minuten). 1.2 braucht noch sichtbare Fehler, begrenzte Wiederholungen und manuelle Nachsuche. Kein garantierter Start binnen einer Minute unter Last.
-3. Das Image trägt weiterhin dieselbe Standardversion. pyproject.toml nennt 0.1.0. Immer Revision und Migration mitführen. Die ältere Beschreibung migrationsfreier Releases gilt für 1.1 nicht. Die Übergabe am Ende der MediaManager-Roadmap spricht noch von zwei Chats. Aktuell gelten drei Chats und zwei Repositories.
-4. Die Integration ist fachlich durch NexOS 7 und MediaManager 6 vorgesehen. Die Formulierung „verschmelzen“ beschreibt die Bedienung. Gemeinsame Datenbank, Zusammenlegung der Repositories und Identitätsanbieter sind nicht beschlossen.
+3. Das Image trägt weiterhin dieselbe Standardversion. pyproject.toml nennt 0.1.0. Immer Revision und Migration mitführen. Die ältere Beschreibung migrationsfreier Releases gilt für 1.1 nicht. Die Übergabe der MediaManager-Roadmap wurde am 27.12. aktualisiert. Aktuell gelten drei Chats und zwei Repositories.
+4. Die Integration ist fachlich durch NexOS 7 und MediaManager 6 vorgesehen. Die Formulierung „verschmelzen“ beschreibt die Bedienung. Datenbanken und Repositories bleiben getrennt. Der Identitätsanbieter ist offen.

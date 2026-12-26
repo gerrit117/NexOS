@@ -4,6 +4,8 @@ Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und
 
 ## Einstieg und Übergabe
 
+- Für Gesamtprojekt und NexOS-Entwicklung bei jedem Einstieg [gemeinsame Leitlinien](docs/adr/0028-nexmedia-identitaet.md) und [Zuständigkeiten](docs/integration/OVERVIEW.md) lesen. Auswirkungen auf gemeinsame Identität, Speicher, Aufträge und unabhängige Updates prüfen. Vor projektübergreifenden Änderungen Status und Roadmap beider Projekte sowie den Integrationsplan lesen.
+
 - Lies `docs/DEVELOPMENT-STATUS.md`, `docs/ROADMAP.md` und die für die Aufgabe relevanten ADRs. Prüfe Branch, Arbeitskopie und tatsächlichen Installationsstand.
 - Auf dem Entwicklungs-Mac liegt das Repository unter `~/Developer/NexOS/repo`. Geschwisterordner sind `worktrees`, `builds`, `tools`, `references` und `archive`. Verwende außerhalb dieses Macs die lokale Projektstruktur.
 - Linux-Builds und Go-Tests laufen auf `nexos-dev` gemäß `docs/ENTWICKLUNG.md`. Jeder Build bekommt einen eigenen Ordner. Der reguläre Betrieb bleibt vom Testbetrieb getrennt.

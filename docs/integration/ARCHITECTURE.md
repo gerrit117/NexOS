@@ -1,6 +1,6 @@
 # NexMedia · Architektur und Schnittstellen
 
-[Bestandsaufnahme](OVERVIEW.md) · [Abnahmeplan](ROADMAP.md). Vorschlag zur Diskussion, keine freigegebene API oder neue ADR.
+[Bestandsaufnahme](OVERVIEW.md) · [Abnahmeplan](ROADMAP.md). [Grundsätze bestätigt](../adr/0028-nexmedia-identitaet.md). API-Details und Paketierung bleiben Entwürfe.
 
 ## Zwei Dienste, eine Bedienung
 
