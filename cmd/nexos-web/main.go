@@ -24,6 +24,7 @@ import (
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/notify"
+	"github.com/gerrit117/nexos/internal/plugins"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
 	"github.com/gerrit117/nexos/internal/tlsutil"
@@ -84,6 +85,14 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	defer runner.Close() // läuft vor st.Close
 	notifier := notify.New(st, log)
 
+	// Erweiterungen (ADR 0009): Manifeste lesen, Zustand aus der Datenbank. Ein fehlerhaftes
+	// Plugin darf den Start des Kerns nie verhindern.
+	registry := plugins.New(plugins.Config{Store: st, Log: log})
+	defer registry.Close() // läuft vor st.Close
+	if err := registry.Scan(context.Background()); err != nil {
+		log.Warn("plugins nicht eingelesen", "err", err)
+	}
+
 	codePath := filepath.Join(stateDir, "setup-code")
 	if err := ensureSetupCode(log, st, codePath); err != nil {
 		return err
@@ -116,13 +125,37 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	backups.Cleanup() // Abbild nach hartem Abbruch (Absturz, Stromausfall) entfernen
 
 	srv := api.New(api.Config{
-		Backup: backups,
-		Store:  st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
-		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner, Notify: notifier,
+		SystemFiles: os.DirFS("/"),
+		Backup:      backups,
+		Store:       st, SetupCodePath: codePath, Web: ui, Logger: log, SecureCookies: true, Box: box,
+		Broker: &brokerclient.Client{Socket: brokerSock}, Jobs: runner, Notify: notifier, Plugins: registry,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	// SIGHUP: Plugin-Ordner neu einlesen (installiert, aktualisiert oder entfernt), ohne Neustart.
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	hupDone := make(chan struct{})
+	// Läuft vor registry.Close und st.Close (defer-Reihenfolge): Ein laufender Scan endet vorher.
+	defer func() { stop(); <-hupDone }()
+	go func() {
+		defer close(hupDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-hup:
+				if err := registry.Scan(ctx); err != nil {
+					log.Warn("plugins nicht neu eingelesen", "err", err)
+				} else {
+					log.Info("plugins neu eingelesen")
+				}
+			}
+		}
+	}()
 
 	// Prüfungen und Auftragsüberwachung laufen eigenständig und enden vor st.Close (defer-Reihenfolge).
 	for _, c := range srv.NotifyChecks() {
@@ -131,7 +164,9 @@ func run(log *slog.Logger, listen, stateDir string) error {
 	jobEvents, unsubJobs := runner.Subscribe()
 	notifyCtx, stopNotify := context.WithCancel(context.Background())
 	var notifyWG sync.WaitGroup
-	notifyWG.Add(2)
+	notifyWG.Add(4)
+	go func() { defer notifyWG.Done(); srv.RunDockerTimers(notifyCtx) }()
+	go func() { defer notifyWG.Done(); srv.RunDockerUpdates(notifyCtx) }()
 	go func() { defer notifyWG.Done(); notifier.Run(notifyCtx) }()
 	go func() { defer notifyWG.Done(); notifier.WatchJobs(notifyCtx, jobEvents) }()
 	defer func() {

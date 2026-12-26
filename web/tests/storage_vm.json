@@ -1,0 +1,199 @@
+{
+  "at": "2026-12-20T22:24:02.476858297Z",
+  "disks": [
+    {
+      "name": "vda",
+      "kname": "vda",
+      "type": "disk",
+      "tran": "virtio",
+      "model": "",
+      "serial": "",
+      "size": 64424509440,
+      "fstype": "",
+      "label": "",
+      "mountpoint": "",
+      "fsused": null,
+      "fsavail": null,
+      "fssize": null,
+      "rota": true,
+      "rm": false,
+      "ro": false,
+      "children": [
+        {
+          "name": "vda1",
+          "kname": "vda1",
+          "type": "part",
+          "tran": "virtio",
+          "model": "",
+          "serial": "",
+          "size": 61098426368,
+          "uuid": "",
+          "fstype": "ext4",
+          "label": "",
+          "mountpoint": "/",
+          "fsused": 7526150144,
+          "fsavail": 49217101824,
+          "fssize": 59814948864,
+          "rota": true,
+          "rm": false,
+          "ro": false,
+          "system": false,
+          "temperature": null
+        },
+        {
+          "name": "vda2",
+          "kname": "vda2",
+          "type": "part",
+          "tran": "virtio",
+          "model": "",
+          "serial": "",
+          "size": 1024,
+          "fstype": "",
+          "label": "",
+          "mountpoint": "",
+          "fsused": null,
+          "fsavail": null,
+          "fssize": null,
+          "rota": true,
+          "rm": false,
+          "ro": false,
+          "system": false,
+          "temperature": null
+        },
+        {
+          "name": "vda5",
+          "kname": "vda5",
+          "type": "part",
+          "tran": "virtio",
+          "model": "",
+          "serial": "",
+          "size": 3322937344,
+          "uuid": "",
+          "fstype": "swap",
+          "label": "",
+          "mountpoint": "[SWAP]",
+          "fsused": null,
+          "fsavail": null,
+          "fssize": null,
+          "rota": true,
+          "rm": false,
+          "ro": false,
+          "system": false,
+          "temperature": null
+        }
+      ],
+      "kind": "Virtuell",
+      "system": true,
+      "temperature": null
+    },
+    {
+      "name": "vdb",
+      "kname": "vdb",
+      "type": "disk",
+      "tran": "virtio",
+      "model": "",
+      "serial": "",
+      "size": 214748364800,
+      "fstype": "",
+      "label": "",
+      "mountpoint": "",
+      "fsused": null,
+      "fsavail": null,
+      "fssize": null,
+      "rota": true,
+      "rm": false,
+      "ro": false,
+      "children": [
+        {
+          "name": "vdb1",
+          "kname": "vdb1",
+          "type": "part",
+          "tran": "virtio",
+          "model": "",
+          "serial": "",
+          "size": 214737879040,
+          "uuid": "",
+          "fstype": "zfs_member",
+          "label": "nexdata",
+          "mountpoint": "",
+          "fsused": null,
+          "fsavail": null,
+          "fssize": null,
+          "rota": true,
+          "rm": false,
+          "ro": false,
+          "system": false,
+          "temperature": null
+        },
+        {
+          "name": "vdb9",
+          "kname": "vdb9",
+          "type": "part",
+          "tran": "virtio",
+          "model": "",
+          "serial": "",
+          "size": 8388608,
+          "fstype": "",
+          "label": "",
+          "mountpoint": "",
+          "fsused": null,
+          "fsavail": null,
+          "fssize": null,
+          "rota": true,
+          "rm": false,
+          "ro": false,
+          "system": false,
+          "temperature": null
+        }
+      ],
+      "kind": "Virtuell",
+      "system": false,
+      "temperature": null,
+      "pools": [
+        "nexdata"
+      ]
+    }
+  ],
+  "pools": [
+    {
+      "name": "nexdata",
+      "state": "ONLINE",
+      "datasets": [
+        {
+          "source": "nexdata",
+          "target": "/nexdata",
+          "used": 131072,
+          "avail": 200376451072
+        },
+        {
+          "source": "nexdata/work",
+          "target": "/nexdata/work",
+          "used": 1644167168,
+          "avail": 200376451072
+        },
+        {
+          "source": "nexdata/agents",
+          "target": "/nexdata/agents",
+          "used": 5345116160,
+          "avail": 200376451072
+        }
+      ],
+      "members": [
+        "vdb1"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "disk": "vdb",
+      "device": "vdb1",
+      "uuid": "",
+      "size": 214737879040,
+      "layer": "ZFS",
+      "open": false,
+      "pool": "nexdata",
+      "blocked": "Gleichnamiger Pool bereits aktiv"
+    }
+  ],
+  "warnings": []
+}

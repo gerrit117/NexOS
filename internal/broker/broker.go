@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"regexp"
+	"sync"
 	"time"
 )
 
@@ -59,6 +60,8 @@ var actionName = regexp.MustCompile(`^[a-z]+(\.[a-z]+){1,3}$`)
 
 // Serve nimmt Verbindungen an, bis der Listener geschlossen wird.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	var running sync.WaitGroup
+	defer running.Wait()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -67,7 +70,8 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			}
 			return err
 		}
-		go s.handle(ctx, c)
+		running.Add(1)
+		go func() { defer running.Done(); s.handle(ctx, c) }()
 	}
 }
 
@@ -101,6 +105,24 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		return
 	}
 
+	// Beim Herunterfahren wartet Docker auf das geordnete Ende der Container.
+	if s.Timeout <= 0 && req.Action == "docker.pull" {
+		timeout = 15 * time.Minute
+		_ = c.SetDeadline(time.Now().Add(timeout + time.Second))
+	}
+	if s.Timeout <= 0 && (req.Action == "docker.lifecycle" || req.Action == "docker.create" || req.Action == "docker.stop" || req.Action == "docker.restart" || req.Action == "docker.start") {
+		timeout = 40 * time.Second
+		replyTimeout := timeout + time.Second
+		// Die Wiederherstellung kann nach dem Aktionslimit noch 20 Sekunden dauern.
+		if req.Action == "docker.lifecycle" || req.Action == "docker.create" {
+			replyTimeout += 20 * time.Second
+		}
+		_ = c.SetDeadline(time.Now().Add(replyTimeout))
+	}
+	if req.Action == "storage.move" || req.Action == "storage.copy" || req.Action == "storage.transfer" || req.Action == "storage.files" || req.Action == "storage.check" || req.Action == "storage.manage" {
+		timeout = 170 * time.Second
+		_ = c.SetDeadline(time.Now().Add(205 * time.Second))
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if act.Perm != "" {
@@ -119,6 +141,15 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 	}
 
+	switch req.Action {
+	case "docker.rules", "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
+		lock, err := containerLock()
+		if err != nil {
+			s.reply(c, start, req, "fehler", Response{Error: "Docker-Aktion derzeit nicht verfügbar."}, err)
+			return
+		}
+		defer lock.Close()
+	}
 	res, err := act.Run(ctx, req.Params)
 	if err != nil {
 		s.reply(c, start, req, "fehler", Response{Error: err.Error()}, err)

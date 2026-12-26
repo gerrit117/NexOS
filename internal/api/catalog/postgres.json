@@ -1,0 +1,13 @@
+{
+  "title": "PostgreSQL",
+  "description": "Relationale Datenbank. Passwort für die erste Einrichtung erforderlich.",
+  "icon": "db",
+  "repo": "library/postgres",
+  "tag": "17-alpine",
+  "host": 5432,
+  "container": 5432,
+  "target": "/var/lib/postgresql/data",
+  "keys": [
+    "POSTGRES_PASSWORD"
+  ]
+}

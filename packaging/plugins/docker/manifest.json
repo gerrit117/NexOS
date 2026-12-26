@@ -1,0 +1,17 @@
+{
+  "name": "docker",
+  "title": "Docker",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "permissions": [
+    { "id": "docker.read", "title": "Docker ansehen" },
+    { "id": "docker.admin", "title": "Dienst, Container und Sicherungen verwalten (auch Docker ansehen nötig)" }
+  ],
+  "socket": "/run/nexos/plugins/docker.sock",
+  "ui": {
+    "nav": [{ "label": "Docker", "path": "/docker" }],
+    "settings": { "label": "Docker" },
+    "bundle": "ui/index.js",
+    "element": "nexos-plugin-docker"
+  }
+}

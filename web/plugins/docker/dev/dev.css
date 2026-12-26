@@ -1,0 +1,6 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; }
+.dev-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; background: #fff3cd; border-bottom: 1px solid #e0c97a; font-size: 14px; }
+#toggles { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dev-bar a { color: #1f4f40; }
+.dev-bar a[aria-current='true'] { font-weight: 700; }
+main { padding: 16px; }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/gerrit117/nexos/internal/pool"
 	"log/slog"
 	"net"
 	"os"
@@ -14,18 +15,50 @@ import (
 	"os/user"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/gerrit117/nexos/internal/broker"
 )
 
 var version = "dev"
+var manageMode = flag.Bool("manage", false, "Nur Speicherverwaltung")
+var storageMode = flag.Bool("storage", false, "Nur Speicherprüfung")
 
 func main() {
+	task := flag.String("storage-task", "", "Speicheraufgabe für systemd")
 	socket := flag.String("socket", "", "eigener Socket statt systemd-Aktivierung (nur für Tests)")
 	dbPath := flag.String("db", "/var/lib/nexos/nexos.db", "Systemdatenbank (wird nur gelesen)")
 	clientUser := flag.String("client-user", "nexos-web", "einziger erlaubter Aufrufer")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
 	flag.Parse()
+	if *task != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Minute)
+		defer cancel()
+		var err error
+		switch *task {
+		case "maintain":
+			err = pool.Maintain(ctx)
+		case "boot":
+			err = pool.Boot(ctx)
+		case "shutdown":
+			err = pool.Shutdown(ctx)
+		case "nfs":
+			err = pool.NFSReady(ctx)
+		case "nfs-listen":
+			err = pool.NFSListening(ctx)
+		case "smb":
+			err = pool.SMBReady(ctx)
+		case "containers":
+			err = broker.ResumeContainers(ctx)
+		default:
+			os.Exit(2)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Speicheraufgabe nicht abgeschlossen:", *task)
+			os.Exit(1)
+		}
+		return
+	}
 	if *showVersion {
 		fmt.Println(version)
 		return
@@ -65,6 +98,14 @@ func run(log *slog.Logger, socket, dbPath, clientUser string) error {
 		Auth:       auth,
 		AllowedUID: uint32(uid),
 		Log:        log,
+	}
+	if *storageMode {
+		s.Actions = broker.StorageActions()
+		s.MaxRequest = 2 << 20
+	}
+	if *manageMode {
+		s.Actions = broker.ManageActions()
+		s.MaxRequest = 2 << 20
 	}
 	log.Info("nexos-broker gestartet", "version", version, "client_uid", uid)
 	return s.Serve(ctx, ln)

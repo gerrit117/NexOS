@@ -33,13 +33,13 @@ Die Entscheidungen gelten allgemein für jedes Homelab mit vorhandenen Pools, ni
 
 ### 2. Importfunktionen
 
-1. **Allgemeiner Pool-Import:** Erkennt vorhandene ZFS-Pools (auch von Unraid), zeigt Aufbau und Zustand an und importiert sie. Liegt der Pool zuletzt auf einem anderen System, braucht der Import ein erzwungenes `zpool import -f`. Das steht mit Warnung in der Oberfläche.
+1. **Allgemeiner Pool-Import:** Erkennt vorhandene ZFS-Pools (auch von Unraid), zeigt Aufbau und Zustand an und importiert sie. Ein Systemwechsel allein erfordert keinen erzwungenen Import. Bei möglicher Fremdnutzung stoppt der Assistent. Kein automatischer Zwangsimport. Siehe [OpenZFS zum Import](https://openzfs.github.io/openzfs-docs/man/master/8/zpool-import.8.html).
 2. **Spezieller Unraid-Import (LUKS und ZFS):** Öffnet zuerst die LUKS-Schicht der Platten, danach folgt der Pool-Import. Die Geräte werden über die UUID angesprochen, nicht über `/dev/mapper/sdX1`.
 3. **ZFS-eigene Verschlüsselung:** Ist ein Dataset verschlüsselt, lädt NexOS vor dem Einhängen den Schlüssel (`zfs load-key`).
 
 ### 3. Sicherheitsregeln beim Import
 
-- **Nur lesen zuerst:** Vor dem Import zeigt NexOS Aufbau, Zustand und Fehlerzähler an. Der Import ändert nichts am Pool.
+- **Nur lesen zuerst:** Die Vorschau zeigt nur nachweisbare Angaben. Nach ausdrücklicher Freigabe ist ein schreibgeschützter Prüfimport ohne automatisches Einhängen vorgesehen. Fehlerzähler werden angezeigt, sobald sie lesbar sind.
 - **Kein `zpool upgrade` ohne ausdrückliche Zustimmung.** Unraid 7.0 kann einen mit neuerem ZFS hochgestuften Pool nicht mehr einhängen.
 - **Schlechte Platten melden:** Meldet der Pool Lese- oder Prüfsummenfehler, zeigt der Import eine Meldung nach ADR 0003 an („Platte ersetzen, bevor du umbaust“).
 - **Speicherbedarf:** Jedes Öffnen eines LUKS-Geräts mit `argon2id` braucht etwa 1 GiB RAM. NexOS öffnet die Platten nacheinander oder in kleinen Gruppen (Schlussfolgerung aus den Werten, noch nicht erprobt).
@@ -93,7 +93,7 @@ Der Pool `daten` ist unverändert: zwei `raidz1`-Gruppen zu je 4 Platten, ZFS 2.
 
 ## Offene Punkte
 
-- Wie entsperrt Unraid die Platten (Passphrase oder Schlüsseldatei)? Unterstützt NexOS beides?
+- Für Unraid sind Passphrase und Schlüsseldatei vorgesehen. Einzelheiten und Nachweise stehen in ADR 0010.
 - Soll NexOS die ZFS-Merkmale beim Import anzeigen (aktiviert, aktiv, nicht aktiviert)?
 - Welche Mindestprüfungen verlangt der Migrationsassistent in Stufe 2?
 - Welches Dateisystem schlägt der Installer für den Systemdatenträger vor? Die Wahl ist frei (ext4, XFS, Btrfs, ZFS), aber ein Vorschlag als Standard fehlt noch.

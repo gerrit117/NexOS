@@ -24,6 +24,7 @@ import (
 	"github.com/gerrit117/nexos/internal/brokerclient"
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/notify"
+	"github.com/gerrit117/nexos/internal/plugins"
 	"github.com/gerrit117/nexos/internal/rbac"
 	"github.com/gerrit117/nexos/internal/secret"
 	"github.com/gerrit117/nexos/internal/store"
@@ -33,6 +34,7 @@ import (
 const sessionCookie = "nexos_session"
 
 type Config struct {
+	SystemFiles   fs.FS // Wurzel für die Erkennung installierter Systemprogramme
 	Backup        *backup.Service
 	Store         *store.Store
 	SetupCodePath string
@@ -46,9 +48,12 @@ type Config struct {
 	Jobs          *jobs.Runner         // nil = keine Hintergrundaufträge
 	SSEHeartbeat  time.Duration        // 0 = 25 s; Tests verkürzen ihn
 	Notify        *notify.Service      // nil = keine Benachrichtigungszentrale
+	Plugins       *plugins.Registry    // nil = keine Erweiterungen
 }
 
 type Server struct {
+	dockerMu   sync.Mutex
+	updates    updateWorker
 	cfg        Config
 	limiter    *limiter
 	challenges *challenges
@@ -68,7 +73,7 @@ func New(cfg Config) *Server {
 	if cfg.SystemStatus == nil {
 		cfg.SystemStatus = sysinfo.Read
 	}
-	return &Server{cfg: cfg, limiter: newLimiter(), challenges: newChallenges()}
+	return &Server{updates: updateWorker{requests: make(chan string, 1)}, cfg: cfg, limiter: newLimiter(), challenges: newChallenges()}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -86,8 +91,42 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/me/2fa/enable", s.authed(s.handle2FAEnable))
 	mux.Handle("POST /api/v1/me/2fa/disable", s.authed(s.handle2FADisable))
 
+	mux.Handle("POST /api/v1/storage/transfers", s.admin(s.handleTransfer))
+	mux.Handle("POST /api/v1/storage/files", s.admin(s.handleFiles))
+	mux.Handle("POST /api/v1/storage/manage", s.admin(s.handleManage))
+	mux.Handle("GET /api/v1/storage/options", s.admin(s.handleOptions))
+	mux.Handle("GET /api/v1/storage/progress", s.admin(s.handleProgress))
+	mux.Handle("POST /api/v1/storage/check", s.admin(s.handlePoolCheck))
+	mux.Handle("GET /api/v1/storage/history", s.perm(rbac.StorageRead, s.handleHistory))
+	mux.Handle("GET /api/v1/storage", s.perm(rbac.StorageRead, s.handleStorage))
 	mux.Handle("GET /api/v1/system/status", s.perm(rbac.SystemStatusRead, s.handleSystemStatus))
 	mux.Handle("GET /api/v1/audit", s.perm(rbac.AuditRead, s.handleAudit))
+	mux.Handle("GET /api/v1/system/docker/managed", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("POST /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("PUT /api/v1/system/docker/timers", s.perm("docker.admin", s.handleDockerTimers))
+	mux.Handle("GET /api/v1/system/docker/transfer", s.perm("docker.admin", s.handleDockerTransfer))
+	mux.Handle("POST /api/v1/system/docker/transfer", s.perm("docker.admin", s.handleDockerTransfer))
+	mux.Handle("GET /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
+	mux.Handle("PUT /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
+	mux.Handle("POST /api/v1/system/docker/group", s.perm("docker.admin", s.handleDockerGroup))
+	mux.Handle("GET /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
+	mux.Handle("GET /api/v1/system/docker/layout", s.perm("docker.read", s.handleDockerLayout))
+	mux.Handle("POST /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
+	mux.Handle("POST /api/v1/system/docker/network", s.perm("docker.admin", s.handleDockerNetwork))
+	mux.Handle("PUT /api/v1/system/docker/updates", s.perm("docker.admin", s.handleDockerUpdates))
+	mux.Handle("PUT /api/v1/system/docker/layout", s.perm("docker.read", s.handleDockerLayout))
+	mux.Handle("GET /api/v1/system/docker/catalog", s.perm("docker.admin", s.handleDockerCatalog))
+	mux.Handle("GET /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
+	mux.Handle("POST /api/v1/system/docker/templates", s.perm("docker.admin", s.handleDockerTemplates))
+	mux.Handle("GET /api/v1/system/docker/shares", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/folders", s.perm("docker.admin", s.handleDockerBrowse))
+	mux.Handle("GET /api/v1/system/docker/hub", s.perm("docker.admin", s.handleHub))
+	mux.Handle("POST /api/v1/system/docker/install", s.perm("docker.admin", s.handleDockerInstall))
+	mux.Handle("POST /api/v1/system/docker/container", s.perm("docker.admin", s.handleDockerLifecycle))
+	mux.Handle("GET /api/v1/system/docker/install/{id}", s.perm("docker.admin", s.handleInstallProgress))
+	mux.Handle("GET /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))
+	mux.Handle("POST /api/v1/system/docker", s.perm("docker.admin", s.handleDockerService))
 	mux.Handle("POST /api/v1/system/services/restart", s.perm(rbac.SystemServicesManage, s.handleServiceRestart))
 	mux.Handle("GET /api/v1/fritzbox/status", s.perm(rbac.FritzboxRead, s.handleFritzboxStatus))
 	mux.Handle("GET /api/v1/fritzbox/hosts", s.perm(rbac.FritzboxRead, s.handleFritzboxHosts))
@@ -104,11 +143,40 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/jobs", s.perm(rbac.JobsRead, s.handleJobs))
 	mux.Handle("GET /api/v1/jobs/events", s.perm(rbac.JobsRead, s.handleJobEvents))
 	mux.Handle("GET /api/v1/jobs/{id}", s.perm(rbac.JobsRead, s.handleJob))
+	mux.Handle("POST /api/v1/jobs/{id}/pause", s.admin(s.handleCopyControl))
+	mux.Handle("POST /api/v1/jobs/{id}/resume", s.admin(s.handleCopyControl))
+	mux.Handle("POST /api/v1/jobs/{id}/resolve", s.admin(s.handleCopyControl))
+	mux.Handle("GET /api/v1/jobs/{id}/conflict", s.admin(s.handleCopyControl))
+	mux.Handle("GET /api/v1/jobs/{id}/transfer", s.admin(s.handleCopyControl))
 	mux.Handle("POST /api/v1/jobs/{id}/cancel", s.perm(rbac.JobsManage, s.handleJobCancel))
 	mux.Handle("GET /api/v1/notifications", s.perm(rbac.NotificationsRead, s.handleNotifications))
 	mux.Handle("GET /api/v1/notifications/summary", s.perm(rbac.NotificationsRead, s.handleNotificationSummary))
 	mux.Handle("GET /api/v1/notifications/events", s.perm(rbac.NotificationsRead, s.handleNotificationEvents))
 	mux.Handle("POST /api/v1/notifications/{id}/ack", s.perm(rbac.NotificationsManage, s.handleNotificationAck))
+	mux.Handle("GET /api/v1/plugins", s.perm(rbac.PluginsRead, s.handlePlugins))
+	mux.Handle("POST /api/v1/plugins/scan", s.perm(rbac.PluginsManage, s.handlePluginScan))
+	mux.Handle("POST /api/v1/plugins/{name}/enable", s.perm(rbac.PluginsManage, s.handlePluginEnable(true)))
+	mux.Handle("POST /api/v1/plugins/{name}/disable", s.perm(rbac.PluginsManage, s.handlePluginEnable(false)))
+	// enable und disable gehören dem Kern für alle Methoden: außer POST gilt 405 mit Allow: POST,
+	// nie die Weiterleitung. Muster ohne Methode wären mit den Weiterleitungen darunter
+	// mehrdeutig, deshalb je Methode eine Zeile (HEAD läuft über GET).
+	mux.Handle("GET /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("PUT /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("PATCH /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("DELETE /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("OPTIONS /api/v1/plugins/{name}/enable", reservedPOST())
+	mux.Handle("GET /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("PUT /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("PATCH /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("DELETE /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("OPTIONS /api/v1/plugins/{name}/disable", reservedPOST())
+	mux.Handle("GET /api/v1/navigation", s.authed(s.handleNavigation))
+	mux.Handle("GET /plugins/{name}/ui/{file...}", s.authed(s.handlePluginUI))
+	mux.Handle("GET /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("POST /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("PUT /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("PATCH /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
+	mux.Handle("DELETE /api/v1/plugins/{name}/{rest...}", s.authed(s.handlePluginForward))
 
 	mux.Handle("GET /api/v1/permissions", s.admin(s.handlePermissions))
 	mux.Handle("GET /api/v1/users", s.admin(s.handleListUsers))
@@ -123,6 +191,14 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/", s.static())
 	}
 	return securityHeaders(sameOrigin(mux))
+}
+
+// reservedPOST antwortet auf einem Pfad, der dem Kern gehört und nur POST kennt, mit 405.
+func reservedPOST() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "POST")
+		writeError(w, http.StatusMethodNotAllowed, "methode nicht erlaubt")
+	})
 }
 
 // ---------- Middleware ----------
@@ -222,7 +298,10 @@ func (s *Server) subject(r *http.Request) (*rbac.Subject, error) {
 		_ = s.cfg.Store.DeleteSession(ctx, sess.TokenHash)
 		return nil, errors.New("abgelaufen")
 	}
-	u, err := s.cfg.Store.UserByID(ctx, sess.UserID)
+	return s.userSubject(ctx, sess.UserID)
+}
+func (s *Server) userSubject(ctx context.Context, id int64) (*rbac.Subject, error) {
+	u, err := s.cfg.Store.UserByID(ctx, id)
 	if err != nil || u.Disabled {
 		return nil, errors.New("benutzer ungültig")
 	}
@@ -422,7 +501,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, sub *rbac.Subj
 		return
 	}
 	perms := []string{}
-	for _, p := range rbac.All {
+	for _, p := range rbac.List() {
 		if sub.Can(p.ID) {
 			perms = append(perms, p.ID)
 		}
@@ -516,7 +595,7 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request, _ *rbac.Sub
 // ---------- Benutzerverwaltung (nur Admins) ----------
 
 func (s *Server) handlePermissions(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {
-	writeJSON(w, http.StatusOK, map[string]any{"permissions": rbac.All})
+	writeJSON(w, http.StatusOK, map[string]any{"permissions": rbac.List()})
 }
 
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request, _ *rbac.Subject) {

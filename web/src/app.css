@@ -114,6 +114,7 @@ select.input { text-overflow: ellipsis; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar {
+  position:relative;
   min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 24px; border-bottom: 1px solid var(--nx-line); background: var(--nx-panel);
 }

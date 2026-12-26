@@ -2,6 +2,13 @@
 
 Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und `docs/ROADMAP.md` sind **maßgeblich**. Bei Widerspruch gilt: ausdrückliche Nutzeranweisung → `docs/ROADMAP.md` → `MASTERPLAN.md` → diese Datei.
 
+## Einstieg und Übergabe
+
+- Lies `docs/DEVELOPMENT-STATUS.md`, `docs/ROADMAP.md` und die für die Aufgabe relevanten ADRs. Prüfe Branch, Arbeitskopie und tatsächlichen Installationsstand.
+- Auf dem Entwicklungs-Mac liegt das Repository unter `~/Developer/NexOS/repo`. Geschwisterordner sind `worktrees`, `builds`, `tools`, `references` und `archive`. Verwende außerhalb dieses Macs die lokale Projektstruktur.
+- Linux-Builds und Go-Tests laufen auf `nexos-dev` gemäß `docs/ENTWICKLUNG.md`. Jeder Build bekommt einen eigenen Ordner. Der reguläre Betrieb bleibt vom Testbetrieb getrennt.
+- Aktualisiere nach jedem Meilenstein `docs/DEVELOPMENT-STATUS.md` im selben Änderungsvorschlag. Nenne getestete Version, tatsächlich installierte Version, offene Grenzen und nächsten Schritt. Keine vertraulichen Daten aufnehmen.
+
 ## 1. Grundregeln
 
 1. **Reihenfolge einhalten.** `docs/ROADMAP.md` bestimmt, was als Nächstes gebaut wird. Keine Phase überspringen, ohne dass der Nutzer es verlangt.
@@ -23,7 +30,7 @@ Gilt für jedes Modell und jeden Agenten, der an NexOS arbeitet. Diese Datei und
 |---|---|
 | Unraid-Host | `ssh unraid` → `root@192.168.1.3`, Key `~/.ssh/unraid_melo` |
 | Test-VM | `ssh nexos-dev` → `nexos@192.168.1.210`, Key `~/.ssh/nexos_dev` |
-| Arbeitsverzeichnisse auf der VM | `/nexdata/work` (Projekte), `/nexdata/agents` (je Agent ein Worktree) |
+| Arbeitsverzeichnisse auf der VM | `/nexdata/development/nexos/` mit source, builds, tests und artifacts |
 | VM-Dateien auf dem Host | `/mnt/cache/domains/NexOS-Dev/` |
 
 **Eigenheit des Hosts:** Es gibt **kein Unraid-Array** (`mdNumDisks=0`), nur den ZFS-Pool `daten` und den NVMe-Cache. Shares funktionieren ausschließlich mit `shareUseCache="only"`. Vor Arbeiten an Shares `shareUseCache` prüfen und einen Schreibtest machen.

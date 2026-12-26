@@ -1,0 +1,11 @@
+{
+  "title": "NGINX",
+  "description": "Webserver für statische Seiten und Reverse Proxies.",
+  "icon": "web",
+  "repo": "library/nginx",
+  "tag": "alpine",
+  "host": 8080,
+  "container": 80,
+  "target": "/usr/share/nginx/html",
+  "keys": []
+}

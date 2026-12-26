@@ -1,9 +1,48 @@
 # NexOS – Roadmap
 
-**Stand:** 15. Dezember 2026
+**Stand:** 26. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
+
+## Verbindlicher Arbeitsplan ab dockerui13
+
+Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Abschnitt Vorrang vor früheren Vorschlägen. Die bestehende Docker-Verwaltung bleibt nutzbar. Neue Komfortfunktionen für Docker folgen nach dem NAS-Grundausbau. Offene Aufgaben bleiben bis zur jeweiligen Abnahme in [NAS und Docker](NAS-DOCKER.md).
+
+[Docker 1](adr/0024-docker-organisation.md) ergänzt die Organisation der persönlichen Containeransicht.
+
+[Docker 2](adr/0025-docker-gruppen.md) ergänzt Gruppenaktionen und serverweite Startregeln für NexOS.
+
+[Docker 3](adr/0026-docker-zeitplaene.md) ergänzt Zeitpläne, Duplizieren, Konfigurationstransfer und die optionale Übernahme des Autostarts. Als Nächstes folgt die Auswahl und Erstellung von Unterordnern in NAS-Freigaben.
+
+[nas17](adr/0023-fruehere-versionen.md) bringt die Snapshot-Auswahl, den Vergleich und die Wiederherstellung in den Dateimanager.
+
+[nas16](adr/0022-freigaben-wartung.md) ergänzt die Speicherbelegung und eine Wartung für die Freigaben eines Pools. Vollständiger Export und LUKS-Schließen bleiben eigene Aufgaben.
+
+[nas15](adr/0021-netzwerkfreigaben.md) ergänzt SMB-Verbindungen, Netzwerkpfade, Time-Machine-Vorbereitung und NFSv4 mit optionalem Ganesha-Dienst.
+
+[nas11](adr/0018-verschieben.md) erweitert die pausierbaren Kopien um Verschieben zwischen Freigaben. Der Praxistest zwischen zwei ZFS-Datasets ist bestanden. [nas12](adr/0019-ordner-zusammenfuehren.md) ergänzt das Zusammenführen von Ordnern und Konfliktregeln je Datei. [nas13 und nas14](adr/0020-dateimanager.md) ergänzen die Tastaturbedienung, zwei Fenster, gruppierte Aufträge und die optionale Papierkorbfrist.
+
+1. NAS in Phase 4 in dieser Reihenfolge ausbauen. Zuerst lesende Speicherübersicht und Datenträger, dann Pools und Dateisysteme, gemeinsame Ordner, Benutzer und Gruppen mit Dateirechten, SMB und schließlich den nativen Dateimanager.
+2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.
+3. Weitere NAS- und Serverfunktionen gemäß Phasenplan ausbauen. Querschnittsthemen wie Sicherung und Hardwareüberwachung vertiefen.
+4. Phase 9 mit offlinefähiger Live-ISO, Webinstallation, lokaler Bedienung, Wiederherstellung und Hardwaretest vor der ersten Beta abschließen.
+
+## Vorgemerkte Erweiterungen · 21. Dezember 2026
+
+[Spielebibliothek, Archiv und native Dienste](ERWEITERUNGEN.md) ergänzt die Phasen um konkrete Aufgaben und Abnahmeszenarien. Gemeinsame Funktionen gehören in NexOS. Spezialisierte Funktionen sollen einzeln installierbare, abschaltbare NexOS-Pakete mit gemeinsamer Bedienung sein. Die Wahl der Software wird pro Dienst geprüft. Ein zusätzlicher Container ist für Standardaufgaben möglichst zu vermeiden.
+
+- Phase 4 berücksichtigt zuerst Startabhängigkeiten und Offline-Zustände. Nach den laufenden NAS-Aufgaben folgen Dateikatalog, Archivprüfung und NFS-Ausbau. FTP bleibt geräteabhängig.
+- Phase 5 führt native Erweiterungen im Katalog. Phase 5b integriert Proxy und Zertifikate direkt in NexOS. Ein Nginx-Proxy-Manager-Container ist keine Voraussetzung.
+- Phase 7 ergänzt die Spielebibliothek mit Geräteprofilen, getrennter Spielstandverwaltung und Offline-Auswahl. Die neuen Spezialmodule verschieben die ISO-Abnahme nicht.
+
+## NexAI und externe Clients
+
+[Verbindlicher Plan für NexAI](NEXAI.md) konkretisiert Phase 6. Ab nas8 werden neue Aufträge mit stabilen IDs, serverseitiger Rechteprüfung und nachvollziehbarem Ergebnis vorbereitet. Das optionale KI-Menü, mehrere Chats, kontrollierte Systemaktionen, MCP in beiden Richtungen und isolierte Projektumgebungen mit gemeinsamem SDK-Bestand folgen in Phase 6.
+
+## Bedienung und Texte
+
+Längere serverseitige Aktionen laufen nach Bestätigung als Auftrag. Die Kopfzeile zeigt den Fortschritt im gesamten System, die Übersicht die einzelnen laufenden Aufträge. Schaltflächen benennen die Handlung direkt, etwa „Kopieren“. Bei Konflikten bietet die Oberfläche die tatsächlich verfügbaren Entscheidungen an. Interne Projektregeln und technische Selbstverständlichkeiten gehören nicht in die Bedienoberfläche. Konkrete Folgen einer riskanten Entscheidung müssen vor der Bestätigung erkennbar sein.
 
 ## Leitprinzip der Reihenfolge
 
@@ -76,13 +115,13 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **2b** | **FRITZ!Box über TR-064** | Hostliste, WAN-Status, Traffic und Portfreigaben lesend in der UI; Zugangsdaten verschlüsselt |
 | **3** | Paketierung, APT-Quelle, CI, Backup + getesteter Restore | Signiertes Testpaket installierbar; Restore auf frischer VM erfolgreich |
 | **3a** | **Plugin-/Erweiterungssystem** (`nexos-plugin-<name>`, ADR 0006): Manifest, Installation per apt, Rechte, Oberfläche-Einhängepunkte | Testplugin per apt installierbar, erscheint in der UI, lässt sich ohne Systemupdate aktualisieren und entfernen |
-| **4** | ZFS natif: Pools, Datasets, Snapshots, SMART, Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
+| **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
-| **5b** | Nginx Proxy Manager | Route zu Testapp, Zertifikat per DNS-01, Verlängerung geprüft |
+| **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | **KVM/QEMU (virtuelle Maschinen)**, fester Bestandteil von NexOS. Form (Plugin oder Kern) und Verwaltungsebene (libvirt oder QEMU direkt) offen, siehe Abschnitt „Phase 5c“ | VM aus der NexOS-UI erstellen und starten |
 | **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
-| **6** | NexAI: Provider, Modelle, MCP, persistente Agenten | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
+| **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
 | **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
 | **9** | Installer/ISO, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
@@ -95,7 +134,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 ```text
 VM ──> Core/API ──> UI ──┬─> TR-064 (2b)
                          ├─> Pakete/Backup (3)
-                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / NPM (5b) / VM (5c) / WG+DDNS (5d)
+                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / Proxy (5b) / VM (5c) / WG+DDNS (5d)
                          └─> NexAI (6) ──> NexMedia (7) ──> Mobile (8)
 ```
 
@@ -108,7 +147,7 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - Einzige Integration ohne Root-Rechte, ohne Container, ohne Datenverlust-Risiko.
 - Prüft die komplette Kette: verschlüsselter Secret-Store → Adapter → API → Berechtigung → UI → Audit.
 - Liefert sofort sichtbaren Nutzen (wer ist im Netz, ist das WAN up, welche Ports sind offen).
-- Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später NPM, Docker und Jellyfin.
+- Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später Proxy, Docker und Jellyfin.
 
 **Grenzen:** TR-064 ist kein vollständiger Ersatz für die Weboberfläche. Nicht jede Firmware stellt jeden Dienst bereit, Schreibzugriffe sind teils beschnitten, und die Box kann eine Bestätigung am Gerät verlangen. Der Adapter muss fehlende Dienste erkennen und sauber degradieren statt abzustürzen.
 

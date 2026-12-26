@@ -1,10 +1,12 @@
 # ADR 0007 – Integrierter Reverse-Proxy
 
-**Status:** Entwurf · 14. Dezember 2026 · Vorschlag, noch nicht beschlossen
+**Status vom 21. Dezember 2026** · Die Integration direkt in NexOS ist als Produktziel für Phase 5b festgelegt. Die Auswahl der Software und die technische Umsetzung bleiben Entwurf.
 
 ## Ausgangslage
 
-Der Nutzer will keinen Nginx Proxy Manager im Docker-Container. Er will ein im System integriertes Modul: NexOS bringt die Oberfläche selbst mit, im Hintergrund laufen Pakete aus Debian, die per `apt` aktuell bleiben. Die Roadmap führt Phase 5b heute als „Nginx Proxy Manager“ mit Adapter (laut Auftrag, `ROADMAP.md` hier nicht gelesen).
+Der Nutzer möchte Domains, Ziele und Zertifikate direkt in NexOS verwalten. Ein gepflegter nativer Dienst soll die Anfragen verarbeiten. Die [Roadmap](../ROADMAP.md) ersetzt die frühere Festlegung auf Nginx Proxy Manager. Eine mögliche Übernahme bestehender NPM-Einträge ist separat zu prüfen.
+
+Im ersten Durchlauf eine interne Testanwendung anhand ihrer Dienstkennung auswählen, Route und Zertifikat prüfen und eine fehlerhafte Änderung sicher zurücknehmen. Eine öffentliche Freigabe erfordert eine eigene Entscheidung. Geänderte Containerports sollen erkennbar sein. Die folgenden Paketbefunde stammen aus dem ursprünglichen Entwurf und müssen vor Auswahl und Umsetzung erneut geprüft werden.
 
 ### Befund (Debian Package Tracker, abgerufen am 14. Dezember 2026)
 

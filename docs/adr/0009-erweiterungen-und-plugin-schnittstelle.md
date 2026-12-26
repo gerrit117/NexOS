@@ -53,7 +53,7 @@ ADR 0002 hält den Broker klein und mit fester Aktionsliste. Er soll durch Plugi
 
 ### 5. Oberfläche
 
-- Einhängepunkte: Navigationseintrag, eigene Seite, Kachel auf der Übersicht.
+- Einhängepunkte: Navigationseintrag, eigene Seite, Kachel auf der Übersicht. Dazu kommt ein Abschnitt in „Einstellungen“ (Nachtrag 16. Dezember 2026).
 - Das Plugin liefert ein statisches Bundle. `nexos-web` liefert es unter `/plugins/<name>/ui/` aus, mit strenger Content-Security-Policy.
 - **Grenze:** Läuft das Bundle im selben Ursprung wie die Oberfläche, hat sein Code im Browser dieselben Möglichkeiten wie die Oberfläche (Sitzung, API). Das ist bei offiziell signierten Plugins vertretbar. Bei manuellen Plugins nicht. Dort wäre ein `iframe` mit `sandbox` die Alternative. Entscheidung offen.
 
@@ -158,20 +158,20 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 
 - Docker bleibt ein Plugin (`nexos-plugin-docker`, Punkt 6), ist aber **fester Bestandteil** von NexOS. Es wird mit ausgeliefert, kommt über ein eigenes APT-Paket und ist jederzeit per `apt` aktualisierbar.
 - Das Verhalten soll dem von Unraid entsprechen (Beschreibung des Nutzers, Unraid hier nicht geprüft): Docker lässt sich in der Oberfläche **abschalten, aber nicht entfernen**.
-- Das APT-Paket lässt sich theoretisch entfernen (ADR 0006, Punkt 1: NexOS steht `apt` nicht im Weg). Dann verschwindet Docker nicht aus der Oberfläche. Die Kategorie bzw. Unterseite Docker zeigt einen deklarierten Hinweis „nicht installiert“.
+- **Aktualisiert am 20. Dezember 2026.** Beim Entfernen des Docker-Plugins über APT verschwinden beide Docker-Einträge. Bei Deaktivierung bleiben sie als Statushinweis sichtbar.
+- **Gespeicherte `docker.*`-Rechte beim Deaktivieren: behalten, unwirksam.** Gespeicherte Rechte bleiben in `rbac` erhalten, wirken aber nicht, solange Docker deaktiviert ist. `PUT /api/v1/users/{id}/access` muss bekannte, aber inaktive Plugin-Rechte weiterhin als gültig akzeptieren, nicht mit 400 ablehnen.
 
 **Stand der Umsetzung (Branch `feat/plugin-core-backend`, noch nicht in `main`):** Für ein Plugin ohne Manifest liefert `load` in `internal/plugins/registry.go` nichts zurück. Das Plugin erscheint dann nirgends, einen Hinweis „nicht installiert“ gibt es dort nicht. Ob die Seite „Erweiterungen“ das anders behandelt, ist nicht geprüft.
 
 **Offene Fragen (nicht entschieden):**
 
-1. **Gespeicherte `docker.*`-Rechte beim Deaktivieren: behalten oder entfernen?** Das Problem im Branch `feat/plugin-core-backend`: Ein aktives Plugin trägt seine Rechte in `rbac` ein (`SetPlugin`). Ein deaktiviertes, fehlerhaftes oder inkompatibles Plugin nimmt sie wieder heraus (`RemovePlugin`). Danach kennt `rbac.Known` die `docker.*`-Rechte nicht mehr. `PUT /api/v1/users/{id}/access` prüft die Rechteliste mit `validPerms` und lehnt unbekannte Rechte mit 400 („unbekanntes recht“) ab (`internal/api/server.go`). Folge: Ein Benutzer mit gespeicherten `docker.*`-Rechten lässt sich bei abgeschaltetem Docker nicht mehr speichern, wenn die Anfrage diese Rechte enthält. Das gilt auch, wenn nur ein anderes Recht geändert werden soll. Lässt man die Rechte aus der Anfrage weg, gehen sie womöglich verloren. Ob die Anfrage die gesamte Liste ersetzt, ob die Oberfläche die Liste vollständig sendet und was beim Lesen mit den gespeicherten Rechten eines inaktiven Plugins geschieht, ist **nicht geprüft**.
-2. **Herkunft statt fester Liste?** Die Liste `verified = {docker, proxy}` steht im Code von `nexos-web` (`internal/plugins/registry.go`). Laut Kommentar dort entscheidet bis zur Prüfung über das signierte Repository (ADR 0005) allein der Name. Soll die Herkunft stattdessen aus `dpkg` kommen? Das hängt an der offenen Frage zur `dpkg`-Datenbank (Punkt 2, ADR 0006 Punkt 4). Auch der Hinweis „nicht installiert“ braucht eine Quelle für den Namen, wenn kein Manifest da ist.
-3. **Versionsgrenzen zwischen `nexos-web` und den Plugin-Paketen.** Ohne `Depends` und `Breaks` über die Schnittstellenversion (`apiVersion`) steht ein Teil-Update, bei dem nur `nexos-web` oder nur das Plugin neuer ist, auf „inkompatibel“. Wie die Grenzen gesetzt werden (in ADR 0006 stehen Platzhalter `<X>` und `<Y>`), ist offen.
-4. **Paketskripte.** Nach dem Auspacken soll `nexos-web` ein SIGHUP bekommen (Manifest neu lesen, Punkt 2) und die Unit des Plugins neu starten. Welche Skripte dafür nötig sind und wie sie zu ADR 0006 passen (so wenige Maintainer-Skripte wie möglich, keine Hooks, die Installationen blockieren), ist offen.
-5. **Audit weitergeleiteter schreibender Anfragen.** `nexos-web` reicht Anfragen unter `/api/v1/plugins/<name>/…` weiter (Punkt 2). Wer protokolliert schreibende Anfragen: der Kern bei der Weiterleitung, das Plugin oder beide (wie bei Broker-Journal und Audit-Tabelle in ADR 0002)? Welche Angaben gehören in den Eintrag?
-6. **Wie wird Docker „mit ausgeliefert“?** ADR 0006 sagt, das Metapaket `nexos` enthalte nur den Kern, Erweiterungen kämen über `Recommends` oder `Suggests`. Ob Docker als fester Bestandteil eine Abhängigkeit des Metapakets wird, ist offen.
-7. **Wird `docker.admin` später feiner geteilt?** Der Name `docker.admin` ist entschieden (Abschnitt C). Offen ist nur, ob das Recht in Zukunft in mehrere Rechte zerlegt wird, zum Beispiel getrennt nach „privilegiert“ und nach Mounts außerhalb der freigegebenen Wurzeln (Punkt 6).
-8. Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
+1. **Herkunft statt fester Liste?** Wie lässt sich die Herkunft der Plugins über die Paketdatenbank belegen (ADR 0006 Punkt 4)?
+2. **Entschieden am 20. Dezember 2026.** Das Plugin deklariert die mindestens benötigte Version von `nexos-web`.
+3. **Paketskripte.** Nach dem Auspacken soll `nexos-web` ein SIGHUP bekommen (Manifest neu lesen, Punkt 2) und die Unit des Plugins neu starten. Welche Skripte dafür nötig sind und wie sie zu ADR 0006 passen (so wenige Maintainer-Skripte wie möglich, keine Hooks, die Installationen blockieren), ist offen.
+4. **Audit weitergeleiteter schreibender Anfragen.** `nexos-web` reicht Anfragen unter `/api/v1/plugins/<name>/…` weiter (Punkt 2). Wer protokolliert schreibende Anfragen: der Kern bei der Weiterleitung, das Plugin oder beide (wie bei Broker-Journal und Audit-Tabelle in ADR 0002)? Welche Angaben gehören in den Eintrag?
+5. **Entschieden am 20. Dezember 2026.** Das Metapaket empfiehlt das Docker-Plugin über `Recommends`.
+6. **Wird `docker.admin` später feiner geteilt?** Der Name `docker.admin` ist entschieden (Abschnitt C). Offen ist nur, ob das Recht in Zukunft in mehrere Rechte zerlegt wird, zum Beispiel getrennt nach „privilegiert“ und nach Mounts außerhalb der freigegebenen Wurzeln (Punkt 6).
+7. Die Paketquelle für Docker (Debian-Paket oder Quelle von Docker) und die Unterstützung von Compose bleiben offen (siehe „Offene Fragen“ oben).
 
 ### B. Konten
 
@@ -197,6 +197,98 @@ Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er die Archit
 
 ## Folgen des Nachtrags
 
-- Auf der Seite „Erweiterungen“ braucht ein festes Plugin einen Zustand „nicht installiert“, der nicht aus dem Manifest kommt.
+- Nach der Deinstallation entfällt der Eintrag auch unter „Einstellungen“.
 - Ob die Rechte eines abgeschalteten Plugins gespeichert bleiben (Frage 1), muss vor dem Docker-Plugin entschieden sein, weil sonst das Speichern von Benutzern scheitert.
 - `SICHERHEIT.md` bekommt bei den Abschnitten zu Plugins und Docker auch die Regeln zu Konten (Abschnitt B). Das ist hier noch nicht umgesetzt.
+
+## Nachtrag 16. Dezember 2026: Einstellungen als Einhängepunkt
+
+Dieser Nachtrag steht in diesem ADR und nicht in einem neuen, weil er Punkt 5 um einen Einhängepunkt ergänzt und die übrige Architektur nicht ändert. Die Entscheidungen stammen vom Nutzer. Alles, was als Vorschlag oder Frage steht, ist **nicht entschieden**.
+
+### Anlass
+
+„Einstellungen“ (`web/src/pages/Settings.svelte`) zeigt bisher nur die Seite Router. Das Manifest kennt nur `ui.nav`, `ui.bundle` und `ui.element` (`internal/plugins/manifest.go`). Einen Einhängepunkt, über den ein Plugin seine Einstellungen in „Einstellungen“ zeigen kann, gibt es nicht. Deshalb gab es dort keinen Bereich für Docker.
+
+### Entschieden
+
+- **Betrieb und Einstellungen sind getrennt.**
+- Den laufenden Betrieb eines Plugins zeigt ein **eigener Menüpunkt**. Bei Docker sind das Container, Images, Netzwerke, Volumes und Protokolle (Punkt 6, Schritt 1).
+- **„Einstellungen“ ist der Ort für alle Einstellungen:** die des Kerns und die jedes Plugins. Ein Plugin legt in seinem Menüpunkt keine eigene Einstellungsseite an.
+
+### Vorschlag zur Umsetzung (nicht entschieden)
+
+1. **Manifest:** neues optionales Feld `ui.settings` mit `label` (Text, höchstens 40 Zeichen, dieselbe Prüfung wie bei `ui.nav`). Höchstens ein Abschnitt je Plugin. Bundle und Element bleiben dieselben wie für den Menüpunkt.
+2. **Sichtbarkeit** wie bei der Navigation: nur aktive Plugins, nur Admins oder Benutzer mit mindestens einem Recht im Plugin.
+3. **Auslieferung:** `GET /api/v1/navigation` bekommt neben `items` eine zweite Liste `settings`. Eine ältere Oberfläche liest nur `items` und übergeht die neue Liste.
+4. **Oberfläche:** „Einstellungen“ bekommt Abschnitte. Zuerst die des Kerns (heute: Router), danach je Plugin ein Abschnitt, sortiert nach dem Namen des Plugins. Adresse: `#/settings/<plugin>`.
+5. **Element:** Es erfährt zusätzlich, welche Ansicht es zeigen soll (Betrieb oder Einstellungen). Sonst gelten dieselben Regeln wie in Punkt 5 und im Lader (`web/src/lib/plugins.ts`): Bundle nur aus der Navigation, kein Token, Titel und Beschriftungen nur als Text.
+6. **Docker in Stufe 1:** Der Abschnitt zeigt nur den Zustand: Dienst, Version der Docker-Engine, Socket und Version des Plugins. Einstellbare Werte kommen frühestens mit Schritt 2.
+
+### Offene Fragen (nicht entschieden)
+
+1. **Rechte:** Reicht zum Lesen eines Abschnitts ein Recht im Plugin? Braucht das Ändern `docker.admin` oder ein eigenes Recht wie `docker.settings`?
+2. **Was gehört nach „Einstellungen“?** Folgerung aus der Entscheidung, nicht geprüft: Die Liste erlaubter Registries und die freigegebenen Wurzeln für Mounts (Punkt 6) gehören dorthin und nicht in den Menüpunkt Docker.
+3. **Entschieden am 20. Dezember 2026.** Installiertes Docker behält seinen Abschnitt auch bei Deaktivierung. Nach Deinstallation entfällt der Abschnitt.
+4. Die Kachel auf der Übersicht (Punkt 5) bleibt davon unberührt und ist noch nicht umgesetzt.
+
+### Folgen
+
+- Das Manifest lehnt unbekannte Felder ab. Ein Manifest mit `ui.settings` steht in einem `nexos-web` ohne dieses Feld auf „fehler“. Das Docker-Paket braucht deshalb eine Untergrenze für `nexos-web` oder eine neue `apiVersion`. Damit wird Frage 3 aus dem Nachtrag vom 15. Dezember 2026 (Versionsgrenzen) vor der Auslieferung nötig.
+- `docs/API.md` beschreibt die Liste `settings` erst nach der Umsetzung.
+- Frage 1 aus dem Nachtrag vom 15. Dezember 2026 (Rechte eines abgeschalteten Plugins) bleibt offen und wird hier nicht entschieden.
+
+## Nachtrag 20. Dezember 2026 – Auslieferung und Sichtbarkeit von Docker
+
+Das Metapaket `nexos` empfiehlt `nexos-plugin-docker`. Eine Standardinstallation mit Empfehlungen installiert Docker mit. Der Kern bleibt unabhängig davon installierbar. Ein Update des Plugins erfordert erst dann ein neueres `nexos-web`, wenn sich die benötigte Mindestversion ändert.
+
+Der Testbuild setzt für das Plugin `nexos-web (>= 0.2.2~dockerui4)` voraus. Das Plugin empfiehlt `docker.io | docker-ce`. Eine harte Abhängigkeit würde APT beim Entfernen von Docker CE zum Einbau der alternativen Engine veranlassen. Beide Engine-Pakete werden unterstützt. Die Wahl der langfristigen Paketquelle bleibt offen. Das Entfernen des Plugins allein löscht keine Docker-Daten und fordert keine Entfernung der Engine an.
+
+Für Administratoren und Benutzer mit `docker.read` gilt bei installiertem Plugin folgende Regel.
+
+- Bei gestoppter Engine bleibt Docker sichtbar und die Statusabfrage meldet die fehlende Erreichbarkeit.
+- Bei deaktiviertem, fehlerhaftem oder inkompatiblem Plugin liefert der Kern einen Hinweis für beide Einträge. Plugin-Code und Plugin-API bleiben gesperrt.
+- Wenn das Paket entfernt wurde, fehlen nach dem erneuten Einlesen des Plugin-Verzeichnisses beide Einträge. Auch wenn nur die Engine entfernt wird, verschwinden beide Einträge. Der Kern prüft das Plugin-Manifest und die üblichen Engine-Pfade `/usr/bin/dockerd` und `/usr/sbin/dockerd`. Sonderinstallationen außerhalb dieser Pfade werden nicht erkannt. Das Löschen des Manifests wirkt wie eine Deinstallation des Plugins.
+
+## Nachtrag 20. Dezember 2026 – Docker zentral abschalten
+
+Unter Einstellungen → Docker steuert der Dienstschalter die Engine und den zugehörigen Socket. Das Plugin bleibt aktiv und zeigt den Zustand weiter an. Ein eigener Schalter regelt den Autostart der beiden systemd-Units. Stopp und Neustart brauchen eine Bestätigung mit der Zahl laufender und pausierter Container. Ändert sich eine Zahl, muss der Benutzer erneut bestätigen.
+
+Die Dienststeuerung gehört zum Kern. Der vorhandene Broker akzeptiert ausschließlich feste Aktionen für diese beiden Units. Das Docker-Plugin behält seine lesende Schnittstelle. Für die Steuerung verlangt der Webdienst sowohl `docker.read` als auch `docker.admin`. Der Broker prüft das Verwaltungsrecht nochmals. Änderungen erscheinen im NexOS-Protokoll. Das ist die Entscheidung für die Docker-Dienststeuerung. Andere Plugin-Einstellungen können eigene Rechte erfordern.
+
+Ab Testbuild dockerui6 erfordert das Docker-Paket mindestens nexos-web 0.2.2~dockerui5 und nexos-broker 0.2.2~dockerui6. Die Autostartsteuerung verwendet die nativen systemd-Units. Ein Abschalten des Autostarts beendet keine laufenden Container.
+
+## Nachtrag 20. Dezember 2026 – Container aus Docker Hub einrichten
+
+Auf Wunsch wird der Installationsassistent vor der weiteren Containerverwaltung umgesetzt. Der Webdienst sucht öffentliche Images auf Docker Hub und liest die zur Serverarchitektur passenden Metadaten. Links dienen nur zur Auswahl von Repository und Tag. Der Assistent schlägt Ports, Volume-Ziele und Variablennamen vor. Die Image-Dokumentation bleibt für anwendungsspezifische Optionen erforderlich.
+
+Nach Bestätigung prüft der Broker die Parameter für die festen Aktionen `docker.pull` und `docker.create`. Er vergleicht den Manifest- oder Indexdigest aus der Vorschau mit den lokalen Repository-Digests und erstellt den Container über die unveränderliche Referenz. Das Plugin behält seinen lesenden Zugriff. Ab dockerui8 benötigen Webdienst und Broker für diesen Ablauf mindestens Version 0.2.2~dockerui8.
+
+Ports bleiben ohne Host-Port unveröffentlicht. Die Vorgabe für Bindungen ist die lokale IPv4-Adresse. Ordnerfreigaben sind auf direkte Unterordner von `/nexdata/appdata/` beschränkt. Weitere Optionen sind benannte Volumes, CPU- und Speicherlimits, Neustartverhalten und Bridge oder kein Netzwerk. Freie Docker-Argumente, privilegierte Container und private Registries sind nicht Teil dieses Schritts.
+
+## Nachtrag 20. Dezember 2026 – Bearbeiten, Ordner, Vorlagen, Updates und App-Katalog
+
+Ab dockerui9 verwaltet der Assistent Container mit dem Label nexos.managed. Das Plugin bleibt lesend. Der Broker prüft die vollständige ID, den Namen und die Image-Referenz und übernimmt bestehende Variablenwerte intern. Der Browser erhält nur die Namen und eine Kennzeichnung zur Wiederverwendung. Bei älteren Instanzen wird der Tag aus lokalen Image-Tags ermittelt, soweit verfügbar. Fremde Container und nicht darstellbare Mounts werden nicht übernommen.
+
+Ein Ersatz wird vor dem Stopp unter einem temporären Namen erstellt. Der alte Container bleibt mit deaktiviertem Neustart erhalten. Der Broker versucht bei einem fehlgeschlagenen Wechsel, das Original wiederherzustellen. Ein erfolgreicher Start prüft keine Anwendungsbereitschaft. Schreibschichten bleiben getrennt, eingebundene Daten werden gemeinsam verwendet. Automatische Bereinigung und Datensicherung sind offen.
+
+Der Ordnerwähler liest relative Unterverzeichnisse innerhalb von Appdata. Docker legt neue Quellen erst beim Erstellen an. Kontoabhängige Vorlagen speichern ausschließlich Konfiguration und Variablennamen. Updates vergleichen auf Anfrage den Digest des gewählten Tags und verwenden nach Bestätigung denselben Ersatzablauf. Der lokale Katalog liefert vier bearbeitbare Startkonfigurationen. Webdienst und Broker müssen zum Paketstand dockerui9 passen.
+
+## Nachtrag – Aktionen und frühere Containerstände ab dockerui10
+
+Die lesende Plugin-API liefert nur die Verwaltungskennzeichen und die WebUI-Portauswahl für die Liste. Der Kern reicht berechtigten Nutzern eine Funktion für Aktionen durch. Die Schreibschnittstelle des Kerns und der Broker prüfen unabhängig davon die Berechtigungen. Die Containeraktionen teilen sich die Sperre mit der Dienststeuerung und der Installation. ID, Name und Status müssen übereinstimmen. Das Entfernen setzt einen gestoppten Container und die ausdrückliche Bestätigung seines Namens voraus.
+
+Das Sicherungsformat nx-backup-<ID-Präfix>-<Regel>-<Name> bewahrt die Zuordnung und Neustartregel auch nach einem Neustart von NexOS. Die Kennzeichen n, a, u und f stehen für no, always, unless-stopped und on-failure. Die Wiederherstellung archiviert eine vorhandene verwaltete Instanz und übernimmt ihren Laufzustand. Beim alten Format ohne Zuordnung wird nur ein freier Name zugelassen. Ein fehlgeschlagener Wechsel löst einen Wiederherstellungsversuch aus. Es gibt weiterhin keine getrennte Kopie von Volume-Inhalten.
+
+App-Symbole sind lokal im Plugin integriert. WebUI-Links werden ausschließlich aus veröffentlichten TCP-Ports und dem NexOS-Host erzeugt. Die Auswahl ist im Installationsplan und in Vorlagen verfügbar.
+
+## Nachtrag – Image-Prüfungen und Katalog ab dockerui12
+
+Manuelle Einzel- und Gesamtprüfungen in der Docker-Übersicht und der Containerliste teilen sich einen Prüfprozess mit dem serverseitigen Zeitplan. Standardmäßig prüft der Dienst täglich um 04:00 Uhr Serverzeit. Bei Prüffehlern ist ein zweiter Versuch nach frühestens zwei Minuten vorgesehen. Er verwendet die lesende Plugin-Schnittstelle für den Bestand und Docker Hub für öffentliche Image-Metadaten. Übertragen werden Repository und Tag. Der Dienst lädt keine Image-Schichten und führt keine Installation aus. Konfiguration, Ergebnisse und letzter automatischer Lauf liegen in SQLite. Die Meldungszentrale führt pro Container einen Hinweis, solange ein neuer Stand bekannt ist.
+
+Der öffentliche Katalog wird aus geprüften JSON-Dateien unter internal/api/catalog im Codezweig gebaut. Beiträge können als Pull Request eingereicht werden. Das NAS benötigt weder GitHub-Zugangsdaten noch eine Verbindung zu GitHub. Eine Vorlage füllt nur Felder des regulären Assistenten aus. Eigene Vorlagen liegen weiterhin pro Benutzer in SQLite. Die freie Installation per Docker Hub bleibt separat verfügbar.
+
+## Persönliche Organisation und Bridge-Netzwerke ab dockerui13
+
+Container sind die Startansicht. Die Serverdaten liegen bei den Einstellungen, Images im Untermenü. Update-Hinweise gehören zur Containerkarte. Ordner, Tags, Symbole und Anzeigenamen sind persönliche Anzeigeeinstellungen im Kern. Sie benötigen kein weiteres Plugin und ändern keine Container. Die Zuordnung über den technischen Namen bleibt beim Ersetzen oder Wiederherstellen unter demselben Namen erhalten. Auch ein später neu angelegter Container gleichen Namens übernimmt die Anzeigeeinstellungen. Zurücksetzen entfernt die Zuordnung. Die Bedienoberfläche zeigt bei einem Alias den technischen Namen weiterhin an. Revisionen verhindern das Überschreiben paralleler Änderungen.
+
+Eigene Netzwerke werden über den bestehenden Broker als lokale Docker-Bridges mit dem Label nexos.network=true erstellt. Der Adressbereich wird von Docker zugewiesen. Die Auswahl im Assistenten gilt für ein Netz pro Container. Der Broker prüft das Netz beim Pull und bei der Erstellung. Das Entfernen erfordert den Namen als Bestätigung und eine passende ID. Host-Netz, fremde Bridges und beliebige Treiberoptionen bleiben ausgeschlossen.

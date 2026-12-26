@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, can, PERM, type Me } from './api';
+  import { api, ApiError, can, PERM, type Me } from './api';
   import { notifications } from './notifications.svelte';
+  import PluginHost from './PluginHost.svelte';
+  import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
+  import Files from '../pages/Files.svelte';
+  import Storage from '../pages/Storage.svelte';
+  import JobProgress from './JobProgress.svelte';
+  import {activity} from './activity.svelte';
   import Dashboard from '../pages/Dashboard.svelte';
   import Audit from '../pages/Audit.svelte';
   import Jobs from '../pages/Jobs.svelte';
@@ -13,23 +19,39 @@
 
   let { me = $bindable(), onlogout }: { me: Me; onlogout: () => void } = $props();
 
+  type Route = { id: string; label: string; show: boolean; plugin?: NavItem };
+
+  // Einträge aktiver Plugins aus GET /api/v1/navigation. Ohne Plugins bleibt die Liste leer und das Menü wie bisher.
+  let pluginItems = $state<NavItem[]>([]);
+  let sections = $state<NavItem[]>([]);
+  let navLoaded = $state(false);
+
   const routes = $derived(
-    [
-      { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
-      { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
-      { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
-      { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
-      { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
-      { id: 'backups', label: 'Sicherung', show: me.isAdmin },
-      { id: 'settings', label: 'Einstellungen', show: me.isAdmin },
-      { id: 'profile', label: 'Profil', show: true },
-    ].filter((r) => r.show),
+    (
+      [
+        { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
+        { id: 'storage', label: 'Speicher', show: can(me, PERM.storage) },
+        { id: 'files', label: 'Dateien', show: me.isAdmin },
+        { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
+        { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
+        { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
+        { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
+        { id: 'backups', label: 'Sicherung', show: me.isAdmin },
+        ...pluginItems.map((p) => ({ id: pluginRouteId(p), label: p.label, show: true, plugin: p })),
+        { id: 'settings', label: 'Einstellungen', show: me.isAdmin || sections.length > 0 },
+        { id: 'profile', label: 'Profil', show: true },
+      ] as Route[]
+    ).filter((r) => r.show),
   );
 
   let hash = $state(location.hash.replace(/^#\/?/, ''));
-  const current = $derived(routes.find((r) => r.id === hash) ?? routes[0]);
+  const routeId = $derived(hash.startsWith('settings/') ? 'settings' : hash);
+  const current = $derived(routes.find((r) => r.id === routeId) ?? routes[0]);
+  // Solange die Navigation noch lädt, wird eine Plugin-Adresse nicht durch die Übersicht ersetzt.
+  const pendingPlugin = $derived(!navLoaded && (hash.startsWith('plugin/') || routeId === 'settings'));
 
   // Meldungen laufen ohne Recht gar nicht erst an: keine Abfrage, keine Verbindung.
+  $effect(()=>{if(can(me,PERM.jobs))return activity.start(onlogout)});
   const canNotify = $derived(can(me, PERM.notifications));
   $effect(() => {
     if (!canNotify) return;
@@ -44,10 +66,46 @@
     return `Meldungen: ${s.active} aktiv${crit}`;
   });
 
+  let lastNavigation = '';
+  let loading = false;
+  let disposed = false;
+
+  async function loadNavigation() {
+    if (loading || disposed) return;
+    loading = true;
+    try {
+      const data = await api<unknown>('GET', '/navigation');
+      const snapshot = JSON.stringify(data);
+      if (disposed || snapshot === lastNavigation) return;
+      lastNavigation = snapshot;
+      pluginItems = parseNavigation(data);
+      sections = parseSettings(data);
+      setNavigation([...pluginItems, ...sections]);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onlogout();
+      // Sonst bleibt das Menü ohne Erweiterungen, wie bisher.
+    } finally {
+      loading = false;
+      navLoaded = true;
+    }
+  }
+
   onMount(() => {
+    loadNavigation();
     const onHash = () => (hash = location.hash.replace(/^#\/?/, ''));
     addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
+    // APT kann Plugins außerhalb der Oberfläche installieren oder entfernen.
+    addEventListener('focus', loadNavigation);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadNavigation();
+    }, 60000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      removeEventListener('focus', loadNavigation);
+      removeEventListener('hashchange', onHash);
+      setNavigation([]);
+    };
   });
 
   async function logout() {
@@ -77,6 +135,7 @@
     <header class="topbar">
       <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
       <div class="actions">
+        {#if can(me,PERM.jobs)}<JobProgress compact {me}/>{/if}
         {#if canNotify}
           {@const s = notifications.summary}
           {@const crit = (s?.unacked_critical ?? 0) > 0}
@@ -102,8 +161,14 @@
     </header>
 
     <main class="content">
-      {#if current.id === 'overview'}
+      {#if pendingPlugin}
+        <p class="muted" role="status">Lädt …</p>
+      {:else if current.id === 'overview'}
         <Dashboard {me} onunauthorized={onlogout} />
+      {:else if current.id === 'storage'}
+        <Storage onunauthorized={onlogout} />
+      {:else if current.id === 'files'}
+        <Files onunauthorized={onlogout}/>
       {:else if current.id === 'jobs'}
         <Jobs {me} onunauthorized={onlogout} />
       {:else if current.id === 'notifications'}
@@ -115,7 +180,11 @@
       {:else if current.id === 'backups'}
         <Backups {me} onunauthorized={onlogout} />
       {:else if current.id === 'settings'}
-        <Settings {me} onunauthorized={onlogout} />
+        <Settings {me} {sections} section={hash.startsWith('settings/') ? hash.slice('settings/'.length) : ''} onunauthorized={onlogout} />
+      {:else if current.plugin}
+        {#key current.id}
+          <PluginHost item={current.plugin} {me} {onlogout} />
+        {/key}
       {:else}
         <Profile bind:me onunauthorized={onlogout} />
       {/if}

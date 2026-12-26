@@ -64,6 +64,33 @@ CREATE TABLE IF NOT EXISTS users (
 	disabled      INTEGER NOT NULL DEFAULT 0,
 	created_at    INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS smart_samples (
+ device TEXT NOT NULL, stamp INTEGER NOT NULL, reading TEXT NOT NULL,
+ PRIMARY KEY(device,stamp)
+);
+CREATE INDEX IF NOT EXISTS smart_age ON smart_samples(stamp);
+CREATE TABLE IF NOT EXISTS docker_layout (
+ user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL,
+ data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS docker_timers (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ data TEXT NOT NULL,
+ enabled INTEGER NOT NULL DEFAULT 1,
+ last_day TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS docker_updates (
+ id INTEGER PRIMARY KEY CHECK(id=1),
+ data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS docker_templates (
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL COLLATE NOCASE,
+ plan TEXT NOT NULL,
+ PRIMARY KEY (user_id,name)
+);
 CREATE TABLE IF NOT EXISTS permissions (
 	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	perm    TEXT NOT NULL,
@@ -157,6 +184,14 @@ var migrations = []string{
 	 CREATE INDEX IF NOT EXISTS notifications_resolved ON notifications(resolved_at);`,
 	// 7: Nur die Auswahl, niemals das Archivpasswort oder einen Zeitplan.
 	`CREATE TABLE backup_profiles (name TEXT PRIMARY KEY, selection TEXT NOT NULL);`,
+	// 8: Aktivierung der Plugins (ADR 0009). Kein Eintrag = Standard aus dem Code.
+	`CREATE TABLE plugin_state (
+		name       TEXT PRIMARY KEY,
+		enabled    INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	 );`,
+	// 9: Private Fortsetzungsdaten. Kein Bestandteil der öffentlichen Job-Antwort.
+	`ALTER TABLE jobs ADD COLUMN copy_request BLOB;`,
 }
 
 func migrate(db *sql.DB) error {

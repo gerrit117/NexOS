@@ -16,7 +16,7 @@ NexOS ist eine selbst gehostete All-in-One-Serverplattform auf Linux-Basis. Sie 
 - Entwicklung zunächst auf einem separaten Dell-Testrechner; produktiven Unraid-Server nicht verändern.
 - Arbeitsname NexOS; Namens-, Marken- und Domainprüfung steht aus.
 
-**Verbindliches Integrationsprinzip:** Unsere Eigenentwicklung bündelt Verwaltung, WebUI, Automatisierung, Identität und Adapter. Vorhandene gepflegte Software erledigt Proxybetrieb, Zertifikate, Datenbankbetrieb, Virtualisierung und Container-Laufzeit. Insbesondere Nginx Proxy Manager und vorhandene Datenbank-Engines werden integriert, nicht neu entwickelt. Wenige gemeinsam genutzte Basisdienste statt einer Datenbankinstanz pro Anwendung; ein vollständiger Verzicht auf Container ist kein Ziel.
+**Verbindliches Integrationsprinzip:** Unsere Eigenentwicklung bündelt Verwaltung, WebUI, Automatisierung, Identität und Adapter. Vorhandene gepflegte Software erledigt Proxybetrieb, Zertifikate, Datenbankbetrieb, Virtualisierung und Container-Laufzeit. NexOS verwaltet den Reverse-Proxy und vorhandene Datenbank-Engines direkt. Spezialfunktionen werden bevorzugt als [optionale native Erweiterungen](docs/ERWEITERUNGEN.md) angeboten. Wenige gemeinsam genutzte Basisdienste statt einer Datenbankinstanz pro Anwendung; ein vollständiger Verzicht auf Container ist kein Ziel.
 
 ## 2. Linux-Unterbau
 
@@ -152,9 +152,7 @@ Kompatibilität mit Jellyfin-Clients und möglichst aktuellen Emby-Clients ist e
 
 ## 11. Netzwerk und Sicherheit
 
-**Nginx Proxy Manager ist für den Reverse-Proxy-/Zertifikatsbereich vorgesehen.** Unsere WebUI bedient NPM über einen zu prüfenden, versionierten Adapter. Nginx-Konfigurationsgenerierung und vorhandene Zertifikatsmechanismen verbleiben bei NPM. Caddy ist keine stillschweigende Ersatzentscheidung. Falls technische Grenzen einen Wechsel sinnvoll erscheinen lassen, ist das eine separat zu begründende Produktentscheidung.
-
-Proxy-Hosts, Domains, Ziele, WebSockets, Zugriffswege, Zertifikatsanforderung und automatische Verlängerung einschließlich DNS-01 sollen in derselben Oberfläche erreichbar sein. Vorhandene NPM-Konfiguration und Zertifikate übernehmen, ohne Zugangsdaten offenzulegen. Öffentliche oder interne Schnittstellen, Versionsabhängigkeiten und Fehlerbehandlung nachweisen; keine direkten Änderungen an NPMs Datenbank oder generierten Nginx-Dateien. Ein optionaler NPM-Expertenzugang benötigt einen Abgleich zurück zur zentralen Ansicht.
+**Integrierter Reverse-Proxy und Zertifikate** · In Phase 5b verwaltet NexOS Domains, Ziele, WebSockets, interne und öffentliche Routen sowie Zertifikate einschließlich DNS-01 und Verlängerung. Ein gepflegter nativer Dienst übernimmt den Betrieb. Die Softwareauswahl bleibt gemäß [ADR 0007](docs/adr/0007-integrierter-reverse-proxy.md) offen. Eine bestehende Nginx-Proxy-Manager-Installation kann später als Importquelle geprüft werden. Benutzerkonfigurationen bleiben geschützt und Änderungen müssen rücknehmbar sein.
 
 **VPN: WireGuard, vom Host getrennt betrachtet.** Der VPN-Zugang ist Teil des Produkts, nicht der Host-Konfiguration. Solange die Test-VM auf dem Unraid-Host läuft, nutzt sie den vorhandenen Host-Tunnel; eine eigene WireGuard-Instanz im Gast würde denselben WAN-Port belegen. Im Zielbetrieb verwaltet NexOS WireGuard selbst: Peers, Schlüssel, Widerruf, Split-Tunnel/Full-Tunnel, erlaubte Netze und Nutzerzuordnung über die zentrale Identität. Kein Cloud-Konto und kein Tailscale als Voraussetzung.
 
@@ -190,7 +188,7 @@ Keine pauschale Verschmelzung aller Repositories. Pro Komponente entscheiden: Bi
 | Restic / BorgBackup | Backup |
 | Beszel / Prometheus / Uptime Kuma | Monitoring |
 | Authentik / OIDC | Identität und SSO |
-| Nginx Proxy Manager / nftables / AppArmor | Vorgesehener Proxy/Zertifikatsdienst sowie Netzwerk und Sicherheit |
+| Nativer Proxy und Zertifikatsdienst / nftables / AppArmor | Vorgesehener Proxy/Zertifikatsdienst sowie Netzwerk und Sicherheit |
 | PostgreSQL / MariaDB | Gemeinsame verwaltete Anwendungsdatenbank-Instanzen |
 | KVM / QEMU / libvirt | Virtuelle Maschinen und deren Verwaltung |
 | Trivy / Grype / Renovate | Supply-Chain-Sicherheit |
@@ -234,7 +232,7 @@ AGENTS.md definiert Architekturregeln, Testpflichten, Sicherheitsgrenzen, Dokume
 | 4 | Native ZFS-Verwaltung, SMART, Snapshots, geführter Rollback und Replikation auf Testdaten |
 | 5 | Docker/Compose und Docker-Hub-App-Store mit Portprüfung, Pfadzuordnung, Backup und Updates |
 | 5a | Zentrale DB-Verwaltung: vorhandene Instanz nutzen, DB/Rolle anlegen, Export und echte Wiederherstellung testen |
-| 5b | NPM integrieren: Route zu einer Testanwendung, Zertifikat/DNS-01, Verlängerungs- und Fehlerprüfung |
+| 5b | Integrierter Reverse-Proxy mit Route zu einer Testanwendung, Zertifikat/DNS-01, Verlängerungs- und Fehlerprüfung |
 | 5c | VM-Verwaltung auf Basis KVM/libvirt; Konsole und Kontext-Terminals nur auf Testsystemen prüfen |
 | 5d | WireGuard-Verwaltung und eigener DDNS-Dienst über die WebUI, Provider-Adapter, Status und Fehlerprotokoll |
 | 6 | OvertChat-basierte KI-Plattform, Provider, Dokumente, MCP, persistente Agenten und Systemereignisse |
@@ -250,7 +248,7 @@ Sicherheit, Backup, Tests und Updatefähigkeit beginnen in Phase 0/1 und werden 
 - Root-Dateisystem und Flutter vs. native Apps. (Backend-Stack, Datenbank und UI-Framework: entschieden, siehe ADR 0001.)
 - Tatsächlicher OvertChat-Funktionsumfang, Lizenz und Host-Connector-Architektur; Jellyfin/Emby-Kompatibilitätsmatrix.
 - Authentifizierungsintegration, API-Verträge, privilegierter Broker, Secret-Management und Threat Model.
-- MediaManager-/Jellyfin-Zuständigkeit, zentraler Dateikatalog, Datenbank-Instanzmodell, NPM-Adapter und Host-/Container-Terminal.
+- MediaManager-/Jellyfin-Zuständigkeit, zentraler Dateikatalog, Datenbank-Instanzmodell, Proxy-Adapter und Host-/Container-Terminal.
 - Verbindliche Kernel-/ZFS-/Treiber-Kompatibilitätsmatrix, getrennte Daten-/System-Rollbacks und tatsächlich getestete Updatequellen.
 - Update-Server, Signaturschlüssel, Build-/Release-Infrastruktur, Recovery-Strategie und Hardware des Dell.
 - Marken-/Domainprüfung, Lizenzstrategie und langfristige Upstream-Pflege.
@@ -303,7 +301,7 @@ Für VMs KVM/QEMU/libvirt als vorhandene Ausführungsebene bewerten. Eigene Ansi
 - **Updatequellen getrennt halten:** Debian versorgt seine Pakete, die eigene signierte APT-Quelle versorgt NexOS-Komponenten, Hersteller/Projekte liefern ihre jeweiligen Dienste. Für externe bzw. interne Adapter eigene Kompatibilitätstests und Versionserfordernisse pflegen. Die eigene APT-Quelle ersetzt nicht Debians gesamte Pflegeleistung.
 - **Kernel-/Treiber-Updates als geprüfte Kombination:** Module, initramfs, LUKS-Entsperrung, Pool-Mounts und Startreihenfolge testen. Alte Boot-Einträge aufbewahren. Automatische Paketinstallation, Dienstneustart und Systemneustart sind getrennte Schritte. Pool-Feature-Upgrades werden nicht automatisch durchgeführt.
 - **Root-Snapshot ist kein vollständiger Systemrollback:** EFI/Boot-Dateien, separat gespeicherte Datenbanken und App-Daten müssen im Recovery-Modell berücksichtigt werden. Ein Image-/Paket-Downgrade macht eine Datenbankmigration nicht rückgängig.
-- **Erste Version begrenzen:** Ein vertikaler Prototyp mit Login → erlaubter Statusabfrage → UI → Audit → Testpaket ist sinnvoll. Danach eine Testanwendung mit zentral bereitgestellter Datenbank, Portvergabe, NPM-Route und Zertifikat durchgängig integrieren. Umfangreiche native Mobilclients, kompletter App Store und ein eigenes ISO bleiben spätere Etappen; ihre API-Anforderungen werden von Anfang an berücksichtigt.
+- **Erste Version begrenzen:** Ein vertikaler Prototyp mit Login → erlaubter Statusabfrage → UI → Audit → Testpaket ist sinnvoll. Danach eine Testanwendung mit zentral bereitgestellter Datenbank, Portvergabe, Proxy-Route und Zertifikat durchgängig integrieren. Umfangreiche native Mobilclients, kompletter App Store und ein eigenes ISO bleiben spätere Etappen; ihre API-Anforderungen werden von Anfang an berücksichtigt.
 
 Die Benennung „NexOS“ wird als Arbeitsname übernommen. Die Mockups aus diesem Projekt können als Designgrundlage dienen; der dortige Name „zugfunk“ war lediglich ein Gestaltungsvorschlag.
 
@@ -311,7 +309,7 @@ Die Benennung „NexOS“ wird als Arbeitsname übernommen. Die Mockups aus dies
 
 - Eigener MediaManager-Fork: https://github.com/gerrit117/MediaManager
 - Geprüfter Katalog-Fix: https://github.com/gerrit117/MediaManager/commit/ce88f7f54786af9351225612671a29eaa1553a47
-- Nginx Proxy Manager: https://nginxproxymanager.com/setup/ und https://github.com/NginxProxyManager/nginx-proxy-manager
+- Nginx Proxy Manager als mögliche Importquelle: https://nginxproxymanager.com/setup/ und https://github.com/NginxProxyManager/nginx-proxy-manager
 - PostgreSQL-Datenbanken: https://www.postgresql.org/docs/current/managing-databases.html
 - MariaDB: https://mariadb.com/docs/server
 - Docker Engine API: https://docs.docker.com/reference/api/engine/

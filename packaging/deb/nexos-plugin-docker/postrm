@@ -1,0 +1,16 @@
+#!/bin/sh
+# Vorläufig (ADR 0009, Nachtrag 15. Dezember 2026, Frage 4).
+# Der Benutzer nexos-plugin-docker bleibt auch bei purge erhalten (übliche Debian-Praxis).
+set -e
+
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload || true
+	if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+		# Manifest ist weg: nexos-web soll das Plugin sofort austragen.
+		if systemctl is-active --quiet nexos-web.service; then
+			systemctl kill --signal=HUP --kill-whom=main nexos-web.service || true
+		fi
+	fi
+fi
+
+exit 0
