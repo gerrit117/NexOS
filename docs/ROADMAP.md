@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 25. Dezember 2026
+**Stand:** 26. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -100,6 +100,11 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 - **Testgerät:** Dell OptiPlex 7090. Kein Handinstallieren; wir warten auf ein fertiges ISO (Phase 9) und nehmen es als Ziel der ersten Beta.
 - Offen und nicht belegt: Emby-Details, Jellyfin-Lizenz, OIDC je App (Nextcloud, Paperless, Frigate), Jellyfin-SSO-Release für 12.x.
 
+## Richtungsentscheidungen (15.12.2026)
+
+- **KVM/QEMU (virtuelle Maschinen)** ist fester Bestandteil von NexOS (Nutzer, 15.12.2026). Entschieden ist nur das. Die Form (Plugin wie Docker oder Kern) ist offen, siehe „Phase 5c“ unten.
+- **Docker** bleibt ein Plugin, ist aber fester Bestandteil: wird mit ausgeliefert, kommt über ein eigenes APT-Paket und lässt sich in der Oberfläche abschalten, aber nicht entfernen (Nutzer, 15.12.2026; `docs/adr/0009-erweiterungen-und-plugin-schnittstelle.md`, Nachtrag).
+
 ## Phasen
 
 | Phase | Inhalt | Abnahme |
@@ -114,7 +119,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **5a** | Zentrale DB-Verwaltung | DB + Rolle anlegen, Export und echte Wiederherstellung |
 | **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
-| **5c** | KVM/libvirt-Verwaltung | VM aus der NexOS-UI erstellen und starten |
+| **5c** | **KVM/QEMU (virtuelle Maschinen)**, fester Bestandteil von NexOS. Form (Plugin oder Kern) und Verwaltungsebene (libvirt oder QEMU direkt) offen, siehe Abschnitt „Phase 5c“ | VM aus der NexOS-UI erstellen und starten |
 | **5d** | **WireGuard + DDNS über die UI** | Peer anlegen/widerrufen; DDNS-Record aktualisiert sich, Status sichtbar |
 | **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
@@ -145,6 +150,24 @@ Alles ab Phase 4 hängt an der Storage-Schicht. Deshalb kommt ZFS früh, obwohl 
 - Erzwingt früh die Entscheidung, wie Adapter für fremde Geräte aussehen — dieselbe Form brauchen später Proxy, Docker und Jellyfin.
 
 **Grenzen:** TR-064 ist kein vollständiger Ersatz für die Weboberfläche. Nicht jede Firmware stellt jeden Dienst bereit, Schreibzugriffe sind teils beschnitten, und die Box kann eine Bestätigung am Gerät verlangen. Der Adapter muss fehlende Dienste erkennen und sauber degradieren statt abzustürzen.
+
+---
+
+## Phase 5c: KVM/QEMU (virtuelle Maschinen)
+
+**Entschieden (Nutzer, 15. Dezember 2026):** KVM/QEMU ist eine feste Funktion von NexOS. **Nicht entschieden:** ob sie als Plugin (wie Docker, ADR 0009) oder im Kern umgesetzt wird.
+
+**Bisher im Repo:** Phase 5c nannte „KVM/libvirt-Verwaltung“. `docs/SICHERHEIT.md` §3.2 nennt libvirt als einen der Zugriffe, die nur der Broker hat. In Phase 0 dient `virsh` nur als Werkzeug auf dem Unraid-Host, um die Test-VM zu definieren. Für NexOS selbst ist noch nichts gebaut oder geprüft.
+
+**Offene Fragen (nicht entschieden):**
+
+- **libvirt oder QEMU direkt?** Was verwaltet NexOS, und welche Ebene spricht der Broker an?
+- **Hardwarevoraussetzungen:** Welche Anforderungen an Virtualisierung und IOMMU stellt NexOS, und wie zeigt es fehlende an? Ob das Testgerät (Dell OptiPlex 7090) sie erfüllt, ist nicht geprüft.
+- **GPU- und PCI-Durchreichung:** Soll NexOS sie unterstützen, und wenn ja, in welchem Umfang?
+- **Datenträger-Images:** Ablageort und Format der Images, im Zusammenhang mit ADR 0004 (Speicher). Die Fallstudie dort nennt VM-Platten auf dem NVMe-Pool `cache`. Wo legt NexOS sie standardmäßig ab, und wie hängt das an den Datenvolumes?
+- **Netzwerk:** Wie wird die Bridge angelegt und verwaltet, und wie vermeidet NexOS, die Verbindung zum Host zu verlieren?
+- **Übernahme vorhandener Unraid-VMs:** Lassen sich bestehende VM-Definitionen und Platten übernehmen, und mit welcher Prüfung vorab (analog zum Import in ADR 0004)?
+- **Rechte:** Welche Rechte gibt es (Vorschlag des Nutzers: `vm.read`, `vm.manage`)? Braucht es einen Broker oder bei einem Plugin einen eigenen Helfer (ADR 0009, Punkt 4)?
 
 ---
 
