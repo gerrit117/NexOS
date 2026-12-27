@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.1, Version `0.2.2~organize5.1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.1 sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.2, Version `0.2.2~organize5.2` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.2 sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -19,9 +19,17 @@ Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.1, Versio
 - Isolierter ZFS-Test mit Alpine ohne Netzwerk bestanden. Getestet wurden Ordnererstellung, Namenskonflikt, Schreibschutz, Verweise, Dateigröße, ungenutzter Ordner, Zuordnung bei laufendem und gestopptem Container und ausgehängter Pool. Testressourcen entfernt.
 - Datenbank und Einstellungen vor dem Upgrade gesichert. Vier Pakete installiert. Prüfsummen, Dienstprogramme, Datenbank und HTTPS geprüft. Appdata ohne Anmeldung mit HTTP 401 gesperrt. Kein angemeldeter Durchlauf gegen die installierte WebUI. Bestehende Container und Auftragsstände unverändert.
 
+### Docker 5.2 · 27. Dezember 2026
+
+[Speicheranalyse und Zielpool](adr/0030-docker-speicher.md) unter Einstellungen → Docker. Der Zielpool ist nur eine Vormerkung. Auf nexos-dev wurde kein Ziel gesetzt und nichts migriert.
+
+- Go vet, Go-Tests, 47 Webtests, Svelte-Prüfung, Chromium mit simulierter API (Desktop und Mobil), Paketbau und SHA-256-Prüfung bestanden.
+- Zwei isolierte Alpine-Container mit einem gemeinsamen Volume. Die Analyse erfasste beide einschließlich des gestoppten Containers, danach einen und schließlich keinen Nutzer. Volume nur einmal gezählt. Testcontainer und Testvolume entfernt.
+- Nach Sicherung der Konfiguration und Datenbank alle vier Pakete auf nexos-dev installiert. Die installierte Plugin-Schnittstelle lieferte Größen für drei Images, drei Container und zwölf Cache-Einträge. Keine Volumes. Dienstprogramme und Datenbank geprüft. WebUI erreichbar, beide neuen Endpunkte ohne Anmeldung gesperrt. Kein angemeldeter WebUI-Test am laufenden Server. Die Poolauswahl wurde mit Testdaten geprüft. Vorhandene Container, Startzeiten, Neustartregeln und Auftragsstände unverändert.
+
 ## Weiterarbeit
 
-Docker 5.2 behandelt das Docker-Datenverzeichnis und den Speicherverbrauch von Images, Containern, Volumes und Appdata. Danach folgen Migration und Sicherungen. Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Docker 5.3 behandelt die Migration von Appdata und Docker-Daten mit Rückkehr zur vorherigen Quelle im Fehlerfall. Separate containerd-Speicherorte prüfen. Danach folgen Sicherungen. Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 

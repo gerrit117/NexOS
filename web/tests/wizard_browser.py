@@ -11,6 +11,7 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
 api['/system/docker/shares']=[dict(id='42',name='Fotos'),dict(id='43',name='Archiv',offline=True)]
+migration=dict(guid='',pools=[dict(name='SSD',guid='123')])
 appdata=dict(admin=True,id='',path='')
 board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
@@ -43,6 +44,15 @@ def respond(route):
         if k.endswith('/stats'):
             statRequests.append(k)
             return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
+        if k=='/system/docker/target':
+            if req.method=='POST':migration.update(req.post_data_json)
+            return route.fulfill(json=migration)
+        if k=='/plugins/docker/disk':
+            return route.fulfill(json=dict(root='/var/lib/docker',driver='overlayfs',
+                images=dict(bytes=125829120,reclaimable=10485760,items=[dict(name='alpine:3',bytes=10485760,unused=True),dict(name='nginx:stable',bytes=115343360,users=['web'])]),
+                containers=dict(bytes=4194304,reclaimable=0,items=[dict(name='web',bytes=4194304,state='running')]),
+                volumes=dict(bytes=52428800,reclaimable=0,items=[dict(name='db',bytes=52428800,users=['web','database'])]),
+                cache=dict(bytes=20971520,reclaimable=20971520,items=[dict(name='abc',bytes=20971520,unused=True)])))
         if k=='/system/docker/appdata':
             if req.method=='POST':
                 appdata.update(req.post_data_json)
@@ -550,9 +560,30 @@ with sync_playwright() as pw:
     click('Standard speichern')
     page.get_by_text('Standard gespeichert.').wait_for()
     assert appdata==dict(id='42',path='Reisen',admin=True)
+    click('Speicher analysieren')
+    disk=page.get_by_role('region',name='Docker-Speicher')
+    disk.get_by_text('120 MiB',exact=True).wait_for()
+    disk.locator('summary').first.click()
+    disk.get_by_text('alpine:3',exact=True).wait_for()
+    for width,title in [(375,'schmal'),(1320,'breit')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert disk.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        disk.screenshot(path=out/('speicher-'+title+'.png'))
+    disk.get_by_label('Nur ohne Zuordnung').check()
+    disk.get_by_text('alpine:3',exact=True).wait_for()
+    assert not disk.get_by_text('nginx:stable',exact=True).count()
+    disk.get_by_label('Zielpool für die spätere Migration').select_option('123')
+    click('Ziel vormerken')
+    disk.get_by_text('Ziel vorgemerkt.').wait_for()
+    assert migration['guid']=='123'
+    disk.get_by_label('Zielpool für die spätere Migration').select_option('')
+    click('Vormerkung entfernen')
+    disk.get_by_text('Vormerkung entfernt.').wait_for()
+    assert migration['guid']==''
+    disk.get_by_label('Nur ohne Zuordnung').uncheck()
     click('Speicher prüfen')
-    page.get_by_text('Ohne Zuordnung',exact=True).wait_for()
-    page.get_by_text('1 KiB',exact=True).wait_for()
+    page.get_by_role('region',name='Appdata').get_by_text('Ohne Zuordnung',exact=True).wait_for()
+    page.get_by_role('region',name='Appdata').get_by_text('1 KiB',exact=True).wait_for()
     for width,title in [(375,'schmal'),(1320,'breit')]:
         page.set_viewport_size(dict(width=width,height=920))
         panel=page.get_by_role('region',name='Appdata')

@@ -80,7 +80,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [x] [Docker 4](adr/0027-docker-unterordner.md) · Unterordner bestehender Docker-Freigaben auswählen und anlegen, Schreibzugriff freigeben, Hostrechte prüfen und betroffene Container anzeigen.
 - [ ] Neue gemeinsame Ordner direkt aus dem Assistenten einrichten. Bisher erfolgt die Freigabe im NAS-Bereich.
 - [x] [Docker 5.1](adr/0029-docker-appdata.md) · Zentraler Appdata-Standard, Ordner je Container, alternative Einbindung, Dateigrößen und Ordner ohne Zuordnung.
-- [ ] Docker 5.2 · Docker-Datenverzeichnis und Speicherverbrauch nach Images, Containern, Volumes und Appdata. Ungenutzte Ressourcen kennzeichnen.
+- [x] [Docker 5.2](adr/0030-docker-speicher.md) · Docker-Datenverzeichnis, Images, Schreibschichten, Volumes, Build-Cache und Appdata. Filter für Ressourcen ohne Zuordnung und Vormerkung eines Zielpools.
 - [ ] Docker 5.3 · Appdata und Docker-Datenverzeichnis verschieben, Rechte verwalten und bei Fehlern zur bisherigen Quelle zurückkehren.
 - [ ] Docker 5.4 · Appdata sichern und wiederherstellen, Zeitpläne und Aufbewahrung. Container-Sicherungen allein sichern keine Volume-Daten.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.

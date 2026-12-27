@@ -427,3 +427,8 @@ HTTPS, aktives Docker-Plugin und Docker-Lese- und Verwaltungsrechte erforderlich
 - `POST /api/v1/system/docker/appdata` speichert etwa `{"id":"42","path":"Apps"}`. Zwei leere Zeichenketten entfernen den Standard.
 - `GET /api/v1/system/docker/appdata?usage=1` liefert `folders` mit `name`, `bytes`, `partial` und `users`. Wenn `unknown` gesetzt ist, liegt keine verlässliche Containerzuordnung vor.
 - `POST /api/v1/system/docker/install` akzeptiert optional `appdataTarget` mit dem Ziel im Container. Der zugehörige schreibbare Share-Mount muss exakt auf den Standard plus Containername zeigen. Nur bei Neuinstallation.
+
+### Docker-Speicher
+
+- `GET /api/v1/plugins/docker/disk` erfordert `docker.read`. Liefert `root`, `driver` und die Gruppen `images`, `containers`, `volumes` und `cache` mit `bytes`, `reclaimable` und `items`. Unbekannte Größen sind null. Siehe [Messregeln](adr/0030-docker-speicher.md).
+- `GET /api/v1/system/docker/target` liefert die vorgemerkte Pool-GUID und verfügbare Pools. `POST` mit `{"guid":"123"}` merkt ein Ziel vor, mit `{"guid":""}` wird die Vormerkung aufgehoben. Beide erfordern HTTPS, ein aktives Docker-Plugin und Administratorrechte. Es werden keine Daten verschoben.

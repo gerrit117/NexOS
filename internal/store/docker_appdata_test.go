@@ -2,6 +2,22 @@ package store
 
 import "testing"
 
+func TestDockerTarget(t *testing.T) {
+	s := openTest(t)
+	ctx := t.Context()
+	if value, e := s.DockerTarget(ctx); e != nil || value != "" {
+		t.Fatal(value, e)
+	}
+	for _, id := range []string{"18446744073709551614", "42", ""} {
+		if e := s.SetDockerTarget(ctx, id); e != nil {
+			t.Fatal(e)
+		}
+		if got, e := s.DockerTarget(ctx); e != nil || got != id {
+			t.Fatal(got, e)
+		}
+	}
+}
+
 func TestAppdata(t *testing.T) {
 	s := openTest(t)
 	ctx := t.Context()

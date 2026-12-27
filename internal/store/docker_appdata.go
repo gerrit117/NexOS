@@ -5,6 +5,20 @@ import (
 	"database/sql"
 )
 
+func (s *Store) DockerTarget(ctx context.Context) (string, error) {
+	var guid string
+	err := s.db.QueryRowContext(ctx, "SELECT guid FROM docker_target WHERE id=1").Scan(&guid)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return guid, err
+}
+
+func (s *Store) SetDockerTarget(ctx context.Context, guid string) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO docker_target(id,guid) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET guid=excluded.guid", guid)
+	return err
+}
+
 type Appdata struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`

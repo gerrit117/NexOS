@@ -69,6 +69,10 @@ CREATE TABLE IF NOT EXISTS smart_samples (
  PRIMARY KEY(device,stamp)
 );
 CREATE INDEX IF NOT EXISTS smart_age ON smart_samples(stamp);
+CREATE TABLE IF NOT EXISTS docker_target (
+ id INTEGER PRIMARY KEY CHECK(id=1),
+ guid TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS docker_appdata (
  id INTEGER PRIMARY KEY CHECK(id=1),
  share_id TEXT NOT NULL,

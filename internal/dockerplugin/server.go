@@ -186,6 +186,8 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, r)(s.Docker.Images(ctx))
 	case path == "/networks":
 		s.reply(w, r)(s.Docker.Networks(ctx))
+	case path == "/disk":
+		s.reply(w, r)(s.Docker.Disk(ctx))
 	case path == "/volumes":
 		s.reply(w, r)(s.Docker.Volumes(ctx))
 	case len(parts) == 2 && parts[0] == "containers":

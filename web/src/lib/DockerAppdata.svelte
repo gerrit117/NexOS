@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerStorage from './DockerStorage.svelte';
   import DockerSharePicker from './DockerSharePicker.svelte';
 
   let { onlogout }: { onlogout: () => void } = $props();
@@ -44,6 +45,10 @@
   }
   onMount(() => { void run('load'); });
 </script>
+
+{#key saved?.id + '/' + saved?.path}
+  <DockerStorage {onlogout} appdata={saved?.id ? 'configured' : saved ? 'none' : 'unknown'} />
+{/key}
 
 <section class="panel panelbody" aria-label="Appdata">
   <h2>Appdata</h2>
