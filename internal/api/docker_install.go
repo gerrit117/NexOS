@@ -63,18 +63,26 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		writeError(w, 503, "Auftragsdienst nicht verfügbar.")
 		return
 	}
-	var p dockerinstall.Plan
+	var request struct {
+		dockerinstall.Plan
+		AppdataTarget string `json:"appdataTarget,omitempty"`
+	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 48<<10))
 	d.DisallowUnknownFields()
-	if d.Decode(&p) != nil || d.Decode(new(any)) != io.EOF {
+	if d.Decode(&request) != nil || d.Decode(new(any)) != io.EOF {
 		writeError(w, 400, "Ungültige oder zu große Konfiguration.")
+		return
+	}
+	p := request.Plan
+	if request.AppdataTarget != "" && r.TLS == nil {
+		writeError(w, 403, "Appdata benötigt HTTPS.")
 		return
 	}
 	if err := p.Validate(); err != nil {
 		writeError(w, 400, err.Error())
 		return
 	}
-	if err := checkDockerAccess(r.Context(), sub, p); err != nil {
+	if err := s.prepareAppdata(r.Context(), sub, p, request.AppdataTarget, false); err != nil {
 		writeError(w, 409, err.Error())
 		return
 	}
@@ -146,17 +154,28 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 				report(10, "Image von Docker Hub laden …")
 				c.Timeout = 16 * time.Minute
 			} else {
-				if err := checkDockerAccess(ctx, subject, p); err != nil {
-					return err
-				}
 				report(80, "Container erstellen und starten …")
 				c.Timeout = 65 * time.Second
 				if err := checkPorts(ctx, ports); err != nil {
 					return err
 				}
+				if err := s.prepareAppdata(ctx, subject, p, request.AppdataTarget, true); err != nil {
+					return err
+				}
 			}
 			data := p
 			if op == "docker.pull" {
+				// Pull validates paths too. Only the parent exists until the image is ready.
+				if request.AppdataTarget != "" {
+					a, e := s.cfg.Store.Appdata(ctx)
+					if e != nil {
+						return e
+					}
+					data, e = appdataParent(p, request.AppdataTarget, a)
+					if e != nil {
+						return e
+					}
+				}
 				data.Env = nil
 			}
 			if err := c.Call(ctx, op, sub.UserID, sub.Username, data, nil); err != nil {

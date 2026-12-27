@@ -171,6 +171,18 @@
   let env = $state<{key: string; value: string; keep?: boolean; hidden: boolean}[]>([]);
   let ports = $state<Binding[]>([]);
   let mounts = $state<Mount[]>([]);
+  type Appdata = {id:string; path:string; admin:boolean};
+  let appdata = $state<Appdata>();
+  const appMount = $derived(mounts.find(m=>m.type==='appdata'));
+  const appPath = $derived([appdata?.path,name].filter(Boolean).join('/'));
+  const appShare = $derived(shares.find(s=>s.id===appdata?.id));
+  const resolvedMounts = $derived(mounts.map(m=>m.type==='appdata'
+    ? {...m,type:'share',source:appdata?.id??'',subpath:appPath,readOnly:false} : m));
+  onMount(()=>{
+    if(mode!=='manage') void api<Appdata>('GET','/system/docker/appdata').then(a=>{
+      if(a.admin && a.id){appdata=a;void loadShares()}
+    }).catch(e=>{if(e instanceof ApiError&&e.status===401)onlogout()});
+  });
   let network = $state('bridge');
   let bridges=$state<string[]>([]);
   let networkError=$state('');
@@ -181,7 +193,7 @@
   });
   let restart = $state('no');
   const automaticStart=$derived(['always','unless-stopped'].includes(restart));
-  const guardedStart=$derived(automaticStart&&(managedStart||mounts.some(m=>m.type==='share')||!!startRule));
+  const guardedStart=$derived(automaticStart&&(managedStart||resolvedMounts.some(m=>m.type==='share')||!!startRule));
   let cpus = $state<number>();
   let memory = $state<number>();
   let busy = $state(false);
@@ -265,7 +277,7 @@
     finally { busy = false; }
   }
   function review() {
-    if(mounts.some(m=>m.type==='share'&&!shares.some(s=>s.id===m.source&&!s.offline))){error='Freigabe fehlt oder ist gesperrt.';return}
+    if(resolvedMounts.some(m=>m.type==='share'&&!shares.some(s=>s.id===m.source&&!s.offline))){error='Freigabe fehlt oder ist gesperrt.';return}
     saved="";
     if(webUI && webUI!=='none' && !published.some(p=>p.protocol==='tcp' && String(p.host)===webUI.split(':')[1])){error='Bitte den WebUI-Port neu auswählen.';return}
     if(selected?.keys.some(k=>!env.some(v=>v.key===k&&v.value.trim()))){error='Bitte die erforderlichen Variablen ausfüllen.';return}
@@ -291,7 +303,7 @@
     try {
       const res = await api<{id:number}>('POST', '/system/docker/install', {
         repo, tag, digest: preview.digest, name, network, restart, cpus: cpus ?? 0, memory: memory ?? 0,
-        webUI, managedStart:automaticStart&&(managedStart||!!startRule)||undefined,startRule,replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts,
+        webUI, managedStart:automaticStart&&(managedStart||!!startRule)||undefined,startRule,replace:original?.replace, env: env.map(({key, value,keep}) => ({key, value,keep})), ports: published, mounts:resolvedMounts, appdataTarget:appMount?.target,
       });
       jobId = res.id;
       job = undefined;
@@ -418,7 +430,7 @@
           <label class="field">Neustart<select class="input" bind:value={restart}><option value="no">Nie</option><option value="unless-stopped">Außer bei manuellem Stopp</option><option value="always">Immer</option><option value="on-failure">Bei Fehler</option></select></label>
         </div>
         {#if automaticStart}
-          {#if startRule||mounts.some(m=>m.type==='share')}
+          {#if startRule||resolvedMounts.some(m=>m.type==='share')}
             <p class="muted">NexOS startet nach Prüfung der Abhängigkeiten.</p>
           {:else}
             <label class="check"><input type="checkbox" bind:checked={managedStart}/> Autostart über NexOS</label>
@@ -454,12 +466,17 @@
         </label>
       </section>
       <section class="panel panelbody">
-        <div class="line"><h2>Ordner und Volumes</h2><button class="btn" type="button" onclick={() => mounts.push(mount())}>+ Mount</button></div>
+        <div class="line"><h2>Ordner und Volumes</h2>
+          {#if appdata && !original && !appMount}
+            <button type="button" class="btn" disabled={!appShare||appShare.offline} onclick={()=>mounts.push({...mount(),type:'appdata'})}>+ Appdata</button>
+          {/if}<button class="btn" type="button" onclick={() => mounts.push(mount())}>+ Mount</button></div>
         {#if mounts.some(m=>m.type==='bind')}<p class="muted">Host-Ordner · /nexdata/appdata/</p>{/if}
         {#each mounts as m,i}
           <div class="fields">
-            <label class="field">Typ<select class="input" bind:value={m.type} onchange={e=>{lockedMounts=lockedMounts.filter(item=>item!==m);m.source='';m.subpath=undefined;m.readOnly=e.currentTarget.value==='share'}}><option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option><option value="share">Gemeinsamer Ordner</option></select></label>
-            {#if m.type==='share'}
+            <label class="field">Typ<select class="input" bind:value={m.type} onchange={e=>{lockedMounts=lockedMounts.filter(item=>item!==m);m.source='';m.subpath=undefined;m.readOnly=e.currentTarget.value==='share'}}>{#if appdata&&!original&&(!appMount||m.type==='appdata')}<option value="appdata" disabled={!appShare||appShare.offline}>Appdata</option>{/if}<option value="bind">Host-Ordner</option><option value="volume">Docker-Volume</option><option value="share">Gemeinsamer Ordner</option></select></label>
+            {#if m.type==='appdata'}
+              <div class="field">Neuer Ordner<span class="mono" style="overflow-wrap:anywhere">{appShare?.name??'Nicht verfügbar'}/{appPath}</span></div>
+            {:else if m.type==='share'}
               <label class="field">Freigabe<select class="input" required bind:value={m.source} onchange={()=>{lockedMounts=lockedMounts.filter(item=>item!==m);m.subpath=undefined;m.readOnly=true}}><option value="">Ordner wählen</option>
                 {#if m.source&&!shares.some(s=>s.id===m.source)}<option value={m.source}>Nicht verfügbar · {m.source}</option>{/if}{#each shares as s}<option value={s.id} disabled={s.offline}>{s.name}{s.offline?' · Nicht verfügbar':''}</option>{/each}</select></label>
               {#if !shares.length}<small>Keine Freigaben verfügbar</small>{/if}
@@ -469,7 +486,7 @@
             {:else}<label class="field">Quelle<input class="input" required maxlength={m.type==='bind'?240:63} placeholder="z. B. mediendaten" bind:value={m.source}/></label>{/if}
             {#if m.type==='bind'}<button type="button" class="btn" disabled={busy} onclick={()=>browse(m)}>Durchsuchen</button>{/if}
             <label class="field">Pfad im Container<input class="input" required placeholder="/data" bind:value={m.target}/></label>
-            <label class="check"><input type="checkbox" disabled={lockedMounts.includes(m)} bind:checked={m.readOnly}/> Nur lesen</label>
+            {#if m.type!=='appdata'}<label class="check"><input type="checkbox" disabled={lockedMounts.includes(m)} bind:checked={m.readOnly}/> Nur lesen</label>{/if}
             <button type="button" class="btn" aria-label={'Mount entfernen ' + (i+1)} onclick={() => mounts.splice(i,1)}>Entfernen</button>
           </div>
           {#if m.type==='share'&&m.source}
@@ -537,7 +554,8 @@
         <dt>CPU / RAM</dt><dd>{cpus ?? 'Unbegrenzt'} / {memory ? memory + ' MiB' : 'Unbegrenzt'}</dd>
         <dt>Ports</dt><dd>{#each published as p}<div class="mono">{p.ip}:{p.host} → {p.container}/{p.protocol}</div>{:else}Keine veröffentlicht{/each}</dd>
         <dt>WebUI</dt><dd>{webUI==='none'?'Kein Link':webUI || 'Automatisch'}</dd>
-        <dt>Mounts</dt><dd>{#each mounts as m}<div class="mono">{m.type==='share'?(shares.find(s=>s.id===m.source)?.name??m.source)+(m.subpath?'/'+m.subpath:''):(m.type==='bind'?'/nexdata/appdata/':'nexos-'+name+'-')+m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
+        {#if appMount}<dt>Neuer Appdata-Ordner</dt><dd>{appShare?.name}/{appPath}</dd>{/if}
+        <dt>Mounts</dt><dd>{#each resolvedMounts as m}<div class="mono">{m.type==='share'?(shares.find(s=>s.id===m.source)?.name??m.source)+(m.subpath?'/'+m.subpath:''):(m.type==='bind'?'/nexdata/appdata/':'nexos-'+name+'-')+m.source} → {m.target} ({m.readOnly ? 'nur lesen' : 'lesen und schreiben'})</div>{:else}Keine{/each}</dd>
         <dt>Variablen</dt><dd>{env.map(v=>v.key).join(', ') || 'Keine Änderungen'}</dd>
       </dl>
       {#if published.some(p => p.ip === '0.0.0.0')}<p class="alert alert-warn">Mindestens ein Port ist über alle IPv4-Adressen des Servers erreichbar. Prüfe, wer darauf zugreifen kann.</p>{/if}
@@ -549,6 +567,7 @@
       <p class="muted">NexOS lädt das Image von Docker Hub und startet dessen Software. Verwende nur vertrauenswürdige Images.</p>
       {/if}
     </section>
+    {#if !appMount}
     <section class="panel panelbody">
       <h2>Als Vorlage speichern</h2>
       <p class="muted">Nur für dein Konto. Variablennamen werden gespeichert, alle Werte bleiben leer.</p>
@@ -558,6 +577,7 @@
       </div>
       {#if saved}<p role="status">Vorlage „{saved}“ gespeichert.</p>{/if}
     </section>
+    {/if}
     <div class="line"><button type="button" disabled={busy} class="btn" onclick={() => move(1)}>Zurück</button>
       <button class="btn btn-primary" disabled={busy} onclick={install}>{updating?'Update laden und übernehmen':original?'Änderungen übernehmen':'Image laden und starten'}</button></div>
   {:else if step === 3}

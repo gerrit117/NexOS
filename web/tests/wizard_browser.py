@@ -7,10 +7,11 @@ import os, base64
 item = dict(plugin='docker', title='Docker', label='Docker', path='/docker',
             element='nexos-plugin-docker', bundle='/plugins/docker/ui/index.js')
 api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissions=[]),
-       '/navigation': dict(items=[item]), '/notifications': [], '/notifications/summary': {},
+       '/navigation': dict(items=[item],settings=[item]), '/notifications': [], '/notifications/summary': {},
        '/plugins/docker/info': dict(containers=dict(total=0, running=0, paused=0, stopped=0), images=0),
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
 api['/system/docker/shares']=[dict(id='42',name='Fotos'),dict(id='43',name='Archiv',offline=True)]
+appdata=dict(admin=True,id='',path='')
 board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
 api['/plugins/docker/images']=[]
@@ -42,6 +43,12 @@ def respond(route):
         if k.endswith('/stats'):
             statRequests.append(k)
             return route.fulfill(json=dict(id=k.split('/')[-2],cpuPercent=8.5,memoryBytes=134217728,networkRxBytes=1000000*len(statRequests),networkTxBytes=500000*len(statRequests)))
+        if k=='/system/docker/appdata':
+            if req.method=='POST':
+                appdata.update(req.post_data_json)
+            if url.query=='usage=1':
+                return route.fulfill(json=dict(unknown=False,folders=[dict(name='immich',bytes=1024,partial=False,users=['immich']),dict(name='archiv',bytes=0,partial=False,users=[])]))
+            return route.fulfill(json=appdata)
         if k=='/system/docker/directory':
             if req.method=='POST':
                 made.append(req.post_data_json)
@@ -535,6 +542,38 @@ with sync_playwright() as pw:
     click('Image laden und starten')
     click('Zur Docker-Übersicht')
     assert sent[-1]['managedStart'] and sent[-1]['startRule']==portable['plan']['startRule'] and not sent[-1].get('replace')
+    page.goto('http://nexos.test/#/settings/docker')
+    page.get_by_label('Speicherort für neue Container').select_option('42')
+    click('Durchsuchen')
+    click('Reisen')
+    click('Ordner auswählen')
+    click('Standard speichern')
+    page.get_by_text('Standard gespeichert.').wait_for()
+    assert appdata==dict(id='42',path='Reisen',admin=True)
+    click('Speicher prüfen')
+    page.get_by_text('Ohne Zuordnung',exact=True).wait_for()
+    page.get_by_text('1 KiB',exact=True).wait_for()
+    for width,title in [(375,'schmal'),(1320,'breit')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        panel=page.get_by_role('region',name='Appdata')
+        assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        panel.screenshot(path=out/('appdata-'+title+'.png'))
+    page.goto('http://nexos.test/#/plugin/docker/docker')
+    click('+ Container hinzufügen')
+    fill('Image oder Docker-Hub-Link','nginx')
+    click('Suchen')
+    click('Auswählen: nginx')
+    fill('Tag','alpine')
+    click('Image prüfen')
+    click('+ Appdata')
+    fill('Containername','demo')
+    fill('Pfad im Container','/config')
+    click('Weiter zur Prüfung')
+    page.get_by_text('Fotos/Reisen/demo → /config (lesen und schreiben)').wait_for()
+    click('Image laden und starten')
+    click('Zur Docker-Übersicht')
+    assert sent[-1]['appdataTarget']=='/config'
+    assert sent[-1]['mounts']==[dict(type='share',source='42',subpath='Reisen/demo',target='/config',readOnly=False)]
     assert not errors,errors
     browser.close()
     print('Assistent erfolgreich')

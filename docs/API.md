@@ -418,3 +418,12 @@ HTTPS und Docker-Verwaltungsrechte erforderlich.
 - `GET /api/v1/system/docker/directory?id=42&path=Filme` liefert Unterordner (`folders`), Hostrechte (`mode`, `uid`, `gid`, `writable`), `canCreate` und betroffene Container (`users`). Bei `unknown: true` ist die Nutzung ungeklärt. Ein leerer Pfad wählt die Freigabewurzel.
 - `POST /api/v1/system/docker/directory` mit `{"id":"42","path":"Filme","name":"Archiv"}` erstellt sofort einen Unterordner. Nur Administratoren dürfen diese protokollierte Aktion ausführen.
 - Im Installationsplan ist `subpath` optional und nur bei `type: "share"` erlaubt. `source` bleibt die Freigabe-ID. Beispiel für eine Quelle ist `{"type":"share","source":"42","subpath":"Filme/Archiv","target":"/media","readOnly":true}`.
+
+### Appdata für neue Container
+
+HTTPS, aktives Docker-Plugin und Docker-Lese- und Verwaltungsrechte erforderlich. Änderungen, Nutzung und automatische Ordnererstellung sind Administratoren vorbehalten.
+
+- `GET /api/v1/system/docker/appdata` liefert `id`, `path` und `admin`. Eine leere ID bedeutet kein Standard.
+- `POST /api/v1/system/docker/appdata` speichert etwa `{"id":"42","path":"Apps"}`. Zwei leere Zeichenketten entfernen den Standard.
+- `GET /api/v1/system/docker/appdata?usage=1` liefert `folders` mit `name`, `bytes`, `partial` und `users`. Wenn `unknown` gesetzt ist, liegt keine verlässliche Containerzuordnung vor.
+- `POST /api/v1/system/docker/install` akzeptiert optional `appdataTarget` mit dem Ziel im Container. Der zugehörige schreibbare Share-Mount muss exakt auf den Standard plus Containername zeigen. Nur bei Neuinstallation.

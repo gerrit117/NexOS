@@ -108,8 +108,11 @@ func listContainers(ctx context.Context, managedOnly bool) ([]inspected, error) 
 		query = append(query, "--filter", "label=nexos.managed=true")
 	}
 	ids, e := dockerCommand(ctx, "", query...)
-	if e != nil || ids == "" {
+	if e != nil {
 		return nil, e
+	}
+	if ids == "" {
+		return []inspected{}, nil
 	}
 	args := []string{"container", "inspect", "--format", "{{json .Id}} {{json .Name}} {{json .State.Status}} {{json .Config.Labels}} {{json .Mounts}}"}
 	for _, id := range strings.Fields(ids) {

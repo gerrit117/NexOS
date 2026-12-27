@@ -1,6 +1,7 @@
 <script lang="ts">
   import DockerWizard from './DockerWizard.svelte';
   import DockerSchedule from './DockerSchedule.svelte';
+  import DockerAppdata from './DockerAppdata.svelte';
   import DockerControl from './DockerControl.svelte';
   import { api, ApiError, type Me } from './api';
   let preparing=$state(false);
@@ -115,6 +116,7 @@
 
 {#if settings && manage}
   <DockerControl {onlogout} changed={() => attempt++} />
+  {#if me.isAdmin}<DockerAppdata {onlogout} />{/if}
   <DockerSchedule {onlogout} />
 {/if}
 

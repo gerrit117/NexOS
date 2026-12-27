@@ -43,6 +43,34 @@ func dockerDirectoryAction(ctx context.Context, raw json.RawMessage) (any, error
 	}{info, mountUsers(cs, path.Join(di.Shares, q.ID, q.Path)), e != nil}, nil
 }
 
+func dockerAppdataAction(ctx context.Context, raw json.RawMessage) (any, error) {
+	var q pool.DockerDirectory
+	if json.Unmarshal(raw, &q) != nil || q.ID == "" {
+		return nil, errManaged
+	}
+	rows, e := pool.AppFolders(ctx, q)
+	if e != nil {
+		return nil, e
+	}
+	cs, e := listContainers(ctx, false)
+	unknown := e != nil || cs == nil
+	for i := range rows {
+		// Include stopped containers and rollback copies, which may still need the data.
+		dir := path.Join(di.Shares, q.ID, q.Path, rows[i].Name)
+		rows[i].Users = []string{}
+		for _, c := range cs {
+			if touches(c, []string{dir}) {
+				rows[i].Users = append(rows[i].Users, strings.TrimPrefix(c.Name, "/"))
+			}
+		}
+		sort.Strings(rows[i].Users)
+	}
+	return struct {
+		Folders []pool.AppFolder `json:"folders"`
+		Unknown bool             `json:"unknown"`
+	}{rows, unknown}, nil
+}
+
 func dockerMkdirAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	var q pool.DockerDirectory
 	if json.Unmarshal(raw, &q) != nil {
