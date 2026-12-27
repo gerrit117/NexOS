@@ -179,6 +179,10 @@ func preserve(p *di.Plan, old di.Plan) error {
 
 // Den Ersatz vor dem Stopp vorbereiten. Die alte Schreibschicht bleibt erhalten.
 func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, env string) (any, error) {
+	return swapChecked(ctx, old, running, args, env, nil)
+}
+
+func swapChecked(ctx context.Context, old di.Plan, running bool, args []string, env string, verify func(string) bool) (any, error) {
 	if running {
 		if err := checkRules(ctx, old.Name, "restart", true); err != nil {
 			return nil, err
@@ -196,7 +200,7 @@ func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, 
 	}
 	run := func(a ...string) bool { _, e := dockerCommand(ctx, "", a...); return e == nil }
 	ok := run("update", "--restart=no", id)
-	if ok && running {
+	if ok && running && verify == nil {
 		ok = run("stop", "--time", "10", id)
 	}
 	if ok {
@@ -212,6 +216,9 @@ func swapManaged(ctx context.Context, old di.Plan, running bool, args []string, 
 	}
 	if ok && running {
 		ok = run("start", candidate)
+	}
+	if ok && verify != nil {
+		ok = verify(candidate)
 	}
 	if ok {
 		return true, nil

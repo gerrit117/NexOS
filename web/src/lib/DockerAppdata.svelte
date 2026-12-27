@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerAppMove from './DockerAppMove.svelte';
   import DockerStorage from './DockerStorage.svelte';
   import DockerSharePicker from './DockerSharePicker.svelte';
 
@@ -9,6 +10,7 @@
   type Share = { id: string; name: string; offline?: boolean };
   type Usage = { unknown: boolean; folders: { name: string; bytes: number; partial: boolean; users: string[] }[] };
   const endpoint = '/system/docker/appdata';
+  let moving=$state(''), job=$state(0);
   let saved = $state<Location>();
   let shares = $state<Share[]>([]);
   let id = $state(''), path = $state(''), error = $state(''), message = $state('');
@@ -84,12 +86,22 @@
         <span>{f.name}</span>
         <span>{f.partial?'Unvollständig':size(f.bytes)}</span>
         <span>{usage.unknown?'Unbekannt':f.users.join(', ')||'Ohne Zuordnung'}</span>
+        {#if !usage.unknown && f.users.length===1 && f.users[0]===f.name}
+          <button type="button" class="btn btn-small move" aria-label={'Appdata von '+f.name+' verschieben'} onclick={()=>moving=f.name}>Verschieben</button>
+        {/if}
       </div>
     {:else}<p>Keine Unterordner</p>{/each}
   {/if}
+  {#if moving && saved}
+    <DockerAppMove name={moving} source={{id:saved.id,path:[saved.path,moving].filter(Boolean).join('/')}} {shares} {onlogout}
+      close={()=>moving=''} submitted={n=>{job=n;moving='';usage=undefined}}/>
+  {/if}
+  {#if job}<p role="status"><a href="#/jobs">Appdata-Umzug · Auftrag #{job}</a></p>{/if}
 </section>
 
 <style>
+  .move{grid-column:3;justify-self:start;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+  @media(max-width:520px){.move{grid-column:1/-1}}
   .controls { display:flex; flex-wrap:wrap; gap:.65rem; align-items:end }
   .field { min-width:0; flex:1 1 16rem }
   .row { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:.65rem; padding:.65rem 0; border-top:1px solid var(--border,#8591a633) }

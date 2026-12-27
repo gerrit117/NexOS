@@ -432,3 +432,20 @@ HTTPS, aktives Docker-Plugin und Docker-Lese- und Verwaltungsrechte erforderlich
 
 - `GET /api/v1/plugins/docker/disk` erfordert `docker.read`. Liefert `root`, `driver` und die Gruppen `images`, `containers`, `volumes` und `cache` mit `bytes`, `reclaimable` und `items`. Unbekannte Größen sind null. Siehe [Messregeln](adr/0030-docker-speicher.md).
 - `GET /api/v1/system/docker/target` liefert die vorgemerkte Pool-GUID und verfügbare Pools. `POST` mit `{"guid":"123"}` merkt ein Ziel vor, mit `{"guid":""}` wird die Vormerkung aufgehoben. Beide erfordern HTTPS, ein aktives Docker-Plugin und Administratorrechte. Es werden keine Daten verschoben.
+
+### Appdata eines Containers verschieben
+
+`POST /api/v1/system/docker/appdata/move` erfordert Administratorrechte, HTTPS und ein aktives Docker-Plugin. Beispiel für eine Vorschau mit exemplarischer Container-ID
+
+```json
+{
+  "container": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "name": "web",
+  "running": true,
+  "source": {"id": "42", "path": "Apps/web"},
+  "destination": {"id": "43", "path": "Dienste"},
+  "target": "/config"
+}
+```
+
+Die Vorschau liefert `bytes`, `files` und `free`. Mit zusätzlichem `"confirm":"web"` wird die Ausführung beauftragt. HTTP 202 liefert die Auftrags-ID in `id`. Fortschritt und Fehler sind über die reguläre Auftragsverwaltung abrufbar. [Umzug und Fehlerfälle](adr/0031-appdata-umzug.md).

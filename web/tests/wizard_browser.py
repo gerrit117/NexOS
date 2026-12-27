@@ -12,6 +12,7 @@ api = {'/setup/status': {}, '/me': dict(username='Anna', isAdmin=True, permissio
        '/plugins/docker/containers': [], '/system/docker/install/42': dict(state='done')}
 api['/system/docker/shares']=[dict(id='42',name='Fotos'),dict(id='43',name='Archiv',offline=True)]
 migration=dict(guid='',pools=[dict(name='SSD',guid='123')])
+moves=[]
 appdata=dict(admin=True,id='',path='')
 board=dict(revision=0,folders=[],cards={})
 api['/plugins/docker/networks']=[]
@@ -53,6 +54,12 @@ def respond(route):
                 containers=dict(bytes=4194304,reclaimable=0,items=[dict(name='web',bytes=4194304,state='running')]),
                 volumes=dict(bytes=52428800,reclaimable=0,items=[dict(name='db',bytes=52428800,users=['web','database'])]),
                 cache=dict(bytes=20971520,reclaimable=20971520,items=[dict(name='abc',bytes=20971520,unused=True)])))
+        if k=='/system/docker/appdata/move':
+            q=req.post_data_json
+            moves.append(q)
+            if q.get('confirm'):
+                return route.fulfill(status=202,json=dict(id=903))
+            return route.fulfill(json=dict(bytes=1024,free=32*1024**3,files=2))
         if k=='/system/docker/appdata':
             if req.method=='POST':
                 appdata.update(req.post_data_json)
@@ -125,6 +132,10 @@ def respond(route):
         if k == '/system/docker/folders':
             return route.fulfill(json=[] if parse_qs(url.query) else ['webtest','medien'])
         if k == '/system/docker/managed':
+            if appdata['id'] and not moves:
+                if not url.query:
+                    return route.fulfill(json=[dict(id='f'*64,name='immich',state='running')])
+                return route.fulfill(json=dict(plan=dict(mounts=[dict(type='share',source='42',subpath='Reisen/immich',target='/config',readOnly=False)]),running=True))
             if not url.query:
                 return route.fulfill(json=[dict(id=cid,name='nexos-webtest',state='running')])
             p=dict(sent[0],digest='sha256:'+'b'*64,replace=cid,env=[dict(key='TZ',value='',keep=True)])
@@ -589,6 +600,28 @@ with sync_playwright() as pw:
         panel=page.get_by_role('region',name='Appdata')
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth')
         panel.screenshot(path=out/('appdata-'+title+'.png'))
+    click('Appdata von immich verschieben')
+    dialog=page.get_by_role('dialog',name='Appdata verschieben')
+    dialog.get_by_label('Zielfreigabe').select_option('42')
+    click('Zielordner wählen')
+    click('Reisen')
+    click('Ordner auswählen')
+    assert dialog.get_by_role('button',name='Umzug prüfen').is_disabled()
+    click('Zielordner wählen')
+    page.get_by_role('dialog',name='Ordner auswählen').get_by_role('button',name='Fotos',exact=True).click()
+    click('Urlaub 2026')
+    click('Ordner auswählen')
+    click('Umzug prüfen')
+    dialog.get_by_text('2 Dateien · 1 KiB · 32 GiB frei').wait_for()
+    assert len(moves)==1 and not moves[0].get('confirm')
+    for width,title in [(375,'schmal'),(1320,'breit')]:
+        page.set_viewport_size(dict(width=width,height=920))
+        assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        dialog.screenshot(path=out/('umzug-'+title+'.png'))
+    dialog.get_by_role('button',name='Verschieben',exact=True).click()
+    page.get_by_text('Appdata-Umzug · Auftrag #903').wait_for()
+    assert moves[1]==dict(moves[0],confirm='immich')
+    assert moves[1]['destination']==dict(id='42',path='Urlaub 2026')
     page.goto('http://nexos.test/#/plugin/docker/docker')
     click('+ Container hinzufügen')
     fill('Image oder Docker-Hub-Link','nginx')

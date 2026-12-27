@@ -15,7 +15,7 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 [Docker 3](adr/0026-docker-zeitplaene.md) ergänzt Zeitpläne, Duplizieren, Konfigurationstransfer und die optionale Übernahme des Autostarts. [Docker 4](adr/0027-docker-unterordner.md) ergänzt Unterordner in NAS-Freigaben. Die Praxisabnahme auf nexos-dev ist bestanden.
 
-[Docker 5.1](adr/0029-docker-appdata.md) ergänzt Appdata-Standard, automatische Ordner und Speicherprüfung. Auf nexos-dev geprüft und installiert. [Docker 5.2](adr/0030-docker-speicher.md) ergänzt die Speicheranalyse und die Vormerkung eines Zielpools. Auf nexos-dev geprüft und installiert. Es folgen Migration (5.3) und Sicherungen (5.4).
+[Docker 5.1](adr/0029-docker-appdata.md) ergänzt Appdata-Standard, automatische Ordner und Speicherprüfung. Auf nexos-dev geprüft und installiert. [Docker 5.2](adr/0030-docker-speicher.md) ergänzt die Speicheranalyse und die Vormerkung eines Zielpools. Auf nexos-dev geprüft und installiert. [Docker 5.3a](adr/0031-appdata-umzug.md) ergänzt den Einzelumzug von Appdata. Geprüft und installiert auf nexos-dev. Es folgen Sammelumzug (5.3b), Docker-Datenverzeichnis (5.3c) und Sicherungen (5.4).
 
 [nas17](adr/0023-fruehere-versionen.md) bringt die Snapshot-Auswahl, den Vergleich und die Wiederherstellung in den Dateimanager.
 

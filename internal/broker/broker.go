@@ -119,6 +119,13 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
 	}
+	if req.Action == "docker.appmove" || req.Action == "docker.apppreview" {
+		timeout = 2 * time.Hour
+		if req.Action == "docker.apppreview" {
+			timeout = 45 * time.Second
+		}
+		_ = c.SetDeadline(time.Now().Add(timeout + time.Minute))
+	}
 	if req.Action == "storage.move" || req.Action == "storage.copy" || req.Action == "storage.transfer" || req.Action == "storage.files" || req.Action == "storage.check" || req.Action == "storage.manage" {
 		timeout = 170 * time.Second
 		_ = c.SetDeadline(time.Now().Add(205 * time.Second))
@@ -142,7 +149,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 
 	switch req.Action {
-	case "docker.rules", "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
+	case "docker.appmove", "docker.rules", "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
 		lock, err := containerLock()
 		if err != nil {
 			s.reply(c, start, req, "fehler", Response{Error: "Docker-Aktion derzeit nicht verfügbar."}, err)

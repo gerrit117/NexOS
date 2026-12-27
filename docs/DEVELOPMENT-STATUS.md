@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.2, Version `0.2.2~organize5.2` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.2 sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Version `0.2.2~organize5.3a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -27,9 +27,17 @@ Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.2, Versio
 - Zwei isolierte Alpine-Container mit einem gemeinsamen Volume. Die Analyse erfasste beide einschließlich des gestoppten Containers, danach einen und schließlich keinen Nutzer. Volume nur einmal gezählt. Testcontainer und Testvolume entfernt.
 - Nach Sicherung der Konfiguration und Datenbank alle vier Pakete auf nexos-dev installiert. Die installierte Plugin-Schnittstelle lieferte Größen für drei Images, drei Container und zwölf Cache-Einträge. Keine Volumes. Dienstprogramme und Datenbank geprüft. WebUI erreichbar, beide neuen Endpunkte ohne Anmeldung gesperrt. Kein angemeldeter WebUI-Test am laufenden Server. Die Poolauswahl wurde mit Testdaten geprüft. Vorhandene Container, Startzeiten, Neustartregeln und Auftragsstände unverändert.
 
+### Docker 5.3a · 27. Dezember 2026
+
+[Einzelumzug](adr/0031-appdata-umzug.md) aus dem Appdata-Standard heraus. Nur direkt eingebundene, gleichnamige Einzelordner. Vorschau, Auftragsanzeige, SHA-256-Vergleich, Containerwechsel und Rückkehr bei Fehlern. Keine Links, Sonderdateien oder erweiterten Attribute. Kein manueller Abbruch oder automatischer Wiederanlauf nach einem Absturz.
+
+- Go vet, Go-Tests, 47 Webtests, Svelte-Prüfung, Browserablauf mit simulierter API (Desktop und Mobil), Debian-Paketbau und SHA-256-Prüfung bestanden.
+- Isolierte Nginx-Container ohne Netzwerk auf temporärem ZFS-Pool geprüft. Umzüge im selben Dataset und zwischen zwei Datasets bestanden. Laufender Container las die Kopie, gestoppter Container blieb gestoppt. Bei simuliertem Fehler der Startprüfung wurde das Original wieder gestartet. Zweiter Container an der Quelle sperrte die Vorschau. Testdaten und Testcontainer entfernt.
+- Datenbank und Einstellungen gesichert, alle vier Pakete auf nexos-dev installiert. Dienste, HTTPS und Datenbank geprüft. Unangemeldeter POST ergab 401. Bestehende Container und Aufträge unverändert. Kein angemeldeter Durchlauf gegen die installierte WebUI und kein Umzug bestehender Nutzdaten.
+
 ## Weiterarbeit
 
-Docker 5.3 behandelt die Migration von Appdata und Docker-Daten mit Rückkehr zur vorherigen Quelle im Fehlerfall. Separate containerd-Speicherorte prüfen. Danach folgen Sicherungen. Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechsel des Standards. Danach folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
