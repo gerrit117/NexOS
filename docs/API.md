@@ -455,3 +455,7 @@ Die Vorschau liefert `bytes`, `files` und `free`. Mit zusätzlichem `"confirm":"
 `POST /api/v1/system/docker/appdata/batch` benötigt dieselben Rechte. `moves` enthält 1–32 Einzelvorschauen wie oben ohne Einzelbestätigung. Alle Ziele müssen denselben Elternordner bezeichnen. `setDefault` schaltet nach vollständigem Erfolg optional den Standard um. Antwort mit `estimate` (bytes, files, free) und `confirm` als Prüfsumme der Auswahl einschließlich des offenen Plans. Unveränderten Auftrag mit dieser Bestätigung senden. HTTP 202 liefert `id`. Konflikte vor der Ausführung ergeben HTTP 409, spätere Fehler stehen im Auftrag.
 
 `GET /api/v1/system/docker/appdata/batch` liefert die verbleibenden Einträge des letzten Sammelumzugs und `setDefault`. Ohne offene Einträge ist `moves` null. [Grenzen und Fortsetzung](adr/0033-appdata-sammelumzug.md).
+
+### Docker-Systemspeicher
+
+`POST /api/v1/system/docker/engine` ist Administratoren über HTTPS mit aktivem Docker-Plugin vorbehalten. `{"guid":"42"}` prüft den vorgemerkten Pool. Antwort mit `pool`, `guid`, `sizes.docker`, `sizes.containerd`, `free` (Bytes), `containers`, `running` und `confirm`. Mit gleicher GUID und zusätzlichem Bestätigungswert wird ein Hintergrundauftrag eingereiht (HTTP 202, `id`). Der Broker prüft die Auswahl erneut. Kein Abbruch während der Umschaltung. [Ablauf und Grenzen](adr/0034-docker-systemspeicher.md).

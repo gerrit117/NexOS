@@ -47,6 +47,14 @@ func progressAction() Action {
 }
 func ManageActions() map[string]Action {
 	return map[string]Action{
+		"docker.engineprogress": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) { return pool.EngineProgress(), NoParams(p) }},
+		"docker.engine": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			var q pool.EngineMove
+			if json.Unmarshal(p, &q) != nil {
+				return nil, errManaged
+			}
+			return pool.MoveEngine(ctx, q)
+		}},
 		"docker.access":      {Perm: "docker.admin", Run: dockerAccessAction},
 		"docker.apppreview":  {Perm: adminOnly, Run: appMoveAction(false)},
 		"docker.appmove":     {Perm: adminOnly, Run: appMoveAction(true)},

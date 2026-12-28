@@ -28,6 +28,9 @@ def respond(route):
         if key=='/system/docker/managed' and url.query:
             name=url.query.split('=')[1]
             return route.fulfill(json=dict(running=name=='photos',plan=dict(mounts=[dict(type='share',source='42',subpath='Apps/'+name,target='/config',readOnly=False)])))
+        if key=='/system/docker/engine' and 'confirm' in route.request.post_data_json:
+            assert route.request.post_data_json==dict(guid='42',confirm='confirmed')
+            return route.fulfill(status=202,json=dict(id=20))
         if key==apps+'/batch' and route.request.method=='POST':
             data=route.request.post_data_json
             writes.append(data)
@@ -48,6 +51,23 @@ with sync_playwright() as pw:
         page.set_default_timeout(4500)
         page.route('**/*',respond)
         page.goto('http://nexos.test/#/settings/docker')
+        api['/system/docker/target']=dict(guid='42',pools=[dict(guid='42',name='Cache')])
+        api['/plugins/docker/disk']=dict(root='/var/lib/docker',driver='overlayfs',
+            **{k:dict(bytes=1024,items=[]) for k in ['images','containers','cache','volumes']})
+        api['/system/docker/engine']=dict(guid='42',pool='Cache',running=2,containers=3,free=2**34,
+            sizes=dict(docker=2**20,containerd=350*2**20),confirm='confirmed')
+        storage=page.get_by_role('region',name='Docker-Speicher',exact=True)
+        storage.get_by_text('Speicher analysieren').click()
+        storage.get_by_text('Umzug prüfen',exact=True).click()
+        preview=storage.get_by_role('region',name='Docker-Speicher verschieben')
+        preview.get_by_text('/var/lib/containerd',exact=True).wait_for()
+        preview.scroll_into_view_if_needed()
+        assert preview.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path='docs/screenshots/docker-ui/engine-'+label+'.png')
+        preview.get_by_text('Abbrechen').click()
+        storage.get_by_text('Umzug prüfen',exact=True).click()
+        preview.get_by_text('Speicher verschieben').click()
+        storage.get_by_text('Auftrag #20',exact=False).wait_for()
         panel=page.get_by_role('region',name='Appdata')
         panel.get_by_text('Speicher prüfen',exact=True).click()
         for name in names:

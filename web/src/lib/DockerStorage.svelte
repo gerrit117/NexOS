@@ -2,6 +2,9 @@
   import { api, ApiError } from './api';
 
   let { onlogout, appdata }: { onlogout:()=>void; appdata:'configured'|'none'|'unknown' } = $props();
+  import { activity } from './activity.svelte';
+  type EnginePlan = {guid:string;pool:string;confirm:string;running:number;containers:number;free:number;sizes:{docker:number;containerd:number}};
+  let plan=$state<EnginePlan>(), job=$state(0);
   type Row = {name:string; bytes:number|null; users?:string[]; unused?:boolean; shared?:number; state?:string};
   type Group = {bytes:number|null; reclaimable:number|null; items:Row[]};
   type Disk = {root:string; driver:string; images:Group; containers:Group; volumes:Group; cache:Group};
@@ -31,9 +34,27 @@
     if(e instanceof ApiError&&e.status===401)onlogout();
     return e instanceof Error?e.message:'Abfrage fehlgeschlagen.';
   }
-  async function loadTarget(save=false){
+  async function migrate(){
+    if(saving||loading||!pool||pool!==target?.guid)return;
     saving=true;
     targetError=message='';
+    try{
+      const url='/system/docker/engine';
+      if(!plan){
+        job=0;
+        plan=await api<EnginePlan>('POST',url,{guid:pool});
+      }else if(plan.guid===pool){
+        const result=await api<{id:number}>('POST',url,{guid:pool,confirm:plan.confirm});
+        job=result.id;
+        plan=undefined;
+        void activity.refresh();
+      }
+    }catch(e){targetError=reason(e);plan=undefined}
+    finally{saving=false}
+  }
+  async function loadTarget(save=false){
+    saving=true;
+    plan=undefined;targetError=message='';
     try{
       target=await api<Target>(save?'POST':'GET',endpoint,save?{guid:pool}:undefined);
       pool=target.guid;
@@ -112,8 +133,8 @@
   {#if appError}<p class="alert alert-warn" role="alert">Appdata · {appError}</p>{/if}
   {#if target}
     <div class="destination">
-      <label class="field">Zielpool für die spätere Migration
-        <select class="input" disabled={saving||loading} bind:value={pool}>
+      <label class="field">Zielpool für Docker
+        <select class="input" disabled={saving||loading} bind:value={pool} onchange={()=>{plan=undefined;targetError=message=''}}>
           <option value="">Keine Vormerkung</option>
           {#if target.guid&&!target.pools.some(p=>p.guid===target?.guid)}
             <option value={target.guid} disabled>Vorgemerkter Pool nicht verfügbar</option>
@@ -122,7 +143,24 @@
         </select>
       </label>
       {#if pool!==target.guid}<button class="btn" disabled={saving||loading} onclick={()=>loadTarget(true)}>{pool?'Ziel vormerken':'Vormerkung entfernen'}</button>{/if}
+      {#if !plan && pool && pool===target.guid && target.pools.some(p=>p.guid===pool)}
+        <button class="btn" disabled={saving||loading} onclick={migrate}>{saving?'Prüfe …':'Umzug prüfen'}</button>
+      {/if}
     </div>
+    {#if plan}
+      <section class="preview" aria-label="Docker-Speicher verschieben">
+        <h3>{plan.pool} · {size(plan.free)} frei</h3>
+        <div class="destination"><span>/var/lib/docker</span><strong>{size(plan.sizes.docker)}</strong></div>
+        <div class="destination"><span>/var/lib/containerd</span><strong>{size(plan.sizes.containerd)}</strong></div>
+        <p>Docker und containerd halten für den Umzug an. {plan.running} von {plan.containers} Containern laufen und werden neu gestartet.</p>
+        <p>Auf {plan.pool} entstehen zwei Datasets. Die bisherigen Daten belegen weiterhin Platz auf dem Systemlaufwerk.</p>
+        <div class="destination">
+          <button class="btn" disabled={saving} onclick={()=>plan=undefined}>Abbrechen</button>
+          <button class="btn btn-primary" disabled={saving} onclick={migrate}>Speicher verschieben</button>
+        </div>
+      </section>
+    {/if}
+    {#if job}<p role="status"><a href="#/jobs">Docker-Speicher · Auftrag #{job}</a></p>{/if}
     {#if !target.pools.length}<p class="muted">Kein eingebundener NexOS-Pool verfügbar.</p>{/if}
   {/if}
   {#if targetError}<p class="alert alert-warn" role="alert">Zielpool · {targetError}</p>{/if}
@@ -130,6 +168,7 @@
 </section>
 
 <style>
+  .preview{border-top:1px solid #8291a638;margin-top:1rem;overflow-wrap:anywhere}
   header,.destination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}
   header h2{margin:0}
   .filter{display:flex;align-items:center;gap:.5rem;margin:.75rem 0}

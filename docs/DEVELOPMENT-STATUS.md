@@ -72,3 +72,7 @@ Datenbank und Konfiguration vor Installation gesichert, vier Paketprüfsummen au
 ### Docker 5.3c · Bestandsaufnahme
 
 Auf nexos-dev am 28.12. lesend geprüft. Docker meldet overlayfs mit containerd-Snapshotter. Unter /var/lib/docker liegen rund 552 KiB und unter /var/lib/containerd rund 350 MiB auf ext4. Zwei containerd-Namespaces gefunden. Vor der Migration Eigentümerschaft und aktive Verbraucher prüfen, beide persistenten Pfade separat erfassen, Laufzeitdaten unter /run ausschließen und Rückkehr vor einem echten Wechsel testen. Keine Dienst- oder Datenverlagerung erfolgt.
+
+### Docker 5.3c · Umsetzung
+
+[Docker-Systemspeicher](adr/0034-docker-systemspeicher.md) als Prüfstand für `0.2.2~organize5.3c`. Vorschau, Dienstwechsel, ZFS-Datasets, Prüfsummen, Mount-Abhängigkeiten und Rückkehr implementiert. Sechs lokale Python-Tests, Linux-Vet der betroffenen Go-Pakete, Svelte-Prüfung, 47 Webtests und Chromium mit simulierter API auf Desktop und Mobil bestanden. Echter Dienstwechsel und Installation noch offen. VM weiterhin 5.3b.

@@ -119,6 +119,10 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
 	}
+	if req.Action == "docker.engine" {
+		timeout = 4 * time.Hour
+		_ = c.SetDeadline(start.Add(timeout + time.Minute))
+	}
 	if req.Action == "docker.appmove" || req.Action == "docker.apppreview" {
 		timeout = 2 * time.Hour
 		if req.Action == "docker.apppreview" {
@@ -149,7 +153,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 
 	switch req.Action {
-	case "docker.appmove", "docker.rules", "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
+	case "docker.engine", "docker.appmove", "docker.rules", "docker.create", "docker.lifecycle", "docker.stop", "docker.restart", "docker.start":
 		lock, err := containerLock()
 		if err != nil {
 			s.reply(c, start, req, "fehler", Response{Error: "Docker-Aktion derzeit nicht verfügbar."}, err)

@@ -39,6 +39,11 @@ func (s *Server) handleDockerTarget(w http.ResponseWriter, r *http.Request, u *r
 		if !readJSON(w, r, &q) {
 			return
 		}
+		if !s.dockerMu.TryLock() {
+			writeError(w, 409, "Docker ist beschäftigt.")
+			return
+		}
+		defer s.dockerMu.Unlock()
 		if q.GUID == nil {
 			writeError(w, 400, "Ziel fehlt.")
 			return

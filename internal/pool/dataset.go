@@ -95,6 +95,9 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 			break
 		}
 	}
+	if engineDataset(c.Name, d.Name) {
+		return nil, errors.New("Dieses Dataset ist für Docker reserviert.")
+	}
 	if d.Name == "" {
 		return nil, invalid
 	}

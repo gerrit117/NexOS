@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~organize5.3b
+VERSION ?= 0.2.2~organize5.3c
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~organize5.3a
 DOCKER_MIN_BROKER := 0.2.2~organize5.3a
@@ -27,6 +27,7 @@ ui:
 	cd web && npm ci --no-fund --no-audit && npm run check && npm run build && npm run build:docker
 
 test:
+	python3 -B -m unittest discover -s packaging/libexec
 	go vet ./...
 	go test -count=1 ./...
 
@@ -67,6 +68,7 @@ deb: test bin
 	install -D -m 0755 $(BUILD)/nexos-smart $(BROKER)/usr/bin/nexos-smart
 	install -D -m 0644 packaging/systemd/nexos-smart.service $(BROKER)/usr/lib/systemd/system/nexos-smart.service
 	install -D -m 0644 packaging/systemd/nexos-smart.timer $(BROKER)/usr/lib/systemd/system/nexos-smart.timer
+	install -D -m 0644 packaging/libexec/docker_engine.py $(BROKER)/usr/lib/nexos/docker_engine.py
 	install -D -m 0755 $(BUILD)/nexos-broker $(BROKER)/usr/bin/nexos-broker
 	install -D -m 0644 packaging/systemd/nexos-restore.service $(BROKER)/usr/lib/systemd/system/nexos-restore.service
 	install -D -m 0644 packaging/systemd/nexos-maintain.service $(BROKER)/usr/lib/systemd/system/nexos-maintain.service
@@ -88,7 +90,7 @@ deb: test bin
 		"Version: $(VERSION)" \
 		"Architecture: $(ARCH)" \
 		"Maintainer: $(MAINT)" \
-		"Depends: nexos-web (>= $(SPLIT)), systemd, smartmontools (>= 7.3), cryptsetup-bin, dmsetup" \
+		"Depends: nexos-web (>= $(SPLIT)), systemd, smartmontools (>= 7.3), cryptsetup-bin, dmsetup, python3, rsync" \
 		"Suggests: samba, samba-common-bin, nfs-ganesha-vfs" \
 		"Replaces: nexos-web (<< $(SPLIT))" \
 		"Breaks: nexos-web (<< $(SPLIT))" \
