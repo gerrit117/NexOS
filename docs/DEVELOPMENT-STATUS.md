@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Version `0.2.2~organize5.3a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3b, Version `0.2.2~organize5.3b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3b sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Versi
 
 ## Weiterarbeit
 
-Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechsel des Standards. Danach folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -59,8 +59,16 @@ Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechs
 
 ### Migrationsplanung · 28. Dezember 2026
 
-[Speicher 1–6 und Live-Installation](adr/0032-migrationsassistent.md) eingeordnet. Struktur des Unraid-Bootsticks lesend geprüft. Noch kein Importadapter oder Creator installiert. Docker 5.3a bleibt auf der VM.
+[Speicher 1–6 und Live-Installation](adr/0032-migrationsassistent.md) eingeordnet. Struktur des Unraid-Bootsticks lesend geprüft. Noch kein Importadapter oder Creator installiert. Zum Planungszeitpunkt lief Docker 5.3a.
 
 ### Docker 5.3b · 28. Dezember 2026
 
-[Sammelumzug](adr/0033-appdata-sammelumzug.md) als Prüfstand für `0.2.2~organize5.3b`. Lokal 47 Webtests, Svelte-Prüfung, beide Web-Builds, Chromium mit simulierter API auf Desktop und Mobil sowie Store-Tests bestanden. API für Linux kompiliert. Geteilte Ordner und aktive Abhängigkeiten werden blockiert. Wiederaufnahme zwischen Ordnern mit erneuter Bestätigung. VM weiterhin 5.3a. Vor 5.3c stehen die Linux- und Praxisabnahme mit isolierten Ressourcen und die Installation aus.
+[Sammelumzug](adr/0033-appdata-sammelumzug.md) installiert als `0.2.2~organize5.3b`. Lokal 47 Webtests, Svelte-Prüfung, beide Web-Builds, Chromium mit simulierter API auf Desktop und Mobil sowie Store-Tests bestanden. API für Linux kompiliert. Geteilte Ordner und aktive Abhängigkeiten werden blockiert. Wiederaufnahme zwischen Ordnern mit erneuter Bestätigung. [GitHub CI](https://github.com/gerrit117/NexOS/actions/runs/52269556760) für abc456c nach Ergänzung der beiden Adminrouten erfolgreich. Go vet, alle Tests und Debian-Build auf der VM bestanden.
+
+Isolierter API- und Broker-Test mit temporärem ZFS-Pool, zwei Datasets und zwei Nginx-Containern ohne Netzwerk. Fehler vor dem zweiten Wechsel injiziert, Restliste und unveränderten Standard geprüft, nach erneuter Vorschau nur den zweiten Ordner übertragen. Zielpfade, Inhalte, Modus 0640, laufenden und gestoppten Zustand sowie abschließenden Standardwechsel geprüft. Kein Stromausfalltest. Testcontainer einschließlich Sicherungskopien, Pool und Buildordner entfernt.
+
+Datenbank und Konfiguration vor Installation gesichert, vier Paketprüfsummen auf VM und Mac bestätigt. HTTPS 200, Batch ohne Anmeldung 401. Vorhandene Container einschließlich Startzeiten, Neustartzähler und Restart-Policies unverändert. Keine fehlgeschlagenen Dienste.
+
+### Docker 5.3c · Bestandsaufnahme
+
+Auf nexos-dev am 28.12. lesend geprüft. Docker meldet overlayfs mit containerd-Snapshotter. Unter /var/lib/docker liegen rund 552 KiB und unter /var/lib/containerd rund 350 MiB auf ext4. Zwei containerd-Namespaces gefunden. Vor der Migration Eigentümerschaft und aktive Verbraucher prüfen, beide persistenten Pfade separat erfassen, Laufzeitdaten unter /run ausschließen und Rückkehr vor einem echten Wechsel testen. Keine Dienst- oder Datenverlagerung erfolgt.
