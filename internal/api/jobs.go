@@ -76,6 +76,9 @@ func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, sub *rb
 	if j, e := s.cfg.Store.JobByID(r.Context(), id); e != nil && !errors.Is(e, store.ErrNotFound) {
 		writeError(w, 500, "Auftrag nicht lesbar.")
 		return
+	} else if e == nil && j.Kind == appBackupJob {
+		writeError(w, 409, "Sicherung und Wiederanlauf abwarten.")
+		return
 	} else if e == nil && (strings.HasPrefix(j.Kind, appMoveJob) || j.Kind == engineJob) {
 		writeError(w, 409, "Der Speicherumzug kann nicht abgebrochen werden.")
 		return

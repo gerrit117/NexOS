@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerAppBackup from './DockerAppBackup.svelte';
   import DockerAppMove from './DockerAppMove.svelte';
   import DockerStorage from './DockerStorage.svelte';
   import DockerSharePicker from './DockerSharePicker.svelte';
@@ -12,6 +13,7 @@
   const endpoint = '/system/docker/appdata';
   type Pending = {moves:{name:string;target:string;running:boolean;container:string;destination:Location;source:Location}[]|null;setDefault:boolean};
   let selected=$state<string[]>([]), moving=$state<string[]>([]), pending=$state<Pending>();
+  let backing=$state(false),backupJob=$state(0);
   let resume=$state(false), job=$state(0);
   let saved = $state<Location>();
   let shares = $state<Share[]>([]);
@@ -96,8 +98,11 @@
       <p class="muted">Ein neuer Umzug ersetzt die offene Liste.</p>
     {/if}
     {#if selected.length}
-      <button class="btn btn-primary" disabled={selected.length>32} onclick={()=>{resume=false;moving=selected}}>{selected.length} ausgewählt · Verschieben</button>
-      {#if selected.length>32}<p>Maximal 32 Ordner pro Umzug.</p>{/if}
+      <div class="controls">
+      <button class="btn btn-primary" disabled={selected.length>32} onclick={()=>backing=true}>Sichern</button>
+      <button class="btn" disabled={selected.length>32} onclick={()=>{resume=false;moving=selected}}>{selected.length} ausgewählt · Verschieben</button>
+      </div>
+      {#if selected.length>32}<p>Maximal 32 Ordner pro Auftrag.</p>{/if}
     {/if}
     <div class="row"><strong>Ordner</strong><strong>Dateigröße</strong><strong>Container</strong></div>
     {#each usage.folders as f}
@@ -111,6 +116,11 @@
       </div>
     {:else}<p>Keine Unterordner</p>{/each}
   {/if}
+  {#if backing && saved}
+    <DockerAppBackup names={selected} source={saved} {onlogout} close={()=>backing=false}
+      submitted={n=>{backupJob=n;backing=false;selected=[]}}/>
+  {/if}
+  {#if backupJob}<p role="status"><a href="#/jobs">Appdata-Sicherung · Auftrag #{backupJob}</a></p>{/if}
   {#if moving.length && saved}
     <DockerAppMove names={moving} source={saved} {shares} {onlogout}
       pending={resume?pending:undefined}

@@ -459,3 +459,13 @@ Die Vorschau liefert `bytes`, `files` und `free`. Mit zusätzlichem `"confirm":"
 ### Docker-Systemspeicher
 
 `POST /api/v1/system/docker/engine` ist Administratoren über HTTPS mit aktivem Docker-Plugin vorbehalten. `{"guid":"42"}` prüft den vorgemerkten Pool. Antwort mit `pool`, `guid`, `sizes.docker`, `sizes.containerd`, `free` (Bytes), `containers`, `running` und `confirm`. Mit gleicher GUID und zusätzlichem Bestätigungswert wird ein Hintergrundauftrag eingereiht (HTTP 202, `id`). Der Broker prüft die Auswahl erneut. Kein Abbruch während der Umschaltung. [Ablauf und Grenzen](adr/0034-docker-systemspeicher.md).
+
+### Appdata-Sicherung
+
+`POST /api/v1/system/docker/appdata/backup` erfordert Adminrechte, HTTPS, das aktive Docker-Plugin und Restic. Ziele über `GET /api/v1/backups` aus `options.targets` auswählen. Beispiel für die Vorschau
+
+```json
+{"source":{"id":"42","path":"Apps"},"names":["photos","files"],"target":"lokal","initialize":false}
+```
+
+Antwort mit `bytes`, `free`, `running` und `confirm`. Zur Ausführung denselben Antrag um die erhaltene Bestätigung und das Archivpasswort im Feld `password` ergänzen. `initialize` nur für neue Archive auf markierten Zielen setzen. HTTP 202 liefert die Auftrags-ID in `id`. [Format und Einschränkungen](adr/0035-appdata-sichern.md).

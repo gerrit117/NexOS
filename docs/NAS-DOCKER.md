@@ -84,7 +84,10 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [x] [Docker 5.3a](adr/0031-appdata-umzug.md) · Einzeln zugeordnete Appdata-Ordner verschieben, Rechte erhalten, Kopie prüfen, Container wechseln und bei Fehlern zur bisherigen Quelle zurückkehren.
 - [x] [Docker 5.3b](adr/0033-appdata-sammelumzug.md) · Mehrere Ordner, Abhängigkeitsprüfung, Konflikte durch Abwahl oder Zielwechsel lösen, zwischen Ordnern fortsetzen und optional Standard ändern. Gemeinsame Nutzer blockieren den Wechsel.
 - [x] [Docker 5.3c](adr/0034-docker-systemspeicher.md) · Docker-Datenverzeichnis und separate containerd-Daten prüfen und migrieren. Rückkehr zum bisherigen Stand bei Fehlern.
-- [ ] Docker 5.4 · Appdata sichern und wiederherstellen, Zeitpläne und Aufbewahrung. Container-Sicherungen allein sichern keine Volume-Daten.
+- [x] [Docker 5.4a](adr/0035-appdata-sichern.md) · Manuelle Sicherungen für einen oder mehrere Appdata-Ordner mit vollständiger Rückleseprüfung.
+- [ ] Docker 5.4b · Sicherungsstände auswählen und nach Vorschau am bisherigen oder neuen Ort wiederherstellen. Konflikte und Rückkehr bei Fehlern prüfen.
+- [ ] Docker 5.4c · Profile, Zeitpläne, Aufbewahrung, Benachrichtigungen, Integritätsprüfung und optionale Sicherung vor Updates.
+- [ ] Docker 5.4d · Portables Manifest, Abhängigkeiten, Speicherzwecke und Wiederherstellung in getrennter Umgebung für spätere Migration prüfen. Container-Sicherungen allein sichern keine Volume-Daten.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 
 ### Erweiterungen

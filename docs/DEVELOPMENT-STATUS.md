@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3c, Version `0.2.2~organize5.3c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3c sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4a, Version `0.2.2~organize5.4a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3c, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgen Appdata-Sicherungen und Wiederherstellung (Docker 5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt die Wiederherstellung von Appdata (Docker 5.4b), dann Zeitpläne und Aufbewahrung (5.4c) sowie die Migrationsprobe (5.4d). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -84,3 +84,11 @@ Die nur lesende Vorschau des Helfers auf nexos-dev hat beide Pfade sowie zwei la
 28.12.2026 · Wechsel mit dem realen Helfer unter temporärem systemd-Dienst, ohne den Webauftrag auszulösen. Docker CE 29.10.2 und containerd 2.4.3 auf nexos-dev mit temporärem 3-GiB-Dateipool. Erster Versuch wegen vier abweichender Setgid-Bits vor der Umschaltung abgebrochen, bisherige Dienste wiederhergestellt. Mit CAP_FSETID im Speicherbroker bestanden Kopie, Prüfsummen, beide ZFS-Mounts, Prüfung auf falsche Dataset-GUID und anschließende Rückkehr zu ext4. Container-IDs, Betriebszustände, Startregeln, Neustartzähler, Images, Netzwerk- und Volumennamen abgeglichen. Keine benannten Volumes im Testbestand. Zwei laufende Container kurz unterbrochen. Der Timer für Containerabhängigkeiten fiel während des direkten Helfertests einmal aus und lief danach wieder erfolgreich. Kein VM-Neustart, keine Bootabnahme.
 
 Vier Pakete in Version `0.2.2~organize5.3c` nach Datenbank- und Konfigurationssicherung installiert. SHA-256 auf VM und Mac geprüft. HTTPS 200, neuer Endpunkt anonym 401. Installierter Helfer und Dienstrecht geprüft, keine fehlgeschlagenen Dienste. Installation ohne weitere Containerneustarts. Testpool, zusätzliche Units und temporäre Dateien entfernt. Docker und containerd verwenden wieder die ursprünglichen Systemverzeichnisse. Auf der VM ist kein dauerhafter Zielpool vorgemerkt.
+
+### Docker 5.4a · Manuelle Appdata-Sicherung
+
+[Appdata sichern](adr/0035-appdata-sichern.md) für 1–32 eindeutig zugeordnete Container. Bestehende oder neue Restic-Archive, globaler Auftrag, vollständiger SHA-256-Rücklesevergleich und Manifest ohne Umgebungswerte. Weitere Volumes und Schreibschichten separat sichern. Keine Web-Wiederherstellung oder Zeitpläne in dieser Version.
+
+Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds, Desktop und Mobil mit simulierter API bestanden. Auf nexos-dev den Broker-Aufruf mit zwei isolierten Nginx-Containern, temporärem ZFS-Dataset und eigenem Restic-Archiv geprüft, auch mit den eingeschränkten Dienstrechten. Ein laufender und ein gestoppter Container, neues und bestehendes Archiv, falsches Passwort vor Containerstopp abgewiesen. Beide Snapshots mit Restic vollständig gelesen und probeweise extrahiert. Inhalte, Modus 0640 und Manifest geprüft. Kein produktiver Sicherungsauftrag. Testressourcen entfernt.
+
+Datenbank und Konfiguration vor Installation gesichert. Vier Pakete `0.2.2~organize5.4a` installiert, Prüfsummen auf VM und Mac bestätigt. HTTPS 200 und neuer Endpunkt anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert, keine fehlgeschlagenen Dienste. Nächster Schritt 5.4b.

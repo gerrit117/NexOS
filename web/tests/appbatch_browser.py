@@ -31,6 +31,20 @@ def respond(route):
         if key=='/system/docker/engine' and 'confirm' in route.request.post_data_json:
             assert route.request.post_data_json==dict(guid='42',confirm='confirmed')
             return route.fulfill(status=202,json=dict(id=20))
+        if key=='/backups':
+            return route.fulfill(json=dict(options=dict(available=True,targets=[
+                dict(name='intern',hasArchive=False,marked=False,free=100),
+                dict(name='Backup',hasArchive=False,marked=True,free=2**34),
+                dict(name='Archiv',hasArchive=True,marked=True,free=2**34)])))
+        if key==apps+'/backup':
+            data=route.request.post_data_json
+            assert data['names']==names and data['source']==api[apps]
+            if 'confirm' not in data:
+                assert 'password' not in data
+                return route.fulfill(json=dict(bytes=1024,free=2**34,running=['photos'],confirm='selection'))
+            assert data['confirm']=='selection' and data['initialize'] and data['target']=='Backup'
+            assert len(data['password'])>=12
+            return route.fulfill(status=202,json=dict(id=21))
         if key==apps+'/batch' and route.request.method=='POST':
             data=route.request.post_data_json
             writes.append(data)
@@ -73,6 +87,28 @@ with sync_playwright() as pw:
         for name in names:
             panel.get_by_role('checkbox',name=name).check()
         assert panel.get_by_role('checkbox',name='shared').count()==0
+        panel.get_by_text('Sichern',exact=True).click()
+        backup=page.get_by_role('dialog',name='Appdata sichern')
+        assert backup.locator('option[value=intern]').count()==0
+        backup.locator('select').select_option('Archiv')
+        backup.get_by_text('Auswahl prüfen').click()
+        backup.get_by_label('Archivpasswort').wait_for()
+        assert backup.locator('input').count()==1
+        backup.get_by_text('Zurück').click()
+        backup.locator('select').select_option('Backup')
+        backup.get_by_text('Auswahl prüfen').click()
+        save=backup.get_by_text('Archiv anlegen und sichern')
+        save.wait_for()
+        assert backup.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path='docs/screenshots/docker-ui/backup-'+label+'.png')
+        sample=os.urandom(16).hex()
+        backup.get_by_label('Neues Archivpasswort').fill(sample)
+        assert not save.is_enabled()
+        backup.get_by_label('Passwort wiederholen').fill(sample)
+        save.click()
+        panel.get_by_text('Auftrag #21',exact=False).wait_for()
+        for name in names:
+            panel.get_by_role('checkbox',name=name).check()
         panel.get_by_text('2 ausgewählt',exact=False).click()
         dialog=page.get_by_role('dialog',name='Appdata verschieben')
         dialog.locator('select').select_option('43')

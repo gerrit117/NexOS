@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/gerrit117/nexos/internal/backup"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gerrit117/nexos/internal/jobs"
 	"github.com/gerrit117/nexos/internal/rbac"
@@ -77,7 +77,7 @@ func (s *Server) handleBackupRun(w http.ResponseWriter, r *http.Request, sub *rb
 		writeError(w, 400, err.Error())
 		return
 	}
-	if len(in.Password) < 12 || len(in.Password) > 1024 || strings.TrimSpace(in.Password) != in.Password || strings.ContainsAny(in.Password, "\r\n\x00") {
+	if !backup.ValidArchivePassword(in.Password) {
 		writeError(w, 400, "Archivpasswort prüfen (mindestens 12 Bytes, keine Rand-Leerzeichen)")
 		return
 	}
