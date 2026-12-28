@@ -64,6 +64,7 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/system/docker/target":          {kindAdmin, ""},
 	"POST /api/v1/system/docker/appdata/restore": {kindAdmin, ""},
 	"POST /api/v1/system/docker/appdata/backup":  {kindAdmin, ""},
+	"POST /api/v1/system/docker/appdata/plans":   {kindAdmin, ""},
 	"GET /api/v1/system/docker/appdata/batch":    {kindAdmin, ""},
 	"POST /api/v1/system/docker/appdata/batch":   {kindAdmin, ""},
 	"POST /api/v1/system/docker/appdata/move":    {kindAdmin, ""},

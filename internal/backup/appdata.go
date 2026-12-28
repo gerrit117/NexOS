@@ -111,7 +111,10 @@ func (a *AppArchive) Prepare(ctx context.Context, initialize bool) error {
 }
 
 // A pending stream is only promoted after reading the complete snapshot back.
-func (a *AppArchive) Save(ctx context.Context, write func(io.Writer) error, verify func()) error {
+func (a *AppArchive) Save(ctx context.Context, write func(io.Writer) error, verify func(), policy Policy) error {
+	if !policy.Valid() {
+		return errors.New("Sicherungsprofil ungültig.")
+	}
 	reader, writer, pipeErr := os.Pipe()
 	if pipeErr != nil {
 		return pipeErr
@@ -154,5 +157,62 @@ func (a *AppArchive) Save(ctx context.Context, write func(io.Writer) error, veri
 	if e = a.run(ctx, nil, check, "dump", id, "/appdata.tar"); e != nil || !bytes.Equal(hash.Sum(nil), check.Sum(nil)) {
 		return errors.New("Prüfsumme der Sicherung nicht bestätigt.")
 	}
-	return a.run(ctx, nil, nil, "tag", "--set", "nexos-appdata-v1", id)
+	args := []string{"tag", "--set", "nexos-appdata-v1"}
+	if policy.ID != "" {
+		prefix := "nx-plan-"
+		if policy.Frozen {
+			prefix = "nx-frozen-"
+		}
+		args = append(args, "--set", prefix+policy.ID)
+	}
+	if e = a.run(ctx, nil, nil, append(args, id)...); e != nil {
+		return e
+	}
+	if policy.ID == "" {
+		return nil
+	}
+	if e = a.run(ctx, nil, nil, "check"); e != nil {
+		return errors.New("Archivprüfung fehlgeschlagen.")
+	}
+	if policy.Frozen || policy.Keep == 0 {
+		return nil
+	}
+	rows, e := a.AppSnapshots(ctx)
+	if e != nil {
+		return e
+	}
+	ids := policy.expired(rows)
+	if len(ids) == 0 {
+		return nil
+	}
+	return a.run(ctx, nil, nil, append([]string{"forget"}, ids...)...)
+}
+
+type Policy struct {
+	ID     string `json:"id"`
+	Keep   int    `json:"keep"`
+	Frozen bool   `json:"frozen"`
+}
+
+func (p Policy) Valid() bool {
+	return p == (Policy{}) || ProfileID.MatchString(p.ID) && p.Keep >= 0 && p.Keep <= 365
+}
+
+// AppSnapshots returns only validated, published archives, newest first.
+func (p Policy) expired(rows []AppSnapshot) []string {
+	var ids []string
+	if !p.Valid() || p.Keep == 0 || p.Frozen {
+		return nil
+	}
+	for _, r := range rows {
+		if r.Profile != p.ID || r.Frozen {
+			continue
+		}
+		if p.Keep > 0 {
+			p.Keep--
+			continue
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids
 }

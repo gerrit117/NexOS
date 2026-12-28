@@ -172,6 +172,7 @@ func (s *Server) RunDockerUpdates(ctx context.Context) {
 	for {
 		if s.cfg.Plugins != nil && dockerInstalled(s.cfg.SystemFiles) {
 			if _, active := s.cfg.Plugins.Active("docker"); active {
+				s.queuePlan(ctx, "")
 				u := &s.updates
 				u.Lock()
 				d, err := s.cfg.Store.DockerUpdates(ctx)

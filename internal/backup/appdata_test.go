@@ -32,3 +32,17 @@ func TestArchiveInput(t *testing.T) {
 		}
 	}
 }
+
+func TestRetentionScope(t *testing.T) {
+	id := strings.Repeat("b", 32)
+	rows := []AppSnapshot{{ID: "manual"}, {ID: "new", Profile: id}, {ID: "protected", Profile: id, Frozen: true}, {ID: "other", Profile: strings.Repeat("c", 32)}, {ID: "old", Profile: id}}
+	p := Policy{ID: id, Keep: 1}
+	if v := p.expired(rows); len(v) != 1 || v[0] != "old" {
+		t.Fatal(v)
+	}
+	for _, policy := range []Policy{{ID: id}, {ID: id, Frozen: true, Keep: 1}, {ID: id, Keep: -1}, {ID: "bad", Keep: 1}} {
+		if len(policy.expired(rows)) != 0 {
+			t.Fatal(policy)
+		}
+	}
+}

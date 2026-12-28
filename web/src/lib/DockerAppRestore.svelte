@@ -5,7 +5,7 @@
   import DockerSharePicker from './DockerSharePicker.svelte';
 
   type Share={id:string;name:string;offline?:boolean};
-  type Snapshot={time:string;id:string};
+  type Snapshot={time:string;id:string;frozen?:boolean;profile?:string};
   type Contents={source:{id:string;path:string};apps:{name:string;image:string;bytes:number;variables:number;mounts:number}[]};
   type Plan={bytes:number;free:number;existing:string[];running:string[];attached:string[];confirm:string};
   let {shares,close,submitted,onlogout}:{shares:Share[];close:()=>void;submitted:(id:number)=>void;onlogout:()=>void}=$props();
@@ -24,7 +24,7 @@
     const u=Math.min(5,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1024)));
     return (bytes/1024**u).toLocaleString('de-DE',{maximumFractionDigits:1})+' '+['B','KiB','MiB','GiB','TiB','PiB'][u];
   }
-  function date(s:Snapshot){return new Date(s.time).toLocaleString('de-DE')+' · '+s.id.slice(0,8)}
+  function date(s:Snapshot){return (s.frozen?'Vor Update · ':s.profile?'Zeitplan · ':'')+new Date(s.time).toLocaleString('de-DE')+' · '+s.id.slice(0,8)}
   function fail(e:unknown){
     if(e instanceof ApiError&&e.status===401)onlogout();
     error=e instanceof Error?e.message:'Archiv nicht verfügbar.';

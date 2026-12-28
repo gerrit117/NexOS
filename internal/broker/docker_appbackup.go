@@ -106,6 +106,24 @@ func backupOne(ctx context.Context, src pool.DockerDirectory, item backupItem, t
 }
 
 func appBackupAction(ctx context.Context, raw json.RawMessage) (any, error) {
+	return runBackup(ctx, raw, backup.Policy{}, "")
+}
+
+func appPlanAction(ctx context.Context, raw json.RawMessage) (any, error) {
+	defer clear(raw)
+	var req struct {
+		Backup    pool.AppBackup
+		Policy    backup.Policy
+		Container string
+	}
+	if json.Unmarshal(raw, &req) != nil || req.Policy.ID == "" || !req.Policy.Valid() || req.Backup.Initialize || !backup.ValidArchivePassword(req.Backup.Password) || req.Policy.Frozen != (req.Container != "") || req.Policy.Frozen && len(req.Backup.Names) != 1 {
+		return nil, errManaged
+	}
+	b, _ := json.Marshal(req.Backup)
+	return runBackup(ctx, b, req.Policy, req.Container)
+}
+
+func runBackup(ctx context.Context, raw json.RawMessage, policy backup.Policy, container string) (any, error) {
 	defer clear(raw)
 	var q pool.AppBackup
 	if json.Unmarshal(raw, &q) != nil || !q.Valid() {
@@ -137,6 +155,9 @@ func appBackupAction(ctx context.Context, raw json.RawMessage) (any, error) {
 		}
 		total += sum.Bytes
 		needed += sum.Bytes + int64(sum.Files)*4096
+		if container != "" && item.Plan.Replace != container {
+			return nil, errManaged
+		}
 		items = append(items, item)
 		if item.Running {
 			running = append(running, name)
@@ -147,6 +168,11 @@ func appBackupAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	}
 	fingerprint, _ := json.Marshal([]any{q.Source, q.Target, archive.Identity(), q.Initialize, items})
 	token := fmt.Sprintf("%x", sha256.Sum256(fingerprint))
+	if policy.ID != "" && q.Confirm == "" {
+		if e = archive.Prepare(ctx, false); e != nil {
+			return nil, e
+		}
+	}
 	if q.Confirm == "" {
 		return map[string]any{"bytes": total, "free": target.Free, "running": running, "confirm": token}, nil
 	}
@@ -181,6 +207,6 @@ func appBackupAction(ctx context.Context, raw json.RawMessage) (any, error) {
 			return err
 		}
 		return tw.Close()
-	}, func() { backupProgress.Store(90) })
+	}, func() { backupProgress.Store(90) }, policy)
 	return e == nil, e
 }

@@ -52,15 +52,17 @@ type Config struct {
 }
 
 type Server struct {
-	dockerMu   sync.Mutex
-	updates    updateWorker
-	cfg        Config
-	limiter    *limiter
-	challenges *challenges
-	setupMu    sync.Mutex
-	fritz      fritzCache // ein Client für alle Anfragen
-	fritzLogMu sync.Mutex
-	fritzLogAt map[string]time.Time // Fehlermeldung -> letzte Protokollierung
+	planMu      sync.Mutex
+	planRunning bool
+	dockerMu    sync.Mutex
+	updates     updateWorker
+	cfg         Config
+	limiter     *limiter
+	challenges  *challenges
+	setupMu     sync.Mutex
+	fritz       fritzCache // ein Client für alle Anfragen
+	fritzLogMu  sync.Mutex
+	fritzLogAt  map[string]time.Time // Fehlermeldung -> letzte Protokollierung
 }
 
 func New(cfg Config) *Server {
@@ -124,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/system/docker/target", s.admin(s.handleDockerTarget))
 	mux.Handle("POST /api/v1/system/docker/appdata/restore", s.admin(s.handleAppRestore))
 	mux.Handle("POST /api/v1/system/docker/appdata/backup", s.admin(s.handleAppBackup))
+	mux.Handle("POST /api/v1/system/docker/appdata/plans", s.admin(s.handleAppPlans))
 	mux.Handle("GET /api/v1/system/docker/appdata/batch", s.admin(s.handleAppBatch))
 	mux.Handle("POST /api/v1/system/docker/appdata/batch", s.admin(s.handleAppBatch))
 	mux.Handle("POST /api/v1/system/docker/appdata/move", s.admin(s.handleAppMove))

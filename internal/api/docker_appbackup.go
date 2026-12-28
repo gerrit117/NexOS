@@ -107,46 +107,8 @@ func (s *Server) submitArchive(w http.ResponseWriter, r *http.Request, u *rbac.S
 		if e != nil || sub == nil || !sub.IsAdmin || sub.UserID != u.UserID || !s.dockerReady(sub) || !valid(ctx) {
 			return errors.New("Berechtigung oder Speicherort geändert.")
 		}
-		report(1, "Archiv und Container prüfen")
-		var response any
-		result := make(chan error, 1)
-		go func() { result <- client.Call(ctx, action, u.UserID, u.Username, q, &response) }()
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		poll := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2 * time.Second}
-		for {
-			select {
-			case err = <-result:
-				if err == nil {
-					msg := "Appdata gesichert und geprüft"
-					if kind == appRestoreJob {
-						msg = "Appdata wiederhergestellt"
-						if out, ok := response.(map[string]any); ok {
-							if v, ok := out["message"].(string); ok {
-								msg = v
-							}
-						}
-					}
-					report(100, msg)
-				}
-				return err
-			case <-ticker.C:
-				var p int
-				if poll.Call(ctx, "docker.backupprogress", u.UserID, u.Username, nil, &p) == nil && p > 0 {
-					msg := "Appdata sichern"
-					if p >= 90 {
-						msg = "Sicherung lesen und Prüfsumme vergleichen"
-					}
-					if kind == appRestoreJob {
-						msg = "Appdata entpacken und prüfen"
-						if p >= 90 {
-							msg = "Ordner und Container prüfen"
-						}
-					}
-					report(p, msg)
-				}
-			}
-		}
+		return archiveJob(ctx, report, client, action, u, q, kind)
+
 	})
 	if err != nil {
 		writeError(w, 503, "Auftrag nicht gestartet.")
@@ -154,4 +116,47 @@ func (s *Server) submitArchive(w http.ResponseWriter, r *http.Request, u *rbac.S
 	}
 	s.audit(r, u, action, target, "angefordert", "")
 	writeJSON(w, 202, map[string]int64{"id": id})
+}
+
+func archiveJob(ctx context.Context, report jobs.Report, client brokerclient.Client, action string, u *rbac.Subject, q any, kind string) (err error) {
+	report(1, "Archiv und Container prüfen")
+	var response any
+	result := make(chan error, 1)
+	go func() { result <- client.Call(ctx, action, u.UserID, u.Username, q, &response) }()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	poll := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2 * time.Second}
+	for {
+		select {
+		case err = <-result:
+			if err == nil {
+				msg := "Appdata gesichert und geprüft"
+				if kind == appRestoreJob {
+					msg = "Appdata wiederhergestellt"
+					if out, ok := response.(map[string]any); ok {
+						if v, ok := out["message"].(string); ok {
+							msg = v
+						}
+					}
+				}
+				report(100, msg)
+			}
+			return err
+		case <-ticker.C:
+			var p int
+			if poll.Call(ctx, "docker.backupprogress", u.UserID, u.Username, nil, &p) == nil && p > 0 {
+				msg := "Appdata sichern"
+				if p >= 90 {
+					msg = "Sicherung lesen und Prüfsumme vergleichen"
+				}
+				if kind == appRestoreJob {
+					msg = "Appdata entpacken und prüfen"
+					if p >= 90 {
+						msg = "Ordner und Container prüfen"
+					}
+				}
+				report(p, msg)
+			}
+		}
+	}
 }

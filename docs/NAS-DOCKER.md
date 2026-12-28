@@ -86,8 +86,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [x] [Docker 5.3c](adr/0034-docker-systemspeicher.md) · Docker-Datenverzeichnis und separate containerd-Daten prüfen und migrieren. Rückkehr zum bisherigen Stand bei Fehlern.
 - [x] [Docker 5.4a](adr/0035-appdata-sichern.md) · Manuelle Sicherungen für einen oder mehrere Appdata-Ordner mit vollständiger Rückleseprüfung.
 - [x] [Docker 5.4b](adr/0036-appdata-wiederherstellen.md) · Sicherungsstände auswählen und nach Vorschau am bisherigen oder neuen Ort wiederherstellen. Konflikte und Rückkehr bei Fehlern prüfen.
-- [ ] Docker 5.4c · Profile, Zeitpläne, Aufbewahrung, Benachrichtigungen, Integritätsprüfung und optionale Sicherung vor Updates.
-- [ ] Docker 5.4d · Portables Manifest, Abhängigkeiten, Speicherzwecke und Wiederherstellung in getrennter Umgebung für spätere Migration prüfen. Container-Sicherungen allein sichern keine Volume-Daten.
+- [x] [Docker 5.4c](adr/0037-appdata-zeitplaene.md) · Profile, Zeitpläne, Aufbewahrung, Benachrichtigungen, Integritätsprüfung und optionale Sicherung vor Updates.
+- [ ] Docker 5.4d · Portables Manifest, Abhängigkeiten, Speicherzwecke und Wiederherstellung in getrennter Umgebung für spätere Migration prüfen. Container-Sicherungen allein sichern keine Volume-Daten. Für den [Frozen State](adr/0037-appdata-zeitplaene.md) Image-Verfügbarkeit, Konfiguration, Schreibpause, Datenabdeckung und Rückkehr nach einer Migration prüfen.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 
 ### Erweiterungen

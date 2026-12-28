@@ -482,3 +482,13 @@ Antwort mit `bytes`, `free`, `running` und `confirm`. Zur Ausführung denselben 
 | `restore` | Felder der Vorschau und deren `confirm` | HTTP 202 mit Auftrags-ID in `id` |
 
 `replace: true` nur am ursprünglichen Ort verwenden. [Konflikte und Rückkehr](adr/0036-appdata-wiederherstellen.md).
+
+## Docker-Appdata-Zeitpläne
+
+`POST /api/v1/system/docker/appdata/plans` erfordert HTTPS und Adminrechte. `action: list` liefert `plans` und die Serverzeitzone `zone`. Zum Anlegen mit `action: create` das Archivpasswort als separates Feld `password` und ein Objekt `config` übergeben. Beispiel für `config`
+
+```json
+{"name":"Mediathek","source":{"id":"42","path":"Apps"},"names":["photos"],"target":"Archiv","interval":"weekly","day":5,"hour":"03:00","keep":7,"before":true}
+```
+
+`interval` erlaubt daily, weekly (1 Montag bis 7 Sonntag) oder monthly (1–31). `keep` ist die Zahl aufzubewahrender Profilstände, 0 behält alle. `before` aktiviert geschützte Sicherungen vor Updates. Aktionen `pause`, `resume`, `delete` und `run` benötigen die Profil-ID in `id`. Bei `run` liefert HTTP 202 die Auftrags-ID. Die Wiederherstellung kennzeichnet Profilstände mit `profile` und geschützte Stände zusätzlich mit `frozen: true`. [Ablauf und Grenzen](adr/0037-appdata-zeitplaene.md).

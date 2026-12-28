@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerAppPlans from './DockerAppPlans.svelte';
   import DockerAppRestore from './DockerAppRestore.svelte';
   import DockerAppBackup from './DockerAppBackup.svelte';
   import DockerAppMove from './DockerAppMove.svelte';
@@ -14,6 +15,7 @@
   const endpoint = '/system/docker/appdata';
   type Pending = {moves:{name:string;target:string;running:boolean;container:string;destination:Location;source:Location}[]|null;setDefault:boolean};
   let selected=$state<string[]>([]), moving=$state<string[]>([]), pending=$state<Pending>();
+  let plans=$state<'new'|'list'>();
   let restoring=$state(false),restoreJob=$state(0);
   let backing=$state(false),backupJob=$state(0);
   let resume=$state(false), job=$state(0);
@@ -80,8 +82,12 @@
       {#if id}<button class="btn" disabled={busy||!current||current.offline} onclick={()=>picking=true}>Durchsuchen</button>{/if}
       {#if dirty}<button class="btn btn-primary" disabled={busy} onclick={()=>run('save')}>Standard speichern</button>
       {:else if id}<button class="btn" disabled={busy} onclick={()=>run('usage')}>{busy?'Berechne …':'Speicher prüfen'}</button>{/if}
+      <button class="btn" disabled={busy} onclick={()=>plans='list'}>Zeitpläne</button>
       <button class="btn" disabled={busy} onclick={()=>restoring=true}>Wiederherstellen</button>
     </div>
+    {#if plans}
+      <DockerAppPlans create={plans==='new'} names={selected} source={saved} {onlogout} close={()=>plans=undefined}/>
+    {/if}
     {#if restoring}
       <DockerAppRestore {shares} {onlogout} close={()=>restoring=false}
         submitted={n=>{restoreJob=n;restoring=false;usage=undefined;selected=[]}}/>
@@ -108,6 +114,7 @@
     {#if selected.length}
       <div class="controls">
       <button class="btn btn-primary" disabled={selected.length>32} onclick={()=>backing=true}>Sichern</button>
+      <button class="btn" disabled={selected.length>32} onclick={()=>plans='new'}>Zeitplan erstellen</button>
       <button class="btn" disabled={selected.length>32} onclick={()=>{resume=false;moving=selected}}>{selected.length} ausgewählt · Verschieben</button>
       </div>
       {#if selected.length>32}<p>Maximal 32 Ordner pro Auftrag.</p>{/if}

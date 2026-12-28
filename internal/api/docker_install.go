@@ -86,6 +86,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 		writeError(w, 409, err.Error())
 		return
 	}
+	previousName := ""
 	ports := p.Ports
 	ops := []string{"docker.pull", "docker.create"}
 	action := "docker.install"
@@ -100,6 +101,7 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 			ops = ops[1:]
 		} else {
 			action = "docker.update"
+			previousName = data.Plan.Name
 		}
 		ports = nil
 		for _, next := range p.Ports {
@@ -154,6 +156,15 @@ func (s *Server) handleDockerInstall(w http.ResponseWriter, r *http.Request, sub
 				report(10, "Image von Docker Hub laden …")
 				c.Timeout = 16 * time.Minute
 			} else {
+				if action == "docker.update" {
+					if err := s.beforeUpdate(ctx, previousName, p.Replace, report); err != nil {
+						return err
+					}
+					subject, err = s.subject(r.WithContext(ctx))
+					if err != nil || subject == nil || subject.UserID != sub.UserID || !s.dockerReady(subject) {
+						return errors.New("Anmeldung prüfen.")
+					}
+				}
 				report(80, "Container erstellen und starten …")
 				c.Timeout = 65 * time.Second
 				if err := checkPorts(ctx, ports); err != nil {

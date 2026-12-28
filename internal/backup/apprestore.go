@@ -8,12 +8,17 @@ import (
 	"io"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
+var ProfileID = regexp.MustCompile("^[0-9a-f]{32}$")
+
 type AppSnapshot struct {
-	ID   string    `json:"id"`
-	Time time.Time `json:"time"`
+	Profile string    `json:"profile,omitempty"`
+	Frozen  bool      `json:"frozen,omitempty"`
+	ID      string    `json:"id"`
+	Time    time.Time `json:"time"`
 }
 
 var snapshotID = regexp.MustCompile("^[a-f0-9]{64}$")
@@ -33,7 +38,28 @@ func (a *AppArchive) AppSnapshots(ctx context.Context) ([]AppSnapshot, error) {
 	}
 	out := []AppSnapshot{}
 	for _, row := range rows {
-		if snapshotID.MatchString(row.ID) && slices.Equal(row.Tags, []string{"nexos-appdata-v1"}) && slices.Equal(row.Paths, []string{"/appdata.tar"}) {
+		if snapshotID.MatchString(row.ID) && slices.Equal(row.Paths, []string{"/appdata.tar"}) {
+			row.Profile = ""
+			row.Frozen = false
+			if !slices.Contains(row.Tags, "nexos-appdata-v1") {
+				continue
+			}
+			if len(row.Tags) != 1 {
+				if len(row.Tags) != 2 {
+					continue
+				}
+				for _, tag := range row.Tags {
+					for _, prefix := range []string{"nx-plan-", "nx-frozen-"} {
+						if id, ok := strings.CutPrefix(tag, prefix); ok && ProfileID.MatchString(id) {
+							row.Profile = id
+							row.Frozen = prefix == "nx-frozen-"
+						}
+					}
+				}
+				if row.Profile == "" {
+					continue
+				}
+			}
 			out = append(out, row.AppSnapshot)
 		}
 	}

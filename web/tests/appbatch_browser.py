@@ -36,6 +36,24 @@ def respond(route):
                 dict(name='intern',hasArchive=False,marked=False,free=100),
                 dict(name='Backup',hasArchive=False,marked=True,free=2**34),
                 dict(name='Archiv',hasArchive=True,marked=True,free=2**34)])))
+        if key==apps+'/plans':
+            data=route.request.post_data_json
+            action=data['action']
+            if action=='list':
+                return route.fulfill(json=dict(plans=plans,zone='CET'))
+            if action=='create':
+                config=data['config']
+                assert config['names']==names and config['target']=='Archiv'
+                assert config['interval']=='weekly' and config['day']==5
+                assert config['before'] and config['keep']==7
+                plans.append(dict(**config,id='a'*32,next=1800000000,paused=False))
+            elif action=='pause':
+                plans[0]['paused']=True
+            elif action=='delete':
+                plans.clear()
+            else:
+                raise AssertionError(action)
+            return route.fulfill(json=dict(id='a'*32))
         if key==apps+'/restore':
             data=route.request.post_data_json
             action=data['action']
@@ -78,6 +96,7 @@ with sync_playwright() as pw:
     for width,label in [(1380,'breit'),(390,'schmal')]:
         api[apps+'/batch']=dict(moves=None,setDefault=False)
         writes=[]
+        plans=[]
         page=browser.new_page(viewport=dict(width=width,height=860))
         page.set_default_timeout(4500)
         page.route('**/*',respond)
@@ -122,6 +141,23 @@ with sync_playwright() as pw:
         for name in names:
             panel.get_by_role('checkbox',name=name).check()
         assert panel.get_by_role('checkbox',name='shared').count()==0
+        panel.get_by_text('Zeitplan erstellen',exact=True).click()
+        plan=page.get_by_role('dialog')
+        plan.get_by_label('Profilname').fill('Mediathek')
+        plan.get_by_label('Rhythmus').select_option(label='Wöchentlich')
+        plan.get_by_label('Wochentag').select_option(label='Freitag')
+        plan.get_by_label('Letzte Sicherungen behalten').fill('7')
+        plan.get_by_label('Vor Updates zusätzlich sichern').check()
+        assert plan.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path='docs/screenshots/docker-ui/appdata-zeitplan-'+label+'.png')
+        plan.get_by_label('Archivpasswort').fill(os.urandom(16).hex())
+        plan.get_by_text('Zeitplan speichern').click()
+        plan.get_by_text('Pausieren').click()
+        plan.get_by_text('Fortsetzen').wait_for()
+        plan.get_by_text('Entfernen').click()
+        plan.get_by_text('Nur Zeitplan löschen').click()
+        plan.get_by_text('Unter „Speicher prüfen“',exact=False).wait_for()
+        plan.get_by_text('Schließen').click()
         panel.get_by_text('Sichern',exact=True).click()
         backup=page.get_by_role('dialog',name='Appdata sichern')
         assert backup.locator('option[value=intern]').count()==0
