@@ -449,3 +449,9 @@ HTTPS, aktives Docker-Plugin und Docker-Lese- und Verwaltungsrechte erforderlich
 ```
 
 Die Vorschau liefert `bytes`, `files` und `free`. Mit zusätzlichem `"confirm":"web"` wird die Ausführung beauftragt. HTTP 202 liefert die Auftrags-ID in `id`. Fortschritt und Fehler sind über die reguläre Auftragsverwaltung abrufbar. [Umzug und Fehlerfälle](adr/0031-appdata-umzug.md).
+
+### Appdata-Sammelumzug
+
+`POST /api/v1/system/docker/appdata/batch` benötigt dieselben Rechte. `moves` enthält 1–32 Einzelvorschauen wie oben ohne Einzelbestätigung. Alle Ziele müssen denselben Elternordner bezeichnen. `setDefault` schaltet nach vollständigem Erfolg optional den Standard um. Antwort mit `estimate` (bytes, files, free) und `confirm` als Prüfsumme der Auswahl einschließlich des offenen Plans. Unveränderten Auftrag mit dieser Bestätigung senden. HTTP 202 liefert `id`. Konflikte vor der Ausführung ergeben HTTP 409, spätere Fehler stehen im Auftrag.
+
+`GET /api/v1/system/docker/appdata/batch` liefert die verbleibenden Einträge des letzten Sammelumzugs und `setDefault`. Ohne offene Einträge ist `moves` null. [Grenzen und Fortsetzung](adr/0033-appdata-sammelumzug.md).

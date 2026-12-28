@@ -37,3 +37,18 @@ func (s *Store) SetAppdata(ctx context.Context, a Appdata) error {
 	_, err := s.db.ExecContext(ctx, "INSERT INTO docker_appdata(id,share_id,subpath) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET share_id=excluded.share_id,subpath=excluded.subpath", a.ID, a.Path)
 	return err
 }
+
+// PendingAppMove stores only the remaining mount instructions, never a session.
+func (s *Store) PendingAppMove(ctx context.Context) (string, error) {
+	var plan string
+	err := s.db.QueryRowContext(ctx, "SELECT plan FROM docker_app_pending WHERE id=1").Scan(&plan)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return plan, err
+}
+
+func (s *Store) SavePendingAppMove(ctx context.Context, plan string) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO docker_app_pending(id,plan) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET plan=excluded.plan", plan)
+	return err
+}

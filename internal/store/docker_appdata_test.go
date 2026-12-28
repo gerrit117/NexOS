@@ -33,3 +33,15 @@ func TestAppdata(t *testing.T) {
 		}
 	}
 }
+
+func TestPendingAppMove(t *testing.T) {
+	s := openTest(t)
+	for _, want := range []string{"", "two", "one", ""} {
+		if err := s.SavePendingAppMove(t.Context(), want); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.PendingAppMove(t.Context()); err != nil || got != want {
+			t.Fatal(got, err)
+		}
+	}
+}

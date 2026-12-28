@@ -60,3 +60,7 @@ Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechs
 ### Migrationsplanung · 28. Dezember 2026
 
 [Speicher 1–6 und Live-Installation](adr/0032-migrationsassistent.md) eingeordnet. Struktur des Unraid-Bootsticks lesend geprüft. Noch kein Importadapter oder Creator installiert. Docker 5.3a bleibt auf der VM.
+
+### Docker 5.3b · 28. Dezember 2026
+
+[Sammelumzug](adr/0033-appdata-sammelumzug.md) als Prüfstand für `0.2.2~organize5.3b`. Lokal 47 Webtests, Svelte-Prüfung, beide Web-Builds, Chromium mit simulierter API auf Desktop und Mobil sowie Store-Tests bestanden. API für Linux kompiliert. Geteilte Ordner und aktive Abhängigkeiten werden blockiert. Wiederaufnahme zwischen Ordnern mit erneuter Bestätigung. VM weiterhin 5.3a. Vor 5.3c stehen die Linux- und Praxisabnahme mit isolierten Ressourcen und die Installation aus.

@@ -10,7 +10,9 @@
   type Share = { id: string; name: string; offline?: boolean };
   type Usage = { unknown: boolean; folders: { name: string; bytes: number; partial: boolean; users: string[] }[] };
   const endpoint = '/system/docker/appdata';
-  let moving=$state(''), job=$state(0);
+  type Pending = {moves:{name:string;target:string;running:boolean;container:string;destination:Location;source:Location}[]|null;setDefault:boolean};
+  let selected=$state<string[]>([]), moving=$state<string[]>([]), pending=$state<Pending>();
+  let resume=$state(false), job=$state(0);
   let saved = $state<Location>();
   let shares = $state<Share[]>([]);
   let id = $state(''), path = $state(''), error = $state(''), message = $state('');
@@ -28,9 +30,17 @@
     busy = true;
     error = message = '';
     usage = undefined;
+    selected = [];
+    pending = undefined;
     try {
       if (action === 'usage') {
+        const latest=await api<Location>('GET',endpoint);
+        if(latest.id!==saved?.id||latest.path!==saved.path){
+          saved=latest;id=latest.id;path=latest.path;
+          if(!id)return;
+        }
         usage = await api<Usage>('GET',endpoint+'?usage=1');
+        pending = await api<Pending>('GET',endpoint+'/batch');
       } else if (action === 'load') {
         shares = await api<Share[]>('GET','/system/docker/shares');
         saved = await api<Location>('GET',endpoint);
@@ -80,21 +90,31 @@
   {#if message}<p role="status">{message}</p>{/if}
   {#if error}<p role="alert" class="alert alert-warn">{error}</p>{/if}
   {#if usage}
+    {#if pending?.moves?.length}
+      <p>Offen · {pending.moves.map(m=>m.name).join(', ')}</p>
+      <button class="btn" onclick={()=>{resume=true;moving=pending?.moves?.map(m=>m.name)??[]}}>Fortsetzung prüfen</button>
+      <p class="muted">Ein neuer Umzug ersetzt die offene Liste.</p>
+    {/if}
+    {#if selected.length}
+      <button class="btn btn-primary" disabled={selected.length>32} onclick={()=>{resume=false;moving=selected}}>{selected.length} ausgewählt · Verschieben</button>
+      {#if selected.length>32}<p>Maximal 32 Ordner pro Umzug.</p>{/if}
+    {/if}
     <div class="row"><strong>Ordner</strong><strong>Dateigröße</strong><strong>Container</strong></div>
     {#each usage.folders as f}
       <div class="row">
-        <span>{f.name}</span>
+        <span>{#if !usage.unknown && f.users.length===1 && f.users[0]===f.name}<label><input type="checkbox" bind:group={selected} value={f.name}/> {f.name}</label>{:else}{f.name}{/if}</span>
         <span>{f.partial?'Unvollständig':size(f.bytes)}</span>
         <span>{usage.unknown?'Unbekannt':f.users.join(', ')||'Ohne Zuordnung'}</span>
         {#if !usage.unknown && f.users.length===1 && f.users[0]===f.name}
-          <button type="button" class="btn btn-small move" aria-label={'Appdata von '+f.name+' verschieben'} onclick={()=>moving=f.name}>Verschieben</button>
+          <button type="button" class="btn btn-small move" aria-label={'Appdata von '+f.name+' verschieben'} onclick={()=>{resume=false;moving=[f.name]}}>Verschieben</button>
         {/if}
       </div>
     {:else}<p>Keine Unterordner</p>{/each}
   {/if}
-  {#if moving && saved}
-    <DockerAppMove name={moving} source={{id:saved.id,path:[saved.path,moving].filter(Boolean).join('/')}} {shares} {onlogout}
-      close={()=>moving=''} submitted={n=>{job=n;moving='';usage=undefined}}/>
+  {#if moving.length && saved}
+    <DockerAppMove names={moving} source={saved} {shares} {onlogout}
+      pending={resume?pending:undefined}
+      close={()=>moving=[]} submitted={n=>{job=n;moving=[];usage=undefined}}/>
   {/if}
   {#if job}<p role="status"><a href="#/jobs">Appdata-Umzug · Auftrag #{job}</a></p>{/if}
 </section>

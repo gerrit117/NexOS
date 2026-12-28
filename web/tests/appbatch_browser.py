@@ -1,0 +1,83 @@
+"""Run from the repository after building both web bundles."""
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+import os
+
+item = dict(plugin='docker', title='Docker', label='Docker', element='nexos-plugin-docker', bundle='/plugins/docker/ui/index.js')
+apps = '/system/docker/appdata'
+names = ['photos','files']
+api = {
+    '/setup/status':{}, '/me':dict(id=1,username='Anna',isAdmin=True,permissions=['docker.read']),
+    '/navigation':dict(items=[dict(item,path='/docker')],settings=[item]),
+    '/notifications':[], '/notifications/summary':{}, '/jobs':[],
+    '/system/docker':dict(active=True,socket=True,autostart=True,running=1),
+    '/plugins/docker/status':dict(reachable=True,engineVersion='27.0.1'),
+    '/plugins/docker/containers':[], '/system/docker/updates':dict(enabled=False,notify=True,hour='04:00',interval=24),
+    '/system/docker/shares':[dict(id='42',name='Cache'),dict(id='43',name='SSD')],
+    '/system/docker/managed':[dict(name=n,id=n) for n in names],
+    apps:dict(id='42',path='Apps'), apps+'/batch':dict(moves=None,setDefault=False)
+}
+
+def respond(route):
+    url=urlparse(route.request.url)
+    path=url.path
+    if path.startswith('/api/v1/'):
+        key=path[7:]
+        if key==apps and url.query:
+            return route.fulfill(json=dict(unknown=False,folders=[dict(name=n,users=[n],bytes=128) for n in names]+[dict(name='shared',users=names,bytes=20)]))
+        if key=='/system/docker/managed' and url.query:
+            name=url.query.split('=')[1]
+            return route.fulfill(json=dict(running=name=='photos',plan=dict(mounts=[dict(type='share',source='42',subpath='Apps/'+name,target='/config',readOnly=False)])))
+        if key==apps+'/batch' and route.request.method=='POST':
+            data=route.request.post_data_json
+            writes.append(data)
+            if 'confirm' in data:
+                return route.fulfill(status=202,json=dict(id=19))
+            return route.fulfill(json=dict(estimate=dict(bytes=256,files=2,free=2**34),confirm='preview'))
+        return route.fulfill(json=api.get(key,{}))
+    if path==item['bundle']:
+        return route.fulfill(path='packaging'+path)
+    return route.fulfill(path='web/dist'+('/index.html' if path=='/' else path))
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+    for width,label in [(1380,'breit'),(390,'schmal')]:
+        api[apps+'/batch']=dict(moves=None,setDefault=False)
+        writes=[]
+        page=browser.new_page(viewport=dict(width=width,height=860))
+        page.set_default_timeout(4500)
+        page.route('**/*',respond)
+        page.goto('http://nexos.test/#/settings/docker')
+        panel=page.get_by_role('region',name='Appdata')
+        panel.get_by_text('Speicher prüfen',exact=True).click()
+        for name in names:
+            panel.get_by_role('checkbox',name=name).check()
+        assert panel.get_by_role('checkbox',name='shared').count()==0
+        panel.get_by_text('2 ausgewählt',exact=False).click()
+        dialog=page.get_by_role('dialog',name='Appdata verschieben')
+        dialog.locator('select').select_option('43')
+        dialog.get_by_role('checkbox').check()
+        dialog.get_by_text('Umzug prüfen',exact=True).click()
+        dialog.get_by_text('2 Dateien',exact=False).wait_for()
+        assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path='docs/screenshots/docker-ui/sammelumzug-'+label+'.png')
+        dialog.get_by_role('button',name='Verschieben',exact=True).click()
+        panel.get_by_text('Auftrag #19',exact=False).wait_for()
+        assert len(writes)==2 and writes[1]==dict(writes[0],confirm='preview')
+        assert writes[0]['setDefault'] and [m['name'] for m in writes[0]['moves']]==names
+        remaining=writes[0]['moves'][1:]
+        api[apps+'/batch']=dict(moves=remaining,setDefault=True)
+        panel.get_by_text('Speicher prüfen',exact=True).click()
+        panel.get_by_text('Fortsetzung prüfen').click()
+        dialog.get_by_text('Umzug prüfen',exact=True).click()
+        dialog.get_by_text('2 Dateien',exact=False).wait_for()
+        assert writes[-1]['moves']==remaining
+        dialog.get_by_text('Zurück').click()
+        dialog.get_by_text('Abbrechen').click()
+        remaining[0]['container']='stale'
+        panel.get_by_text('Speicher prüfen',exact=True).click()
+        panel.get_by_text('Fortsetzung prüfen').click()
+        dialog.get_by_text('wurde geändert',exact=False).wait_for()
+        page.close()
+        print(label,'OK')
+    browser.close()

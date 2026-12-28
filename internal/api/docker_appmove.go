@@ -69,33 +69,7 @@ func (s *Server) handleAppMove(w http.ResponseWriter, r *http.Request, u *rbac.S
 		if e != nil || sub == nil || !sub.IsAdmin || sub.UserID != u.UserID || !s.dockerReady(sub) || !sourceOK(ctx) {
 			return errors.New("Anmeldung, Berechtigung oder Speicherort geändert.")
 		}
-		report(1, "Appdata prüfen")
-		result := make(chan error, 1)
-		go func() {
-			mover := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2*time.Hour + 2*time.Minute}
-			result <- mover.Call(ctx, "docker.appmove", u.UserID, u.Username, q, nil)
-		}()
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		poll := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2 * time.Second}
-		for {
-			select {
-			case err = <-result:
-				if err == nil {
-					s.forgetUpdate(ctx, q.Container)
-					report(100, "Appdata verschoben")
-				}
-				return err
-			case <-ticker.C:
-				var step struct {
-					Percent int
-					Message string
-				}
-				if poll.Call(ctx, "docker.appprogress", u.UserID, u.Username, q.Container, &step) == nil && step.Percent > 0 {
-					report(step.Percent, step.Message)
-				}
-			}
-		}
+		return s.runAppMove(ctx, u, q, report)
 	})
 	if e != nil {
 		writeError(w, 503, "Auftrag nicht gestartet.")
@@ -103,4 +77,34 @@ func (s *Server) handleAppMove(w http.ResponseWriter, r *http.Request, u *rbac.S
 	}
 	s.audit(r, u, "docker.appmove", q.Container, "angefordert", q.Name)
 	writeJSON(w, 202, map[string]int64{"id": id})
+}
+
+func (s *Server) runAppMove(ctx context.Context, u *rbac.Subject, q pool.AppMove, report jobs.Report) (err error) {
+	report(1, "Appdata prüfen")
+	result := make(chan error, 1)
+	go func() {
+		mover := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2*time.Hour + 2*time.Minute}
+		result <- mover.Call(ctx, "docker.appmove", u.UserID, u.Username, q, nil)
+	}()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	poll := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2 * time.Second}
+	for {
+		select {
+		case err = <-result:
+			if err == nil {
+				s.forgetUpdate(ctx, q.Container)
+				report(100, "Appdata verschoben")
+			}
+			return err
+		case <-ticker.C:
+			var step struct {
+				Percent int
+				Message string
+			}
+			if poll.Call(ctx, "docker.appprogress", u.UserID, u.Username, q.Container, &step) == nil && step.Percent > 0 {
+				report(step.Percent, step.Message)
+			}
+		}
+	}
 }
