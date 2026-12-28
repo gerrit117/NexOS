@@ -9,7 +9,7 @@
   type Group = {bytes:number|null; reclaimable:number|null; items:Row[]};
   type Disk = {root:string; driver:string; images:Group; containers:Group; volumes:Group; cache:Group};
   type Usage = {unknown:boolean; folders:(Row & {partial:boolean})[]};
-  type Target = {guid:string; pools:{name:string;guid:string}[]};
+  type Target = {guid:string; active?:string; pools:{name:string;guid:string;auto:boolean}[]};
 
   let disk=$state<Disk>(), apps=$state<Group>(), target=$state<Target>();
   let loading=$state(false), saving=$state(false), pool=$state('');
@@ -131,7 +131,9 @@
     {#if appdata==='none'}<p class="muted">Kein Appdata-Standard gewählt.</p>{/if}
   {/if}
   {#if appError}<p class="alert alert-warn" role="alert">Appdata · {appError}</p>{/if}
-  {#if target}
+  {#if target?.active}
+    <p>Docker und containerd · <strong>{target.active}</strong></p>
+  {:else if target}
     <div class="destination">
       <label class="field">Zielpool für Docker
         <select class="input" disabled={saving||loading} bind:value={pool} onchange={()=>{plan=undefined;targetError=message=''}}>
@@ -152,7 +154,10 @@
         <h3>{plan.pool} · {size(plan.free)} frei</h3>
         <div class="destination"><span>/var/lib/docker</span><strong>{size(plan.sizes.docker)}</strong></div>
         <div class="destination"><span>/var/lib/containerd</span><strong>{size(plan.sizes.containerd)}</strong></div>
-        <p>Docker und containerd halten für den Umzug an. {plan.running} von {plan.containers} Containern laufen und werden neu gestartet.</p>
+        <p>Docker und containerd werden für den Umzug angehalten. Laufende Container werden neu gestartet ({plan.running} von {plan.containers}).</p>
+        {#if !target.pools.find(p=>p.guid===plan?.guid)?.auto}
+          <p class="alert alert-warn">Nach einem Neustart zuerst den Pool einbinden, dann Docker starten.</p>
+        {/if}
         <p>Auf {plan.pool} entstehen zwei Datasets. Die bisherigen Daten belegen weiterhin Platz auf dem Systemlaufwerk.</p>
         <div class="destination">
           <button class="btn" disabled={saving} onclick={()=>plan=undefined}>Abbrechen</button>

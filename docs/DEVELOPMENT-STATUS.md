@@ -76,3 +76,5 @@ Auf nexos-dev am 28.12. lesend geprüft. Docker meldet overlayfs mit containerd-
 ### Docker 5.3c · Umsetzung
 
 [Docker-Systemspeicher](adr/0034-docker-systemspeicher.md) als Prüfstand für `0.2.2~organize5.3c`. Vorschau, Dienstwechsel, ZFS-Datasets, Prüfsummen, Mount-Abhängigkeiten und Rückkehr implementiert. Sechs lokale Python-Tests, Linux-Vet der betroffenen Go-Pakete, Svelte-Prüfung, 47 Webtests und Chromium mit simulierter API auf Desktop und Mobil bestanden. Echter Dienstwechsel und Installation noch offen. VM weiterhin 5.3b.
+
+Die nur lesende Vorschau des Helfers auf nexos-dev hat beide Pfade sowie zwei laufende von drei Containern erkannt. Die Oberfläche zeigt den aktiven Pool bei zwei passenden Mounts und weist bei fehlender automatischer Einbindung auf den manuellen Start hin. Kein Dienststopp bei der Vorschau.

@@ -181,10 +181,11 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 }
 
 type Overview struct {
-	Unknown bool           `json:"unknown"`
-	Startup []Startup      `json:"startup"`
-	Drives  []Drive        `json:"drives"`
-	Pools   []Registration `json:"pools"`
+	EnginePool string         `json:"enginePool,omitempty"`
+	Unknown    bool           `json:"unknown"`
+	Startup    []Startup      `json:"startup"`
+	Drives     []Drive        `json:"drives"`
+	Pools      []Registration `json:"pools"`
 }
 
 func Options(ctx context.Context) (Overview, error) {
@@ -211,6 +212,9 @@ func Options(ctx context.Context) (Overview, error) {
 	sm, smErr := smbConnections(ctx)
 	budget := 10000
 	for _, r := range o.Pools {
+		if mounted(r.Name+"/nexos-engine-docker", "/var/lib/docker") && mounted(r.Name+"/nexos-engine-containerd", "/var/lib/containerd") {
+			o.EnginePool = r.Name
+		}
 		s, err := plan(ctx, r, inv, pools)
 		if err != nil {
 			s.State = "blocked"

@@ -12,13 +12,14 @@ import (
 type dockerTarget struct {
 	GUID string `json:"guid"`
 	Name string `json:"name"`
+	Auto bool   `json:"auto"`
 }
 
 func dockerTargets(options pool.Overview) []dockerTarget {
 	targets := []dockerTarget{}
 	for _, p := range options.Startup {
 		if p.State == "ready" && !p.Maintenance && p.GUID != "" && p.Problem == "" {
-			targets = append(targets, dockerTarget{GUID: p.GUID, Name: p.Name})
+			targets = append(targets, dockerTarget{GUID: p.GUID, Name: p.Name, Auto: p.Auto})
 		}
 	}
 	return targets
@@ -78,5 +79,5 @@ func (s *Server) handleDockerTarget(w http.ResponseWriter, r *http.Request, u *r
 		writeError(w, 500, "Ziel nicht lesbar.")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"guid": guid, "pools": targets})
+	writeJSON(w, 200, map[string]any{"guid": guid, "pools": targets, "active": opt.EnginePool})
 }

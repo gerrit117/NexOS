@@ -51,7 +51,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(4500)
         page.route('**/*',respond)
         page.goto('http://nexos.test/#/settings/docker')
-        api['/system/docker/target']=dict(guid='42',pools=[dict(guid='42',name='Cache')])
+        api['/system/docker/target']=dict(guid='42',pools=[dict(guid='42',name='Cache',auto=False)])
         api['/plugins/docker/disk']=dict(root='/var/lib/docker',driver='overlayfs',
             **{k:dict(bytes=1024,items=[]) for k in ['images','containers','cache','volumes']})
         api['/system/docker/engine']=dict(guid='42',pool='Cache',running=2,containers=3,free=2**34,
