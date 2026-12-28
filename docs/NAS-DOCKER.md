@@ -88,6 +88,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 
 ### Erweiterungen
+- [ ] Direkt nach Docker 5.4 und vor Phase 5a das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) auf `main` umsetzen. [PR #42](https://github.com/gerrit117/NexOS/pull/42) bleibt als historische Vorlage verlinkt.
 - [ ] Compose und Stacks als eigenen Arbeitsschritt entwickeln. Community-Katalog ausbauen, freie Installation über Docker Hub erhalten.
 - [ ] Mehrere Netzwerke je Container, feste IP-Adressen, VLAN, macvlan und ipvlan.
 - [ ] [WireGuard in Phase 5d](ROADMAP.md#wireguard-und-ddns) · Dienste für einzelne Geräte freigeben und Docker-Netze gezielt über einen Tunnel mit Ausfallsperre leiten.

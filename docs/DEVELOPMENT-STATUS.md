@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Version `0.2.2~organize5.3a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Version `0.2.2~organize5.3a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -35,9 +35,13 @@ Stand 27. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3a, Versi
 - Isolierte Nginx-Container ohne Netzwerk auf temporärem ZFS-Pool geprüft. Umzüge im selben Dataset und zwischen zwei Datasets bestanden. Laufender Container las die Kopie, gestoppter Container blieb gestoppt. Bei simuliertem Fehler der Startprüfung wurde das Original wieder gestartet. Zweiter Container an der Quelle sperrte die Vorschau. Testdaten und Testcontainer entfernt.
 - Datenbank und Einstellungen gesichert, alle vier Pakete auf nexos-dev installiert. Dienste, HTTPS und Datenbank geprüft. Unangemeldeter POST ergab 401. Bestehende Container und Aufträge unverändert. Kein angemeldeter Durchlauf gegen die installierte WebUI und kein Umzug bestehender Nutzdaten.
 
+### Erweiterungszentrum · 28. Dezember 2026
+
+[PR #42](https://github.com/gerrit117/NexOS/pull/42#issuecomment-8142891769) ohne Merge geschlossen. Nach Prüfung des vollständigen Git-Archivs wurde `feat/plugin-core-ui` lokal und auf GitHub entfernt. Die drei Entwurfscommits bis `38507db` bleiben im Archiv und über den PR nachvollziehbar. Nur die Planung wurde geändert. Keine neue Installation.
+
 ## Weiterarbeit
 
-Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechsel des Standards. Danach folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechsel des Standards. Danach folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 

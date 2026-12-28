@@ -1,6 +1,6 @@
 # NexOS – Roadmap
 
-**Stand:** 27. Dezember 2026
+**Stand:** 28. Dezember 2026
 Ergänzt `MASTERPLAN.md` (§15) um die konkrete Reihenfolge, die Begründung und die aktuelle Testumgebung.
 
 ---
@@ -29,6 +29,15 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 2. Docker in Phase 5 vervollständigen. Organisation, Steuerung, NAS-Integration und erweiterte Funktionen einschließlich Compose abarbeiten.
 3. Weitere NAS- und Serverfunktionen gemäß Phasenplan ausbauen. Querschnittsthemen wie Sicherung und Hardwareüberwachung vertiefen.
 4. Phase 9 mit offlinefähiger Live-ISO, Webinstallation, lokaler Bedienung, Wiederherstellung und Hardwaretest vor der ersten Beta abschließen.
+
+### Erweiterungszentrum
+
+**Verbindlich nach Docker 5.4 und vor Phase 5a.** Die allgemeine Seite „Erweiterungen“ entsteht auf dem aktuellen `main`. [PR #42](https://github.com/gerrit117/NexOS/pull/42) wurde am 28. Dezember 2026 ohne Merge geschlossen. Seine [Verwaltungsseite](https://github.com/gerrit117/NexOS/blob/38507db6cc1762558391757ae2c6d4a25eb7e14f/web/src/pages/Plugins.svelte) dient als historische Vorlage für Karten, Tabellen und Bestätigungsdialoge.
+
+- Installierte und verfügbare Erweiterungen, Updates, Versionen, Kompatibilität, Abhängigkeiten und angeforderte Rechte anzeigen. Fest integrierte Komponenten und optionale Pakete unterscheiden.
+- Aktivieren, Deaktivieren und erneutes Einlesen mit den aktuellen Endpunkten aus [der API](API.md) umsetzen. Dienststatus, Fehlerdiagnose und Protokolle einbinden. Paketaktionen nur anbieten, wenn der jeweilige Dienst sie unterstützt.
+- Den bestehenden PluginHost und die serverseitige Navigation einschließlich Einstellungen beibehalten. Listen aus dem Feld `plugins` lesen, `POST /api/v1/plugins/scan` verwenden und die Navigation nach Änderungen aktualisieren.
+- Zur Abnahme Desktop und Mobil sowie getrennte Lese- und Verwaltungsrechte prüfen. Ein Benutzer mit Docker-Rechten braucht für die Docker-Navigation keine allgemeine Erweiterungsverwaltung. Docker bleibt bei Deaktivierung sichtbar und verschwindet nach Deinstallation.
 
 ## Vorgemerkte Erweiterungen · 21. Dezember 2026
 
@@ -119,6 +128,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **3a** | **Plugin-/Erweiterungssystem** (`nexos-plugin-<name>`, ADR 0006): Manifest, Installation per apt, Rechte, Oberfläche-Einhängepunkte | Testplugin per apt installierbar, erscheint in der UI, lässt sich ohne Systemupdate aktualisieren und entfernen |
 | **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
+| **Nach Docker 5.4** | [Erweiterungszentrum](#erweiterungszentrum) | Rechte, Statuswechsel, Navigation und Docker-Sichtbarkeit geprüft |
 | **5a** | [Zentrale Datenbankverwaltung](../MASTERPLAN.md#18-zentrale-datenbankverwaltung) für PostgreSQL und MariaDB mit App-Zuordnung, Rollen und geplanten Sicherungen | DB + Rolle anlegen, Export und echte Wiederherstellung |
 | **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | **KVM/QEMU (virtuelle Maschinen)**, fester Bestandteil von NexOS. Form (Plugin oder Kern) und Verwaltungsebene (libvirt oder QEMU direkt) offen, siehe Abschnitt „Phase 5c“ | VM aus der NexOS-UI erstellen und starten |
