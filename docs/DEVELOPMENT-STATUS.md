@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4a, Version `0.2.2~organize5.4a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4a sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4b, Version `0.2.2~organize5.4b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4b sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4a, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt die Wiederherstellung von Appdata (Docker 5.4b), dann Zeitpläne und Aufbewahrung (5.4c) sowie die Migrationsprobe (5.4d). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgen Zeitpläne und Aufbewahrung (5.4c) sowie die Migrationsprobe (5.4d). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -92,3 +92,11 @@ Vier Pakete in Version `0.2.2~organize5.3c` nach Datenbank- und Konfigurationssi
 Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds, Desktop und Mobil mit simulierter API bestanden. Auf nexos-dev den Broker-Aufruf mit zwei isolierten Nginx-Containern, temporärem ZFS-Dataset und eigenem Restic-Archiv geprüft, auch mit den eingeschränkten Dienstrechten. Ein laufender und ein gestoppter Container, neues und bestehendes Archiv, falsches Passwort vor Containerstopp abgewiesen. Beide Snapshots mit Restic vollständig gelesen und probeweise extrahiert. Inhalte, Modus 0640 und Manifest geprüft. Kein produktiver Sicherungsauftrag. Testressourcen entfernt.
 
 Datenbank und Konfiguration vor Installation gesichert. Vier Pakete `0.2.2~organize5.4a` installiert, Prüfsummen auf VM und Mac bestätigt. HTTPS 200 und neuer Endpunkt anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert, keine fehlgeschlagenen Dienste. Nächster Schritt 5.4b.
+
+### Docker 5.4b · Selektive Wiederherstellung
+
+[Appdata wiederherstellen](adr/0036-appdata-wiederherstellen.md) als separate Kopie oder am ursprünglichen Ort mit Rückkehr bei Startfehler. Bereits abgeschlossene Ordner bleiben bei späteren Fehlern geändert. Die Wiederherstellung legt gelöschte Container nicht neu an.
+
+Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds und Chromium mit simulierter API auf breiter und schmaler Ansicht bestanden. Auf nexos-dev den Speicherhelfer direkt mit Restic, zwei ZFS-Datasets und isolierten Containern unter eingeschränkten Dienstrechten getestet. Einzelwahl, Zielkonflikt, simulierter Startfehler mit Rückkehr, Erhalt des bisherigen Ordners und der Betriebszustände sowie Dateiwiederherstellung ohne Container geprüft. Kein vollständiger Wiederherstellungsauftrag über die installierte WebUI.
+
+Nach Datenbank- und Konfigurationssicherung vier Pakete in Version `0.2.2~organize5.4b` installiert. Prüfsummen auf VM und Mac bestätigt. HTTPS 200, neuer Endpunkt anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert, keine fehlgeschlagenen Dienste. Testressourcen und temporären Build-Ordner entfernt. Als Nächstes folgen Zeitpläne und Aufbewahrung (5.4c).

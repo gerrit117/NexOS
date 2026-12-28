@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, ApiError } from './api';
+  import DockerAppRestore from './DockerAppRestore.svelte';
   import DockerAppBackup from './DockerAppBackup.svelte';
   import DockerAppMove from './DockerAppMove.svelte';
   import DockerStorage from './DockerStorage.svelte';
@@ -13,6 +14,7 @@
   const endpoint = '/system/docker/appdata';
   type Pending = {moves:{name:string;target:string;running:boolean;container:string;destination:Location;source:Location}[]|null;setDefault:boolean};
   let selected=$state<string[]>([]), moving=$state<string[]>([]), pending=$state<Pending>();
+  let restoring=$state(false),restoreJob=$state(0);
   let backing=$state(false),backupJob=$state(0);
   let resume=$state(false), job=$state(0);
   let saved = $state<Location>();
@@ -78,7 +80,13 @@
       {#if id}<button class="btn" disabled={busy||!current||current.offline} onclick={()=>picking=true}>Durchsuchen</button>{/if}
       {#if dirty}<button class="btn btn-primary" disabled={busy} onclick={()=>run('save')}>Standard speichern</button>
       {:else if id}<button class="btn" disabled={busy} onclick={()=>run('usage')}>{busy?'Berechne …':'Speicher prüfen'}</button>{/if}
+      <button class="btn" disabled={busy} onclick={()=>restoring=true}>Wiederherstellen</button>
     </div>
+    {#if restoring}
+      <DockerAppRestore {shares} {onlogout} close={()=>restoring=false}
+        submitted={n=>{restoreJob=n;restoring=false;usage=undefined;selected=[]}}/>
+    {/if}
+    {#if restoreJob}<p role="status"><a href="#/jobs">Appdata-Wiederherstellung · Auftrag #{restoreJob}</a></p>{/if}
     {#if id && current}<p class="mono">{current.name}/{path?path+'/':''}‹Containername›</p>{/if}
     {#if picking && current}
       <DockerSharePicker {id} title={current.name} initial={path} {onlogout} close={()=>picking=false}

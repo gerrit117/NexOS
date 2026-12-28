@@ -36,6 +36,23 @@ def respond(route):
                 dict(name='intern',hasArchive=False,marked=False,free=100),
                 dict(name='Backup',hasArchive=False,marked=True,free=2**34),
                 dict(name='Archiv',hasArchive=True,marked=True,free=2**34)])))
+        if key==apps+'/restore':
+            data=route.request.post_data_json
+            action=data['action']
+            assert data['target']=='Archiv' and len(data['password'])>=12
+            if action=='list':
+                return route.fulfill(json=[dict(time='2026-12-28T07:30:00Z',id='a'*64)])
+            assert data['snapshot']=='a'*64
+            if action=='inspect':
+                return route.fulfill(json=dict(source=api[apps],apps=[dict(name=n,image='library/nginx:alpine',bytes=8192,variables=2,mounts=1) for n in names]))
+            assert data['names']==['photos']
+            if action=='preview':
+                if not data['replace']:
+                    return route.fulfill(status=409,json=dict(error='Ziel existiert bereits.'))
+                assert data['destination']==api[apps]
+                return route.fulfill(json=dict(bytes=8192,free=2**34,existing=['photos'],attached=['photos'],running=['photos'],confirm='b'*64))
+            assert action=='restore' and data['confirm']=='b'*64
+            return route.fulfill(status=202,json=dict(id=22))
         if key==apps+'/backup':
             data=route.request.post_data_json
             assert data['names']==names and data['source']==api[apps]
@@ -83,6 +100,24 @@ with sync_playwright() as pw:
         preview.get_by_text('Speicher verschieben').click()
         storage.get_by_text('Auftrag #20',exact=False).wait_for()
         panel=page.get_by_role('region',name='Appdata')
+        panel.get_by_text('Wiederherstellen',exact=True).click()
+        restore=page.get_by_role('dialog',name='Appdata wiederherstellen')
+        restore.locator('select').select_option('Archiv')
+        restore.get_by_label('Archivpasswort').fill(os.urandom(16).hex())
+        restore.get_by_text('Archiv öffnen').click()
+        restore.get_by_label('Sicherungsstand').select_option('a'*64)
+        restore.get_by_text('Inhalt anzeigen').click()
+        restore.get_by_role('checkbox',name='photos').check()
+        restore.get_by_role('combobox',name='Freigabe',exact=True).select_option('43')
+        restore.get_by_text('Ziel prüfen').click()
+        restore.get_by_text('Ziel existiert bereits.').wait_for()
+        restore.locator('select').first.select_option('original')
+        restore.get_by_text('Ziel prüfen').click()
+        restore.get_by_text('Vorhandener Ordner',exact=False).wait_for()
+        assert restore.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        page.screenshot(path='docs/screenshots/docker-ui/restore-'+label+'.png')
+        restore.get_by_text('Wiederherstellen',exact=True).click()
+        panel.get_by_text('Auftrag #22',exact=False).wait_for()
         panel.get_by_text('Speicher prüfen',exact=True).click()
         for name in names:
             panel.get_by_role('checkbox',name=name).check()

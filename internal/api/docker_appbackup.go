@@ -47,15 +47,57 @@ func (s *Server) handleAppBackup(w http.ResponseWriter, r *http.Request, u *rbac
 		writeJSON(w, 200, result)
 		return
 	}
+	s.submitArchive(w, r, u, appBackupJob, "docker.appbackup", q.Target, q, valid)
+}
+
+const appRestoreJob = "Appdata wiederherstellen"
+
+func (s *Server) handleAppRestore(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	if !u.IsAdmin || !s.dockerReady(u) || r.TLS == nil || s.cfg.Broker == nil || s.cfg.Jobs == nil || s.cfg.Backup == nil {
+		writeError(w, 403, "Wiederherstellung nicht verfügbar.")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	var q pool.AppRestore
+	if !readJSON(w, r, &q) {
+		return
+	}
+	if !backup.ValidArchivePassword(q.Password) || q.Target == "" {
+		writeError(w, 400, "Archiv und Passwort prüfen.")
+		return
+	}
+	switch q.Action {
+	case "list", "inspect", "preview":
+		client := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 30 * time.Minute}
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(31 * time.Minute))
+		var result any
+		if err := client.Call(r.Context(), "docker.apprestore", u.UserID, u.Username, q, &result); err != nil {
+			writeError(w, 409, err.Error())
+			return
+		}
+		writeJSON(w, 200, result)
+	case "restore":
+		if len(q.Confirm) != 64 || len(q.Names) == 0 {
+			writeError(w, 400, "Auswahl zuerst prüfen.")
+			return
+		}
+		s.submitArchive(w, r, u, appRestoreJob, "docker.apprestore", q.Target, q, func(context.Context) bool { return s.cfg.Backup.Options().Available })
+	default:
+		writeError(w, 400, "Unbekannte Aktion.")
+	}
+}
+
+func (s *Server) submitArchive(w http.ResponseWriter, r *http.Request, u *rbac.Subject, kind, action, target string, q any, valid func(context.Context) bool) {
+	client := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 4*time.Hour + 2*time.Minute}
 	r = r.Clone(context.Background())
 	r.Body = http.NoBody
-	id, err := s.cfg.Jobs.SubmitFunc(r.Context(), appBackupJob, u.UserID, func(ctx context.Context, report jobs.Report) (err error) {
+	id, err := s.cfg.Jobs.SubmitFunc(r.Context(), kind, u.UserID, func(ctx context.Context, report jobs.Report) (err error) {
 		defer func() {
 			result := "ok"
 			if err != nil {
 				result = "fehler"
 			}
-			s.audit(r, u, "docker.appbackup", q.Target, result, "")
+			s.audit(r, u, action, target, result, "")
 		}()
 		if !s.dockerMu.TryLock() {
 			return errors.New("Andere Docker-Aktion läuft.")
@@ -66,9 +108,9 @@ func (s *Server) handleAppBackup(w http.ResponseWriter, r *http.Request, u *rbac
 			return errors.New("Berechtigung oder Speicherort geändert.")
 		}
 		report(1, "Archiv und Container prüfen")
-		client.Timeout = 4*time.Hour + 2*time.Minute
+		var response any
 		result := make(chan error, 1)
-		go func() { result <- client.Call(ctx, "docker.appbackup", u.UserID, u.Username, q, nil) }()
+		go func() { result <- client.Call(ctx, action, u.UserID, u.Username, q, &response) }()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		poll := brokerclient.Client{Socket: pool.ManageSocket, Timeout: 2 * time.Second}
@@ -76,7 +118,16 @@ func (s *Server) handleAppBackup(w http.ResponseWriter, r *http.Request, u *rbac
 			select {
 			case err = <-result:
 				if err == nil {
-					report(100, "Appdata gesichert und geprüft")
+					msg := "Appdata gesichert und geprüft"
+					if kind == appRestoreJob {
+						msg = "Appdata wiederhergestellt"
+						if out, ok := response.(map[string]any); ok {
+							if v, ok := out["message"].(string); ok {
+								msg = v
+							}
+						}
+					}
+					report(100, msg)
 				}
 				return err
 			case <-ticker.C:
@@ -85,6 +136,12 @@ func (s *Server) handleAppBackup(w http.ResponseWriter, r *http.Request, u *rbac
 					msg := "Appdata sichern"
 					if p >= 90 {
 						msg = "Sicherung lesen und Prüfsumme vergleichen"
+					}
+					if kind == appRestoreJob {
+						msg = "Appdata entpacken und prüfen"
+						if p >= 90 {
+							msg = "Ordner und Container prüfen"
+						}
 					}
 					report(p, msg)
 				}
@@ -95,6 +152,6 @@ func (s *Server) handleAppBackup(w http.ResponseWriter, r *http.Request, u *rbac
 		writeError(w, 503, "Auftrag nicht gestartet.")
 		return
 	}
-	s.audit(r, u, "docker.appbackup", q.Target, "angefordert", "")
+	s.audit(r, u, action, target, "angefordert", "")
 	writeJSON(w, 202, map[string]int64{"id": id})
 }

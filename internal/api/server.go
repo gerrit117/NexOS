@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/system/docker/target", s.admin(s.handleDockerTarget))
 	mux.Handle("POST /api/v1/system/docker/engine", s.admin(s.handleEngineMove))
 	mux.Handle("POST /api/v1/system/docker/target", s.admin(s.handleDockerTarget))
+	mux.Handle("POST /api/v1/system/docker/appdata/restore", s.admin(s.handleAppRestore))
 	mux.Handle("POST /api/v1/system/docker/appdata/backup", s.admin(s.handleAppBackup))
 	mux.Handle("GET /api/v1/system/docker/appdata/batch", s.admin(s.handleAppBatch))
 	mux.Handle("POST /api/v1/system/docker/appdata/batch", s.admin(s.handleAppBatch))

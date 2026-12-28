@@ -469,3 +469,16 @@ Die Vorschau liefert `bytes`, `files` und `free`. Mit zusätzlichem `"confirm":"
 ```
 
 Antwort mit `bytes`, `free`, `running` und `confirm`. Zur Ausführung denselben Antrag um die erhaltene Bestätigung und das Archivpasswort im Feld `password` ergänzen. `initialize` nur für neue Archive auf markierten Zielen setzen. HTTP 202 liefert die Auftrags-ID in `id`. [Format und Einschränkungen](adr/0035-appdata-sichern.md).
+
+## Docker-Appdata wiederherstellen
+
+`POST /api/v1/system/docker/appdata/restore` benötigt HTTPS, Adminrechte, das Docker-Plugin und Restic. Bei jedem Aufruf `target` und das Archivpasswort in `password` mitsenden.
+
+| `action` | Zusätzliche Felder | Ergebnis |
+| --- | --- | --- |
+| `list` | – | Fertige Appdata-Sicherungen mit `id` und `time` |
+| `inspect` | `snapshot` (vollständige ID) | `source` und `apps` |
+| `preview` | `snapshot`, `names` (1–32), `destination` mit `id` und `path`, `replace` | `bytes`, `free`, `existing`, `running`, `attached`, `confirm` |
+| `restore` | Felder der Vorschau und deren `confirm` | HTTP 202 mit Auftrags-ID in `id` |
+
+`replace: true` nur am ursprünglichen Ort verwenden. [Konflikte und Rückkehr](adr/0036-appdata-wiederherstellen.md).
