@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3b, Version `0.2.2~organize5.3b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3b sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3c, Version `0.2.2~organize5.3c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.3c sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.3b, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgen Docker-Datenverzeichnis einschließlich Prüfung separater containerd-Speicherorte (5.3c) und Sicherungen (5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgen Appdata-Sicherungen und Wiederherstellung (Docker 5.4). Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -75,6 +75,12 @@ Auf nexos-dev am 28.12. lesend geprüft. Docker meldet overlayfs mit containerd-
 
 ### Docker 5.3c · Umsetzung
 
-[Docker-Systemspeicher](adr/0034-docker-systemspeicher.md) als Prüfstand für `0.2.2~organize5.3c`. Vorschau, Dienstwechsel, ZFS-Datasets, Prüfsummen, Mount-Abhängigkeiten und Rückkehr implementiert. Sechs lokale Python-Tests, Linux-Vet der betroffenen Go-Pakete, Svelte-Prüfung, 47 Webtests und Chromium mit simulierter API auf Desktop und Mobil bestanden. Echter Dienstwechsel und Installation noch offen. VM weiterhin 5.3b.
+[Docker-Systemspeicher](adr/0034-docker-systemspeicher.md) als Prüfstand für `0.2.2~organize5.3c`. Vorschau, Dienstwechsel, ZFS-Datasets, Prüfsummen, Mount-Abhängigkeiten und Rückkehr implementiert. Sechs lokale Python-Tests, Linux-Vet der betroffenen Go-Pakete, Svelte-Prüfung, 47 Webtests und Chromium mit simulierter API auf Desktop und Mobil bestanden. [CI für e13cda2](https://github.com/gerrit117/NexOS/actions/runs/52271724631) bestanden.
 
 Die nur lesende Vorschau des Helfers auf nexos-dev hat beide Pfade sowie zwei laufende von drei Containern erkannt. Die Oberfläche zeigt den aktiven Pool bei zwei passenden Mounts und weist bei fehlender automatischer Einbindung auf den manuellen Start hin. Kein Dienststopp bei der Vorschau.
+
+### Docker 5.3c · Praxisabnahme und Installation
+
+28.12.2026 · Wechsel mit dem realen Helfer unter temporärem systemd-Dienst, ohne den Webauftrag auszulösen. Docker CE 29.10.2 und containerd 2.4.3 auf nexos-dev mit temporärem 3-GiB-Dateipool. Erster Versuch wegen vier abweichender Setgid-Bits vor der Umschaltung abgebrochen, bisherige Dienste wiederhergestellt. Mit CAP_FSETID im Speicherbroker bestanden Kopie, Prüfsummen, beide ZFS-Mounts, Prüfung auf falsche Dataset-GUID und anschließende Rückkehr zu ext4. Container-IDs, Betriebszustände, Startregeln, Neustartzähler, Images, Netzwerk- und Volumennamen abgeglichen. Keine benannten Volumes im Testbestand. Zwei laufende Container kurz unterbrochen. Der Timer für Containerabhängigkeiten fiel während des direkten Helfertests einmal aus und lief danach wieder erfolgreich. Kein VM-Neustart, keine Bootabnahme.
+
+Vier Pakete in Version `0.2.2~organize5.3c` nach Datenbank- und Konfigurationssicherung installiert. SHA-256 auf VM und Mac geprüft. HTTPS 200, neuer Endpunkt anonym 401. Installierter Helfer und Dienstrecht geprüft, keine fehlgeschlagenen Dienste. Installation ohne weitere Containerneustarts. Testpool, zusätzliche Units und temporäre Dateien entfernt. Docker und containerd verwenden wieder die ursprünglichen Systemverzeichnisse. Auf der VM ist kein dauerhafter Zielpool vorgemerkt.

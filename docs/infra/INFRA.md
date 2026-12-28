@@ -229,3 +229,7 @@ Dateisystem des Brokers. Ab dockerui6 nutzt der Broker für die beiden nativen
 Units direkt die systemd-Methoden `EnableUnitFiles` bzw. `DisableUnitFiles` und
 `Reload` über `/usr/bin/busctl`. Der Schreibschutz bleibt aktiv. Die Anwendung
 ändert keine SysV-Startskripte. Die Steuerung setzt beide nativen Units voraus.
+
+### Setgid beim Docker-Umzug · 28.12.2026
+
+Beim Kopieren von containerd mit rsync und eingeschränkten systemd-Rechten konnte die Kopie ohne Fehlermeldung Setgid-Bits verlieren. Der zweite Durchgang mit Prüfsummen und Metadatenvergleich hat das erkannt. CAP_FSETID im Speicherbroker erhalten und beim Praxistest die CapabilityBoundingSet der Unit übernehmen. Während eines direkten Helfertests ohne Broker-Sperre kann nexos-resume kurzzeitig auf das abgeschaltete Docker treffen. Den folgenden Timerlauf kontrollieren.
