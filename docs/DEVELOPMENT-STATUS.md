@@ -56,3 +56,7 @@ Docker 5.3b bündelt mehrere Appdata-Ordner mit Abhängigkeitsprüfung und Wechs
 27.12.2026 · Chat 00 · [ADR 0028](adr/0028-nexmedia-identitaet.md) hält getrennte Projekte und gemeinsame Identität als erweiterbares Ziel fest. Einstiegsregeln aktualisiert und Verweise geprüft. Nur Dokumentation, keine Programmtests oder Installation. Docker 5 bleibt als Nächstes vorgesehen.
 
 26.12.2026 · Chat 00 · [NexMedia-Bestandsaufnahme und Integrationsplan](integration/OVERVIEW.md) lokal angelegt. Paketstand und MediaManager-Image lesend bestätigt. Keine gemeinsame Laufzeitprüfung, Veröffentlichung oder Installation. Zum damaligen Stand folgte Docker 5. Vor dem Auftragsmodell in MediaManager Phase 2 die Zuordnung von Anfragen, Aufträgen und Medien abstimmen.
+
+### Migrationsplanung · 28. Dezember 2026
+
+[Speicher 1–6 und Live-Installation](adr/0032-migrationsassistent.md) eingeordnet. Struktur des Unraid-Bootsticks lesend geprüft. Noch kein Importadapter oder Creator installiert. Docker 5.3a bleibt auf der VM.

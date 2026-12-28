@@ -129,6 +129,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **4** | NAS-Grundausbau gemäß Arbeitsplan, ZFS, Datasets, Snapshots, SMART und Replikation | Pool auf Testdisk, Rollback und Replikation nachgewiesen |
 | **5** | Docker/Compose + App-Store | Container mit Portprüfung, Pfadzuordnung, Backup und Rollback |
 | **Nach Docker 5.4** | [Erweiterungszentrum](#erweiterungszentrum) | Rechte, Statuswechsel, Navigation und Docker-Sichtbarkeit geprüft |
+| **Nach dem Erweiterungszentrum** | [Speicher 1–6](adr/0032-migrationsassistent.md) · Rollen, Erkennung, Unraid-Import, Sicherung, Regeln und Reserven | Unterbrochene Migration einer belegten NVMe sicher fortsetzen |
 | **5a** | [Zentrale Datenbankverwaltung](../MASTERPLAN.md#18-zentrale-datenbankverwaltung) für PostgreSQL und MariaDB mit App-Zuordnung, Rollen und geplanten Sicherungen | DB + Rolle anlegen, Export und echte Wiederherstellung |
 | **5b** | [Integrierter Reverse-Proxy und Zertifikate](adr/0007-integrierter-reverse-proxy.md) | Interne Route zur Testapp, DNS-01, Verlängerung und Rückkehr zur letzten gültigen Konfiguration geprüft |
 | **5c** | **KVM/QEMU (virtuelle Maschinen)**, fester Bestandteil von NexOS. Form (Plugin oder Kern) und Verwaltungsebene (libvirt oder QEMU direkt) offen, siehe Abschnitt „Phase 5c“ | VM aus der NexOS-UI erstellen und starten |
@@ -136,7 +137,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
 | **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
-| **9** | Installer/ISO, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
+| **9** | [USB Creator und Webinstaller ohne Monitor](adr/0032-migrationsassistent.md), optionaler verschlüsselter Migrationsbereich, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
 | **10** | Erste stabile Version | Abnahmekriterien bestanden, Patchprozess dokumentiert |
 
 ---
@@ -146,7 +147,7 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 ```text
 VM ──> Core/API ──> UI ──┬─> TR-064 (2b)
                          ├─> Pakete/Backup (3)
-                         ├─> ZFS (4) ──> Docker (5) ──> DB (5a) / Proxy (5b) / VM (5c) / WG+DDNS (5d)
+                         ├─> ZFS (4) ──> Docker (5) ──> Erweiterungszentrum ──> Speicher 1–6 ──> DB (5a) / Proxy (5b) / VM (5c) / WG+DDNS (5d)
                          └─> NexAI (6) ──> NexMedia (7) ──> Mobile (8)
 ```
 

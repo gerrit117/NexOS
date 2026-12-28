@@ -1,0 +1,35 @@
+# 0032 · Migration, Speicherregeln und Live-Installation
+
+Beschlossen am 28.12.2026. Zielbild und Abnahmekriterien, noch keine Installer-Freigabe. Ergänzt [Speicherimport](0004-speicher-import-und-migration.md) und [NexMedia](0028-nexmedia-identitaet.md).
+
+## Ein Assistent für Live-System und laufenden Server
+
+Jede Übernahme ist optional und später unter Speicher wieder aufrufbar. Die Installation darf keine noch benötigte Quelle überschreiben. Dieselbe API liefert Vorschau, Konflikte, erforderliche Freigaben, Fortschritt und Wiederaufnahme für beide Oberflächen.
+
+1. Alle sichtbaren Geräte lesend erfassen, Bootmedien schützen. Partitionen, Dateisysteme (ZFS, Btrfs, XFS, ext4, NTFS, exFAT), Betriebssysteme, verschlüsselte Bereiche, unbekannte und fehlende Geräte ausweisen. Stabile Geräte-, Partitions-, LUKS- und Poolkennungen verwenden. Array, Parität, einzelne ZFS-Platten, RAID-Gruppen und Sondergeräte wie Special VDEV, Log und Cache unterscheiden.
+2. Unraid zuerst. Optional den bisherigen Bootstick schreibgeschützt einlesen. Am 28.12. auf einem echten Stick geprüft wurden die Feldnamen in `config/pools/*.cfg` (u.a. diskFsType, diskFsProfile, diskFsWidth, diskFsGroups, diskId und diskIdSlot), `shares/*.cfg` (shareUseCache, shareCachePool und shareCachePool2), `docker.cfg` und `domain.cfg` unter config. Auch `disk.cfg`, `super.dat` und Docker-XML-Vorlagen unter `config/plugins/dockerMan/templates-user/` waren vorhanden. Nur bekannte Felder und Formate auswerten. Kein Shell-Sourcing, keine externen XML-Referenzen, keine Übernahme von Skripten, Zugangsdaten oder kompletten Konfigurationsdateien in Logs oder Pläne. Vorlagen können veraltet sein. Fehlende, mehrdeutige oder widersprüchliche Zuordnungen sperren den betroffenen Schritt. Auch ohne Stick manuelle Zuordnung anbieten.
+3. LUKS pro Gerät mit Passwort oder Schlüsseldatei lesend öffnen, auf Wunsch denselben Schlüssel für eine Auswahl verwenden. ZFS erst danach auf Vollständigkeit prüfen, ohne Automount schreibgeschützt untersuchen. Native ZFS-Schlüssel getrennt behandeln. Keine dauerhafte Schlüsselablage ohne eigene Zustimmung. Keine erzwungenen Importe, Reparaturen, Upgrades oder automatischen Änderungen an Mitgliedern.
+4. Datasets, Snapshots, Freigaben, Rechte, Appdata, Compose, Volumes, VMs, Downloads und sonstige Dateien zur Auswahl stellen. Unsichere Zuordnungen einzeln klären. Schreibzugriff, dauerhafte Übernahme, Strukturänderungen und Neuaufteilung jeweils mit konkreter Vorschau getrennt bestätigen. Geräteidentität und Abhängigkeiten unmittelbar davor erneut prüfen.
+5. Später Profile für TrueNAS, OpenMediaVault, Synology, Proxmox, Linux und NexOS ergänzen. Pro Profil real getestete Formate dokumentieren.
+
+## Wenn das Installationsziel Daten enthält
+
+Separate System-SSD bevorzugen. Bei gemeinsamer NVMe zuerst alle Inhalte einschließlich nicht klassifizierter Daten erfassen. Abhängige Poolmitglieder und ungeklärte Bereiche blockieren die automatische Neuaufteilung. Externe SSD, unabhängiger Pool nach Schreibfreigabe, anderes NAS oder geeigneter verschlüsselter USB-Datenbereich als Ziel. Keine temporäre Partition auf der zu löschenden Platte. Keine alleinige Sicherung auf gewöhnlichem Flash-Stick. Fehlender Platz oder Verifikation hält die Migration an.
+
+Konsistente Sicherung bei ruhenden Schreibern einschließlich Datenbanken, VM-Ketten, Konfigurationen, ACLs, IDs, Links, erweiterten Attributen und dünn belegten Dateien. Nicht unterstützte Inhalte melden und sperren. Bei Bedarf separates vollständiges Abbild für Rückkehr planen. Prüfsummen, Vollständigkeit und Probewiederherstellung vor Freigabe prüfen. Plan mit Fortschritt unabhängig vom Ziel speichern. Nach Neustart erneut entsperren und fortsetzen. System, Recovery und schnelle Daten automatisch oder manuell aufteilen. Wiederherstellung verifizieren und Sicherung nur auf ausdrücklichen Wunsch entfernen.
+
+## Speicher 1–6 nach dem Erweiterungszentrum, vor 5a
+
+1. Rollen für System, Appdata, Docker, VMs, Download, Entpacken, Transcoding, Bibliotheken, Archiv und Sicherungen über stabile IDs. Mehrere Rollen je Gerät.
+2. Lesende Erkennung, Abhängigkeiten und Vorschau einschließlich Unraid-Konfiguration.
+3. Gemeinsamer Assistent mit Profilen, Konfliktentscheidungen und fortsetzbaren Aufträgen.
+4. Laufwerkssicherung und Rücksicherung einschließlich Unterbrechung, Platzmangel und Gerätewechsel testen.
+5. Regeln je Kategorie für Arbeits- und Zielort, sofortige, zeit-, alters- oder füllstandsabhängige Übergabe, Ausschlüsse und Konflikte. Nachgelagert SMB-Schreibcache mit durchgängiger Dateiansicht und häufig genutzten Dateien auf SSD erproben.
+6. Quoten, Mindestfreiraum für System und VMs, Lastgrenzen, gebündelte HDD-Zugriffe und Zeitfenster. Bei gesperrtem Ziel warten. Temporär am Ziel kopieren, prüfen, dort atomar veröffentlichen, Quelle erst gemäß Regel und nach Seeding freigeben. Globale Aufgabenanzeige und Neustart ohne Doppelimport.
+
+## Weitere Abnahmen
+
+- Docker 5.3b plant mehrere Quellen, Abhängigkeiten und Wiederaufnahme. 5.3c prüft Docker und containerd auf getrennten Geräten. 5.4 liefert Sicherungsmanifest und Wiederherstellungsprobe. 5a ergänzt konsistente Datenbankexporte, 5c VM-Import mit libvirt-Konfiguration, virtuellen Platten und Snapshot-Ketten.
+- Phase 7 verbindet den [Downloadmanager](../ERWEITERUNGEN.md) mit den Rollen. Quelle und bekannte Medien-ID früh übernehmen, spätestens vor Einsortierung verifizieren. Filme und Serien über passende Anbieter wie TMDB/TVDB mit Ausgabe, Staffel, Episode, Sprache und Qualitätsregel zuordnen. Anime und Musik mit eigenen Regeln. Spiele nach Plattform, Region, Revision und Prüfsumme, Software und Betriebssysteme nach Hersteller, Build, Sprache und Architektur, Firmware nach Gerät und Hardware-Revision versionieren. Unklare Treffer in den Eingang zur Prüfung. Pro Kategorie Ziel, Benennung, Dubletten und Aufbewahrung wählen. NexOS verwaltet Speicher und Transfers, MediaManager Medienidentität und Bibliotheksimport. Genau ein Schreiber je Schritt.
+- Phase 9 liefert offlinefähiges Debian-Live-System mit HTTPS über IP und Port, optional lokaler Namensauflösung und lokaler Bedienung. Kein QR-Code und kein Bildschirm erforderlich. USB Creator bietet beim Erstellen eine einmalige Kopplung mit separat aufbewahrtem Zugang und überprüfbarer Serveridentität an. Alternativer Zugang für manuell geschriebene ISO über vorbereitete Kopplungsdatei oder lokale Konsole. Keine offene Ersteinrichtung im LAN. Neuinstallation, Übernahme, Recovery und Live-Test getrennt anbieten.
+- Creator bietet vor dem Schreiben optional eine größenwählbare verschlüsselte Datenpartition für Migration an. Bootbereich schützen, effektiven Platz und Medium prüfen, keinen flüchtigen Live-Speicher verwenden. Test auf dem OptiPlex ohne Monitor, mit und ohne Stick-Konfiguration, zwei verschlüsselten RAIDZ1-Gruppen, belegter NVMe und unterbrochener Wiederherstellung vor Beta.

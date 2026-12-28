@@ -89,6 +89,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 
 ### Erweiterungen
 - [ ] Direkt nach Docker 5.4 und vor Phase 5a das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) auf `main` umsetzen. [PR #42](https://github.com/gerrit117/NexOS/pull/42) bleibt als historische Vorlage verlinkt.
+- [ ] Danach vor 5a [Speicher 1–6](adr/0032-migrationsassistent.md) einschließlich Unraid-Stick, Laufwerkssicherung und Speicherregeln.
 - [ ] Compose und Stacks als eigenen Arbeitsschritt entwickeln. Community-Katalog ausbauen, freie Installation über Docker Hub erhalten.
 - [ ] Mehrere Netzwerke je Container, feste IP-Adressen, VLAN, macvlan und ipvlan.
 - [ ] [WireGuard in Phase 5d](ROADMAP.md#wireguard-und-ddns) · Dienste für einzelne Geräte freigeben und Docker-Netze gezielt über einen Tunnel mit Ausfallsperre leiten.
@@ -102,4 +103,5 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] VMs, Snapshots, Backups mit Wiederherstellung, Netzwerkverwaltung, Hardwareüberwachung, Energieverwaltung, USV, Benachrichtigungen, Aufgabenplanung, Systemupdates, Erweiterungen, Cloud und Synchronisation sowie konfigurierbare Dashboard-Widgets gemäß Roadmap.
 
 ## 4 · Installation und erste Beta
+- [ ] [USB Creator](adr/0032-migrationsassistent.md) mit optionalem verschlüsseltem Datenbereich und sicherer Einrichtung ohne Bildschirm oder QR-Code.
 - [ ] Offlinefähige Debian-Live-ISO für USB mit Webinstaller, sicherer Erstkopplung, lokaler Bedienung und gemeinsamer Installationslogik. Vorhandene Daten und Installationsmedium schützen. Installation und Recovery auf dem OptiPlex 7090 testen. Sicherheitsprüfung vor der Beta.
