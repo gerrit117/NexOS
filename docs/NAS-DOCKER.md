@@ -92,7 +92,7 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 
 ### Erweiterungen
-- [ ] Direkt nach Docker 5.4 und vor Phase 5a das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) auf `main` umsetzen. [PR #42](https://github.com/gerrit117/NexOS/pull/42) bleibt als historische Vorlage verlinkt.
+- [x] [Erweiterungszentrum](adr/0039-erweiterungszentrum.md) mit Paketübersicht, Aktivierung und gruppierter Navigation. [PR #42](https://github.com/gerrit117/NexOS/pull/42) bleibt als historische Vorlage verlinkt.
 - [ ] Danach vor 5a [Speicher 1–6](adr/0032-migrationsassistent.md) einschließlich Unraid-Stick, Laufwerkssicherung und Speicherregeln.
 - [ ] Compose und Stacks als eigenen Arbeitsschritt entwickeln. Community-Katalog ausbauen, freie Installation über Docker Hub erhalten.
 - [ ] Mehrere Netzwerke je Container, feste IP-Adressen, VLAN, macvlan und ipvlan.

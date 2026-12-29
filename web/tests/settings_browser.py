@@ -12,7 +12,7 @@ status = dict(engineVersion='27.0.1', reachable=True, socket='/var/run/docker.so
 service = dict(active=True, socket=True, autostart=True, mixed=False, running=2, paused=1)
 schedule=dict(enabled=True,notify=True,hour='04:00',interval=24)
 writes = []
-api = {'/system/docker': service, '/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
+api = {'/system/docker': service, '/system/docker/shares': [], '/system/docker/appdata': dict(id='',path=''), '/notifications': [], '/notifications/summary': dict(active=0, unacked_critical=0),
        '/setup/status': {}, '/me': me, '/navigation': nav,
        '/plugins/docker/status': status, '/plugins/docker/containers': [],
        '/system/docker/layout':dict(revision=0,folders=[],cards={}),
@@ -105,6 +105,7 @@ with sync_playwright() as pw:
     page.get_by_text('Nicht erreichbar').wait_for()
     page.locator('a[href="#/settings"]').last.click()
     page.get_by_role('heading', name='Router', exact=True).wait_for()
+    page.get_by_role('button',name='Menü',exact=True).click()
     page.locator('a[href="#/plugin/docker/docker"]').click()
     page.get_by_label('Container suchen').wait_for()
     assert not page.get_by_text('Docker auf diesem Server').count()
@@ -132,12 +133,14 @@ with sync_playwright() as pw:
     page.locator('a[href="#/settings/docker"]').click()
     page.get_by_text('Docker ist deaktiviert').wait_for()
     page.screenshot(path=out / 'einstellungen-deaktiviert.png', full_page=True)
+    page.get_by_role('button',name='Menü',exact=True).click()
     page.locator('a[href="#/plugin/docker/docker"]').click()
     page.get_by_text('Docker ist deaktiviert').wait_for()
     assert not any(key.startswith('/plugins/') for key in calls)
     nav.update(items=[], settings=[])
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     page.locator('a[href="#/plugin/docker/docker"]').wait_for(state='detached')
+    page.get_by_role('button',name='Menü',exact=True).click()
     page.locator('a[href="#/settings"]').first.click()
     page.get_by_role('heading', name='Router', exact=True).wait_for()
     assert not page.locator('a[href="#/settings/docker"]').count()

@@ -50,10 +50,7 @@
 </script>
 
 <div class="titlebar">
-  <div>
-    <h1>Meldungen</h1>
-    <p class="muted">Probleme und Hinweise des Servers, mit Ursache und Empfehlung.</p>
-  </div>
+  <h1>Meldungen</h1>
   {#if !canRead}
     <span class="badge bad">Kein Zugriff</span>
   {:else if notifications.live === 'live'}<span class="badge good">Live</span>

@@ -32,7 +32,7 @@ Am 20. Dezember 2026 vom Nutzer festgelegt. Für die Reihenfolge hat dieser Absc
 
 ### Erweiterungszentrum
 
-**Verbindlich nach Docker 5.4 und vor Phase 5a.** Die allgemeine Seite „Erweiterungen“ entsteht auf dem aktuellen `main`. [PR #42](https://github.com/gerrit117/NexOS/pull/42) wurde am 28. Dezember 2026 ohne Merge geschlossen. Seine [Verwaltungsseite](https://github.com/gerrit117/NexOS/blob/38507db6cc1762558391757ae2c6d4a25eb7e14f/web/src/pages/Plugins.svelte) dient als historische Vorlage für Karten, Tabellen und Bestätigungsdialoge.
+**Erste Version nach Docker 5.4 umgesetzt.** [Erweiterungszentrum und Navigation](adr/0039-erweiterungszentrum.md) nutzen den lokalen Paketindex, registrierte Erweiterungen und das Änderungsprotokoll. Paketinstallation, Entfernung, Updateausführung und Systemjournal bleiben offen. [PR #42](https://github.com/gerrit117/NexOS/pull/42) wurde am 28. Dezember 2026 ohne Merge geschlossen. Seine [Verwaltungsseite](https://github.com/gerrit117/NexOS/blob/38507db6cc1762558391757ae2c6d4a25eb7e14f/web/src/pages/Plugins.svelte) dient als historische Vorlage für Karten, Tabellen und Bestätigungsdialoge.
 
 - Installierte und verfügbare Erweiterungen, Updates, Versionen, Kompatibilität, Abhängigkeiten und angeforderte Rechte anzeigen. Fest integrierte Komponenten und optionale Pakete unterscheiden.
 - Aktivieren, Deaktivieren und erneutes Einlesen mit den aktuellen Endpunkten aus [der API](API.md) umsetzen. Dienststatus, Fehlerdiagnose und Protokolle einbinden. Paketaktionen nur anbieten, wenn der jeweilige Dienst sie unterstützt.

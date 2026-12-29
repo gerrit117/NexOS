@@ -39,10 +39,7 @@
 </script>
 
 <div class="titlebar">
-  <div>
-    <h1>Protokoll</h1>
-    <p class="muted">Wer hat sich wann angemeldet und was wurde geändert.</p>
-  </div>
+  <h1>Protokoll</h1>
   <button class="btn" onclick={load}>Aktualisieren</button>
 </div>
 

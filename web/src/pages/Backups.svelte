@@ -373,10 +373,7 @@
 <div class="titlebar">
   <div>
     <h1>Sicherung</h1>
-    <p class="muted">
-      Hier wird nichts automatisch gesichert. Du legst Profile an und bestimmst selbst, was gesichert wird, was nicht und wohin.
-      Jede Sicherung startest du von Hand.
-    </p>
+    <p class="muted">Manuelle Sicherungen von System und Datenordnern</p>
   </div>
   <button
     class="btn btn-primary"

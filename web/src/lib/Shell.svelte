@@ -2,8 +2,10 @@
   import { onMount } from 'svelte';
   import { api, ApiError, can, PERM, type Me } from './api';
   import { notifications } from './notifications.svelte';
+  import Navigation from './Navigation.svelte';
+  import Extensions from '../pages/Extensions.svelte';
   import PluginHost from './PluginHost.svelte';
-  import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem } from './plugins';
+  import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem, type Route } from './plugins';
   import Files from '../pages/Files.svelte';
   import Storage from '../pages/Storage.svelte';
   import JobProgress from './JobProgress.svelte';
@@ -19,34 +21,37 @@
 
   let { me = $bindable(), onlogout }: { me: Me; onlogout: () => void } = $props();
 
-  type Route = { id: string; label: string; show: boolean; plugin?: NavItem };
-
-  // Einträge aktiver Plugins aus GET /api/v1/navigation. Ohne Plugins bleibt die Liste leer und das Menü wie bisher.
   let pluginItems = $state<NavItem[]>([]);
   let sections = $state<NavItem[]>([]);
   let navLoaded = $state(false);
 
-  const routes = $derived(
-    (
-      [
-        { id: 'overview', label: 'Übersicht', show: can(me, PERM.status) },
-        { id: 'storage', label: 'Speicher', show: can(me, PERM.storage) },
-        { id: 'files', label: 'Dateien', show: me.isAdmin },
-        { id: 'jobs', label: 'Aufträge', show: can(me, PERM.jobs) },
-        { id: 'notifications', label: 'Meldungen', show: can(me, PERM.notifications) },
-        { id: 'audit', label: 'Protokoll', show: can(me, PERM.audit) },
-        { id: 'users', label: 'Benutzer & Rechte', show: me.isAdmin },
-        { id: 'backups', label: 'Sicherung', show: me.isAdmin },
-        ...pluginItems.map((p) => ({ id: pluginRouteId(p), label: p.label, show: true, plugin: p })),
-        { id: 'settings', label: 'Einstellungen', show: me.isAdmin || sections.length > 0 },
-        { id: 'profile', label: 'Profil', show: true },
-      ] as Route[]
-    ).filter((r) => r.show),
-  );
+  const groups = $derived([
+    { label: 'Server', links: [
+      ...(can(me, PERM.status) ? [{id:'overview',label:'Übersicht'}] : []),
+      ...(can(me, PERM.storage) ? [{id:'storage',label:'Speicher'}] : []),
+      ...(me.isAdmin ? [{id:'files',label:'Dateien'},{id:'backups',label:'Sicherung'}] : []),
+    ] },
+    { label: 'Anwendungen', links: [
+      ...pluginItems.map(plugin => ({id:pluginRouteId(plugin),label:plugin.label,plugin})),
+      ...(can(me, PERM.plugins) ? [{id:'extensions',label:'Erweiterungen'}] : []),
+    ] },
+    { label: 'Aktivität', links: [
+      ...(can(me, PERM.jobs) ? [{id:'jobs',label:'Aufträge'}] : []),
+      ...(can(me, PERM.notifications) ? [{id:'notifications',label:'Meldungen'}] : []),
+      ...(can(me, PERM.audit) ? [{id:'audit',label:'Protokoll'}] : []),
+    ] },
+    { label: 'Verwaltung', links: [
+      ...(me.isAdmin ? [{id:'users',label:'Benutzer & Rechte'}] : []),
+      ...(me.isAdmin || sections.length ? [{id:'settings',label:'Einstellungen'}] : []),
+      {id:'profile',label:'Profil'},
+    ] },
+  ]);
+  const routes: Route[] = $derived(groups.flatMap(group => group.links));
 
   let hash = $state(location.hash.replace(/^#\/?/, ''));
   const routeId = $derived(hash.startsWith('settings/') ? 'settings' : hash);
   const current = $derived(routes.find((r) => r.id === routeId) ?? routes[0]);
+  const area = $derived(groups.find(group => group.links.some(link => link.id === current.id))?.label);
   // Solange die Navigation noch lädt, wird eine Plugin-Adresse nicht durch die Übersicht ersetzt.
   const pendingPlugin = $derived(!navLoaded && (hash.startsWith('plugin/') || routeId === 'settings'));
 
@@ -66,15 +71,22 @@
     return `Meldungen: ${s.active} aktiv${crit}`;
   });
 
+  let navigationError = $state(false);
   let lastNavigation = '';
-  let loading = false;
+  let navigationRequest: Promise<void> | undefined;
   let disposed = false;
 
   async function loadNavigation() {
-    if (loading || disposed) return;
-    loading = true;
+    while (navigationRequest) await navigationRequest;
+    if (disposed) return;
+    navigationRequest = requestNavigation();
+    await navigationRequest;
+  }
+
+  async function requestNavigation() {
     try {
       const data = await api<unknown>('GET', '/navigation');
+      navigationError = false;
       const snapshot = JSON.stringify(data);
       if (disposed || snapshot === lastNavigation) return;
       lastNavigation = snapshot;
@@ -83,9 +95,9 @@
       setNavigation([...pluginItems, ...sections]);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onlogout();
-      // Sonst bleibt das Menü ohne Erweiterungen, wie bisher.
+      else navigationError = true;
     } finally {
-      loading = false;
+      navigationRequest = undefined;
       navLoaded = true;
     }
   }
@@ -118,22 +130,14 @@
 </script>
 
 <div class="shell">
-  <aside class="sidebar">
-    <div class="brand"><span class="brandmark">N</span>NexOS</div>
-    <nav class="navgroup" aria-label="Hauptnavigation">
-      <div class="label">Bereiche</div>
-      {#each routes as r (r.id)}
-        <a class="nav" class:active={current.id === r.id} href={'#/' + r.id} aria-current={current.id === r.id ? 'page' : undefined}>
-          {r.label}
-        </a>
-      {/each}
-    </nav>
-    <div class="server"><span class="dot"></span>Verbunden mit {location.hostname}</div>
-  </aside>
+  <Navigation {groups} current={current.id}/>
 
   <div class="main">
     <header class="topbar">
-      <div class="breadcrumb"><span class="crumb-root">NexOS /</span> <strong>{current.label}</strong></div>
+      <div class="breadcrumb">
+        <span class="crumb-root">{area} /</span>
+        <strong>{current.id === 'extensions' ? location.hostname : current.label}</strong>
+      </div>
       <div class="actions">
         {#if can(me,PERM.jobs)}<JobProgress compact {me}/>{/if}
         {#if canNotify}
@@ -161,6 +165,9 @@
     </header>
 
     <main class="content">
+      {#if navigationError}
+        <div class="alert alert-warn" role="alert">Menü konnte nicht aktualisiert werden. <button class="btn" onclick={loadNavigation}>Erneut versuchen</button></div>
+      {/if}
       {#if pendingPlugin}
         <p class="muted" role="status">Lädt …</p>
       {:else if current.id === 'overview'}
@@ -179,6 +186,8 @@
         <Users {me} onunauthorized={onlogout} />
       {:else if current.id === 'backups'}
         <Backups {me} onunauthorized={onlogout} />
+      {:else if current.id === 'extensions'}
+        <Extensions {me} {pluginItems} {sections} {onlogout} refreshNavigation={loadNavigation}/>
       {:else if current.id === 'settings'}
         <Settings {me} {sections} section={hash.startsWith('settings/') ? hash.slice('settings/'.length) : ''} onunauthorized={onlogout} />
       {:else if current.plugin}

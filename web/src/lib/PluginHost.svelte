@@ -3,7 +3,7 @@
   import DockerSchedule from './DockerSchedule.svelte';
   import DockerAppdata from './DockerAppdata.svelte';
   import DockerControl from './DockerControl.svelte';
-  import { api, ApiError, type Me } from './api';
+  import { api, ApiError, can, PERM, type Me } from './api';
   let preparing=$state(false);
   async function timerAction(method:'GET'|'POST'|'PUT',data?:unknown){
     if(!manage||settings)throw new Error('Zugriff verweigert.');
@@ -132,6 +132,7 @@
       <h2>Docker-Plugin konnte nicht geladen werden</h2>
       <p class="muted">Prüfe die Installation des Docker-Plugins.</p>
     {/if}
+    {#if can(me, PERM.plugins)}<a href="#/extensions">Erweiterungen</a>{/if}
   </section>
 {:else if phase === 'loading'}
   <p class="muted" role="status">Lädt …</p>

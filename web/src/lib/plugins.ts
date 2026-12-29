@@ -11,6 +11,8 @@
 //  (e) Titel und Beschriftung sind Text. Dieses Modul gibt sie nur als String zurück, die Oberfläche
 //      gibt sie als Text aus (nie als HTML).
 
+export type Route = { id: string; label: string; plugin?: NavItem };
+
 export type NavItem = {
   state?: 'deaktiviert' | 'fehler' | 'inkompatibel';
   plugin: string;

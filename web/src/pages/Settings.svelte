@@ -38,6 +38,8 @@
 {/if}
 
 <style>
-  .sections { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sections { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--nx-line); }
+  .sections a.nav { background:transparent; border-radius:0; border-bottom:2px solid transparent; min-height:44px; }
+  .sections a.active { border-color:var(--nx-accent); color:var(--nx-accent); }
   .sections a { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 </style>

@@ -85,6 +85,8 @@ export type UserRow = {
 };
 
 export const PERM = {
+  plugins: 'plugins.read',
+  managePlugins: 'plugins.manage',
   storage: 'storage.read',
   status: 'system.status.read',
   audit: 'audit.read',

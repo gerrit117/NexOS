@@ -113,10 +113,7 @@
 </script>
 
 <div class="titlebar">
-  <div>
-    <h1>Benutzer & Rechte</h1>
-    <p class="muted">Neue Benutzer dürfen zunächst nichts. Du schaltest Bereiche einzeln frei oder machst jemanden zum Admin.</p>
-  </div>
+  <h1>Benutzer & Rechte</h1>
   <button class="btn btn-primary" onclick={() => { showNew = !showNew; if (showNew && !newPw) generatePassword(); }}>
     {showNew ? 'Abbrechen' : 'Benutzer anlegen'}
   </button>
@@ -129,6 +126,7 @@
   <section class="panel">
     <div class="panelhead"><h2>Neuer Benutzer</h2></div>
     <form class="panelbody" onsubmit={create}>
+      <p class="muted">Rechte für neue Benutzer vergibst du nach dem Anlegen.</p>
       <div class="grid2">
         <div class="field">
           <label for="nn">Benutzername</label>

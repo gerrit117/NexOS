@@ -119,6 +119,7 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/notifications/{id}/ack": {kindPerm, rbac.NotificationsManage},
 
 	"GET /api/v1/plugins":                 {kindPerm, rbac.PluginsRead},
+	"GET /api/v1/extensions/catalog":      {kindPerm, rbac.PluginsRead},
 	"POST /api/v1/plugins/scan":           {kindPerm, rbac.PluginsManage},
 	"POST /api/v1/plugins/{name}/enable":  {kindPerm, rbac.PluginsManage},
 	"POST /api/v1/plugins/{name}/disable": {kindPerm, rbac.PluginsManage},

@@ -169,6 +169,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/notifications/events", s.perm(rbac.NotificationsRead, s.handleNotificationEvents))
 	mux.Handle("POST /api/v1/notifications/{id}/ack", s.perm(rbac.NotificationsManage, s.handleNotificationAck))
 	mux.Handle("GET /api/v1/plugins", s.perm(rbac.PluginsRead, s.handlePlugins))
+	mux.Handle("GET /api/v1/extensions/catalog", s.perm(rbac.PluginsRead, s.handleExtensionCatalog))
 	mux.Handle("POST /api/v1/plugins/scan", s.perm(rbac.PluginsManage, s.handlePluginScan))
 	mux.Handle("POST /api/v1/plugins/{name}/enable", s.perm(rbac.PluginsManage, s.handlePluginEnable(true)))
 	mux.Handle("POST /api/v1/plugins/{name}/disable", s.perm(rbac.PluginsManage, s.handlePluginEnable(false)))

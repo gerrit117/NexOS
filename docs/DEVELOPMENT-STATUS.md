@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4d, Version `0.2.2~organize5.4d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist das Erweiterungszentrum, Version `0.2.2~organize5.5~extensions1.1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum und gruppierte Navigation sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4d, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -116,3 +116,11 @@ Nach Sicherung von Datenbank und Konfiguration vier Pakete in Version `0.2.2~org
 Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds und Desktop- und Mobiltests inklusive JSON-Download mit simulierter API bestanden. Auf nexos-dev den Speicherhelfer unter Dienstrechten mit getrennten ZFS-Datasets, Restic und drei isolierten Containern geprüft. Wiederherstellung und Zielkonflikt bestanden. Testcontainer mit exakt gleichem Image manuell gestartet, Inhalt abgerufen und verändert. Nach manueller Rückkehr lieferte die Quelle den unveränderten Inhalt. Kein zweiter Docker-Host, automatischer Import oder vollständiger Frozen State.
 
 Datenbank und Konfiguration vor Installation gesichert. Vier Pakete `0.2.2~organize5.4d` installiert, SHA-256 auf VM und Mac bestätigt. HTTPS 200, Wiederherstellungs-Endpunkt anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert. Keine fehlgeschlagenen Dienste. Neue Testressourcen und temporärer Build entfernt. Als Nächstes folgt das Erweiterungszentrum.
+
+### Erweiterungszentrum und Navigation
+
+29.12.2026 · [Erweiterungen](adr/0039-erweiterungszentrum.md) mit lokalem Paketindex, Status, Abhängigkeiten, Rechten, Änderungsverlauf und Aktivierung. Vier Hauptgruppen, ausklappbares Mobilmenü und kurze Seitenköpfe. Aktiver Eintrag mit grüner Fläche ohne Schatten oder linke Linie. Paketaktionen und Systemjournal bleiben offen.
+
+Linux-Tests, Go vet, Svelte-Prüfung, beide Web-Builds und 49 Webtests bestanden. Chromium mit isolierten API-Antworten bei 320, 390 und 1360 Pixeln, hell und dunkel, Leserechte, Verwaltung, Docker ohne allgemeine Erweiterungsrechte, Bestätigung und Abbruch, Navigation nach Änderungen, Fehler und leerer Bestand geprüft. Docker-Einstellungstests bestanden. Auf nexos-dev echten Katalog unter eingeschränktem Dienstkonto vor und nach Installation geprüft. Keine Änderung der Docker-Aktivierung auf der laufenden VM und keine vollständige Browserprüfung mit echter Adminsitzung.
+
+Nach Sicherung von Datenbank und Konfiguration vier Pakete installiert. Nach der optischen Korrektur erneut Webtests, Builds und Installation mit Version `0.2.2~organize5.5~extensions1.1`. Prüfsummen auf VM und Mac bestätigt, HTTPS 200 und Katalog anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert. Keine fehlgeschlagenen Dienste. Temporärer Build entfernt. Weiter mit Speicher 1, den Rollen für Datenträger und Speicherorte.

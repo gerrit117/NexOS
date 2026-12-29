@@ -496,3 +496,9 @@ Antwort mit `bytes`, `free`, `running` und `confirm`. Zur Ausführung denselben 
 ## Docker-Appdata-Migrationsbericht
 
 Bei `POST /api/v1/system/docker/appdata/restore` mit `action: inspect` enthält jeder validierbare Eintrag unter `apps` ein optionales Objekt `migration` (Version 1). `reference` gibt das Image mit Digest an, `local` die aktuelle lokale Bestätigung. `rule` fehlt bei unbekannten Startregeln. `keys` enthält ausschließlich Variablennamen. `storage[].included` markiert die direkt gesicherte Appdata-Einbindung. Der Webclient exportiert `format: nexos-appdata-migration-v1`, Snapshot-ID, Quelle und ausgewählte Apps mit ihren Migrationsfeldern ohne `local`. [Umfang und Grenzen](adr/0038-appdata-migration.md).
+
+## Erweiterungszentrum
+
+`GET /api/v1/extensions/catalog` benötigt `plugins.read`. Liefert `apiVersion`, `core` mit installierten Versionen von nexos-web und nexos-broker sowie `packages` aus dem lokalen APT-Index. Die Namen der Pakete beginnen mit nexos-plugin-. Die Antwort enthält den Namen ohne Präfix, `installed`, `candidate`, `depends`, `update` und optional `service` für die gleichnamige systemd-Unit. Das Zeitlimit beträgt acht Sekunden. HTTP 503 bedeutet, dass der Index nicht gelesen werden konnte. Die Abfrage hat keine Paketaktionen und aktualisiert keine Quellen.
+
+`GET /api/v1/plugins` mit `plugins.read` liefert die registrierten Erweiterungen im Feld `plugins`. `POST /api/v1/plugins/scan` und `POST /api/v1/plugins/{name}/enable` oder `disable` erfordern `plugins.manage`. Nach Änderungen die Einträge und Einstellungen aus `GET /api/v1/navigation` neu laden. Das Änderungsprotokoll verwendet `GET /api/v1/audit?limit=200` mit `audit.read`. [Aufbau und Grenzen](adr/0039-erweiterungszentrum.md).

@@ -41,8 +41,8 @@ var All = []Perm{
 	{JobsManage, "Aufträge abbrechen", "Wartende oder laufende Hintergrundaufträge abbrechen."},
 	{NotificationsRead, "Meldungen ansehen", "Meldungen der Benachrichtigungszentrale mit Diagnose und Handlungsempfehlung sehen."},
 	{NotificationsManage, "Meldungen bestätigen", "Meldungen der Benachrichtigungszentrale als gesehen bestätigen."},
-	{PluginsRead, "Plugins ansehen", "Installierte Plugins mit Zustand und verlangten Rechten sehen."},
-	{PluginsManage, "Plugins verwalten", "Plugins aktivieren, deaktivieren und neu suchen."},
+	{PluginsRead, "Erweiterungen ansehen", "Katalog, Versionen, Status und Berechtigungen ansehen."},
+	{PluginsManage, "Erweiterungen verwalten", "Erweiterungen aktivieren, deaktivieren und neu einlesen. Für die Übersicht auch „Erweiterungen ansehen“ vergeben."},
 }
 
 // Rechte der Plugins, nach Plugin-Name. Nur aktive Plugins sind eingetragen.

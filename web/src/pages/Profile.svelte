@@ -96,10 +96,7 @@
 </script>
 
 <div class="titlebar">
-  <div>
-    <h1>Profil</h1>
-    <p class="muted">Deine persönlichen Einstellungen.</p>
-  </div>
+  <h1>Profil</h1>
 </div>
 
 {#if error}<div class="alert alert-error" role="alert">{error}</div>{/if}
