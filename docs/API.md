@@ -526,3 +526,5 @@ Ab Speicher 2d kann `POST /api/v1/storage/unraid` zusätzlich links enthalten. J
 ### Importentwurf
 
 `GET /api/v1/storage/import-draft` und `PUT /api/v1/storage/import-draft` erfordern Adminrechte und HTTPS. Ein Entwurf je Benutzer. Antwort mit revision und draft (null oder source, identities, optional unraid). PUT sendet revision sowie entweder draft oder clear=true. source ist unraid oder zfs. identities enthält 1–32 eindeutige Werte aus candidates[].identity der Speicherübersicht. Die API vergleicht die Auswahl beim Speichern mit einer neuen Inventur. Bei Konflikten 409. Ein Entwurf ist keine Importfreigabe.
+
+Ab Speicher 3b sendet die WebUI bei Suche, Prüfimport und Übernahme im Prüfauftrag zusätzlich identities. Schlüssel sind die gewählten Gerätenamen ohne /dev/, Werte die zugehörigen identity-Felder aus candidates. Bei mitgesendeter Zuordnung sind alle Geräte erforderlich. Abweichende, gesperrte oder mehrdeutige Einträge stoppen den gesamten Versuch vor dem ersten Entsperren. Ältere Clients ohne dieses Feld behalten die bisherigen Prüfungen von UUID und ZFS-Mitgliedschaft.

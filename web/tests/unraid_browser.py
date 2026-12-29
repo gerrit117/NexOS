@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 inventory=json.loads(Path(__file__).with_name('storage_vm.json').read_text())
-inventory.update(canCheck=True,candidates=[dict(disk='sd'+c,device='sd'+c+'1',uuid='00000000-0000-4000-8000-00000000000'+str(i),
+inventory.update(canCheck=True,candidates=[dict(disk='sd'+c,device='sd'+c+'1',identity=str(i)*64,uuid='00000000-0000-4000-8000-00000000000'+str(i),
         size=12*10**12,layer='LUKS',open=False,pool='',blocked='') for i,c in enumerate('bcdefghi')])
 data={'/me':dict(isAdmin=True,username='Anna',permissions=[]),'/setup/status':{},
       '/navigation':dict(items=[]),'/notifications':[], '/notifications/summary':{},

@@ -2,8 +2,8 @@
   import type {UnraidPool} from "./unraid";
   import {api,ApiError} from './api';
   type Report={name:string;guid:string;count:number;checked:boolean;groups:string[];datasets:number;encrypted:number};
-  let {expected,devices,locked,onunauthorized,working=$bindable(false)}:{
-    expected?:UnraidPool;devices:{device:string;uuid:string}[];locked:number;onunauthorized:()=>void;working?:boolean
+  let {expected,identities,devices,locked,onunauthorized,working=$bindable(false)}:{
+    expected?:UnraidPool;identities:Record<string,string>;devices:{device:string;uuid:string}[];locked:number;onunauthorized:()=>void;working?:boolean
   }=$props();
   let adopting=$state(false),adopted=$state(false),steps=$state<Record<string,string>>({});
   let result=$state<Report>(),confirm=$state(''),fileMode=$state(false),problem=$state('');
@@ -29,7 +29,7 @@
         for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
         key=btoa(binary);bytes.fill(0);binary='';
       }
-      const input={devices,key,job,unraid:expected,guid:result?.guid??'',confirm:result?confirm:''};
+      const input={devices,identities,key,job,unraid:expected,guid:result?.guid??'',confirm:result?confirm:''};
       const request=adopting&&result?api<Report>('POST','/storage/manage',{op:'import',name:result.name,guid:result.guid,input,confirm:'import '+confirm}):api<Report>('POST','/storage/check',input);
       input.key='';
       key='';

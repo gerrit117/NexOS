@@ -20,14 +20,15 @@ type Choice struct {
 	UUID   string `json:"uuid"`
 }
 type Request struct {
-	Unraid   *storage.UnraidPool `json:"unraid,omitempty"`
-	Job      string              `json:"job,omitempty"`
-	progress func(string, string)
-	adopt    bool
-	Devices  []Choice `json:"devices"`
-	Key      []byte   `json:"key"`
-	GUID     string   `json:"guid"`
-	Confirm  string   `json:"confirm"`
+	Identities map[string]string   `json:"identities,omitempty"`
+	Unraid     *storage.UnraidPool `json:"unraid,omitempty"`
+	Job        string              `json:"job,omitempty"`
+	progress   func(string, string)
+	adopt      bool
+	Devices    []Choice `json:"devices"`
+	Key        []byte   `json:"key"`
+	GUID       string   `json:"guid"`
+	Confirm    string   `json:"confirm"`
 }
 type Report struct {
 	Name      string   `json:"name"`
@@ -46,7 +47,12 @@ var kernelName = regexp.MustCompile(`^(sd[a-z]+[0-9]*|vd[a-z]+[0-9]*|nvme[0-9]+n
 var uuid = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
 var invalid = errors.New("Geräteauswahl oder Bestätigung ungültig.")
 
+var identityPattern = regexp.MustCompile("^[0-9a-f]{64}$")
+
 func (q Request) Valid() bool {
+	if q.Identities != nil && len(q.Identities) != len(q.Devices) {
+		return false
+	}
 	if q.Unraid != nil && !validProfile(*q.Unraid, len(q.Devices)) {
 		return false
 	}
@@ -62,6 +68,9 @@ func (q Request) Valid() bool {
 	seen := map[string]bool{}
 	for _, d := range q.Devices {
 		if !kernelName.MatchString(d.Device) || seen[d.Device] || !(number.MatchString(d.UUID) || uuid.MatchString(d.UUID)) {
+			return false
+		}
+		if q.Identities != nil && !identityPattern.MatchString(q.Identities[d.Device]) {
 			return false
 		}
 		seen[d.Device] = true
@@ -117,7 +126,39 @@ func verifyLabel(raw string) (name, id, member string, err error) {
 	}
 	return
 }
+
+// Check the complete selection before opening even the first encrypted member.
+func (q Request) current(inv storage.Inventory) bool {
+	if q.Identities == nil {
+		return true
+	}
+	if !q.Valid() {
+		return false
+	}
+	byID := map[string]storage.Candidate{}
+	for _, c := range inv.Candidates {
+		if c.Identity == "" {
+			continue
+		}
+		if _, exists := byID[c.Identity]; exists {
+			byID[c.Identity] = storage.Candidate{}
+			continue
+		}
+		byID[c.Identity] = c
+	}
+	for _, choice := range q.Devices {
+		c := byID[q.Identities[choice.Device]]
+		if c.Device != choice.Device || c.UUID != choice.UUID || c.Open || c.Blocked != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func inspect(ctx context.Context, q Request, inv storage.Inventory, call command) (report Report, err error) {
+	if !q.current(inv) {
+		return report, errors.New("Geräteauswahl geändert. Speicher aktualisieren und Zuordnung prüfen.")
+	}
 	if q.Unraid != nil && !MatchesSelection(*q.Unraid, q.Devices, inv) {
 		return report, errors.New("Geräte passen nicht mehr zur Unraid-Konfiguration. Bestand neu laden.")
 	}

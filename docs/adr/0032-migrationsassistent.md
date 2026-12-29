@@ -69,3 +69,7 @@ Höchstens 512 Vorlagen, 256 KiB pro Datei, zusammen 8 MiB vor der Extraktion. K
 Pro Administratorkonto ein ausdrücklich gespeicherter Entwurf in der NexOS-Datenbank. Gespeichert werden Herkunft, Gerätefingerabdrücke und bei gebundener Auswahl auch das Unraid-Poolprofil einschließlich seiner Gerätekennungen. Keine Passwörter, Schlüssel, Rohdateien, Freigabelisten, Docker-Vorlagen oder früheren Bestätigungen. Die Revision steigt auch beim Verwerfen.
 
 Fingerprint aus vorhandener WWN, Seriennummer, Partitionskennung, Signatur, UUID und Größe. Kernelname und Anschlussreihenfolge bleiben außen vor. Direkte ZFS-Mitglieder ohne zusätzliche Identität können nicht vorgemerkt werden. Beim Öffnen mit der geladenen Geräteübersicht vergleichen, fehlende oder belegte Geräte sperren, vor dem eigentlichen Zugriff erneut auf dem Server prüfen. Die Wiederaufnahme führt zur Geräteauswahl. Ein Neustart eines Live-Systems ohne persistente NexOS-Datenbank erhält diesen Stand noch nicht.
+
+### Speicher 3b · Konflikte
+
+Entwürfe unterscheiden fehlende, bereits geöffnete, gesperrte und mehrdeutige Kandidaten. Der Nutzer kann die Zuordnung nach einer Aktualisierung erneut prüfen oder sie ausdrücklich verwerfen bzw. durch eine neue Auswahl ersetzen. Kein stiller Austausch einzelner Mitglieder. Die WebUI bindet Suche, Prüfimport und Übernahme an die gewählten Gerätekennungen. Vor dem Öffnen prüft der Broker die komplette Liste gegen einen frischen Bestand. Die UUID-Prüfung am Gerät und die ZFS-Prüfungen bleiben erforderlich.

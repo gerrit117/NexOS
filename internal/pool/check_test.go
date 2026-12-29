@@ -177,3 +177,33 @@ func TestSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestGuardSelectionBeforeOpening(t *testing.T) {
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	q := Request{Devices: []Choice{{"sdb1", "42"}, {"sdc1", "42"}}, Identities: map[string]string{"sdb1": a, "sdc1": b}}
+	inv := storage.Inventory{Candidates: []storage.Candidate{{Device: "sdb1", UUID: "42", Identity: a}, {Device: "sdc1", UUID: "42", Identity: b}}}
+	if !q.Valid() || !q.current(inv) {
+		t.Fatal("valid selection")
+	}
+	fail := func() {
+		t.Helper()
+		if _, err := inspect(t.Context(), q, inv, func(context.Context, []byte, string, ...string) (string, error) {
+			t.Fatal("access before validation")
+			return "", nil
+		}); err == nil {
+			t.Fatal("changed selection")
+		}
+	}
+	inv.Candidates[1].Identity = a
+	fail()
+	inv.Candidates[1].Identity = b
+	inv.Candidates[1].Open = true
+	fail()
+	inv.Candidates[1].Open = false
+	q.Identities["sdc1"] = strings.Repeat("d", 64)
+	fail()
+	delete(q.Identities, "sdc1")
+	if q.Valid() {
+		t.Fatal("partial selection")
+	}
+}

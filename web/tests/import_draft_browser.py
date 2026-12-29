@@ -59,10 +59,20 @@ with sync_playwright() as pw:
         click('Speichern und schließen')
         click('Entwurf ersetzen')
         wizard.get_by_text('Entwurf wurde geändert.').wait_for()
+        inventory['candidates'][0].update(blocked='Systemlaufwerk')
+        page.reload()
+        click('Import vorbereiten')
+        wizard.get_by_text('Gerät 1 · /dev/sdc1 · Systemlaufwerk').wait_for()
+        inventory['candidates']*=2
+        page.reload()
+        click('Import vorbereiten')
+        wizard.get_by_text('Gerät 1 · Kennung mehrfach vorhanden').wait_for()
+        if width>320:
+            wizard.screenshot(path=f"docs/screenshots/storage/konflikt-{title}.png")
         inventory['candidates']=[]
         page.reload()
         click('Import vorbereiten')
-        wizard.get_by_text('1 Gerät fehlt oder ist belegt').wait_for()
+        wizard.get_by_text('Gerät 1 · Nicht gefunden').wait_for()
         assert wizard.get_by_text('Auswahl fortsetzen').is_disabled()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         click('Verwerfen')

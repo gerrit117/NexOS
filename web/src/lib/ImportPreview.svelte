@@ -71,10 +71,10 @@
     {/each}
     {#if !canCheck}
       <p>Poolzugehörigkeit ungeprüft. Für den Prüfimport sind Administratorrechte und HTTPS erforderlich.</p>
-    {:else if selected.some(c=>c.open||!c.uuid)}
+    {:else if selected.some(c=>c.open||!c.uuid||!c.identity)}
       <p>Nur geschlossene Geräte mit eindeutiger Kennung auswählen.</p>
     {:else}
-      <PoolCheck {expected} devices={selected.map(({device,uuid})=>({device,uuid}))} locked={locked.length} {onunauthorized} bind:working/>
+      <PoolCheck {expected} identities={Object.fromEntries(selected.map(c=>[c.device,c.identity!]))} devices={selected.map(({device,uuid})=>({device,uuid}))} locked={locked.length} {onunauthorized} bind:working/>
     {/if}
   {/if}
   {#if canCheck&&step<3}

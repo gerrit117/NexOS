@@ -36,12 +36,13 @@ def answer(route):
             if body['op']=='resume':
                 assert body['key']=='dGVzdA==' and body['datasetId']=='123' and not body['remember']
             if body['op']=='import':
-                assert body['input']['guid']=='42'
+                assert body['input']['guid']=='42' and body['input']['identities']=={'sdc1':'c'*64}
                 return route.fulfill(json=dict(name='archiv',guid='42',count=1,checked=True,groups=['Einzellaufwerk'],datasets=2,encrypted=0))
             return route.fulfill(json=True)
         if key=='/storage/check':
             body=route.request.post_data_json
             assert route.request.method=='POST' and body['key']=='dGVzdA=='
+            assert body['identities']=={'sdc1':'c'*64}
             assert (body['guid'],body['confirm']) in [('',''),('42','archiv')]
             return route.fulfill(json=dict(name='archiv',guid='42',count=1,checked=bool(body['guid']),groups=['Einzellaufwerk'],datasets=2,encrypted=0))
         if key=='/storage':
@@ -114,7 +115,7 @@ with sync_playwright() as pw:
     assert page.get_by_role('checkbox').first.is_disabled()
     assert page.get_by_role('button',name='Auswahl prüfen').is_disabled()
     # Synthetischer Importbestand, keine echten Kennungen oder Schlüssel.
-    data['candidates']=[dict(disk='sd'+c,device='sd'+c+'1',layer='LUKS',size=12*10**12,
+    data['candidates']=[dict(disk='sd'+c,device='sd'+c+'1',identity=c*64,layer='LUKS',size=12*10**12,
         uuid='00000000-0000-4000-8000-00000000000'+str(i),open=i==0,pool='archiv' if i==0 else '',blocked='') for i,c in enumerate('bcdefghi')]
     data['disks']=[data['disks'][0]]+[dict(data['disks'][1],name=c['disk'],kname=c['disk'],kind='HDD',tran='sata',size=c['size'],pools=[],children=[dict(name=c['device'],kname=c['device'],fstype='crypto_LUKS',type='part',size=c['size'])]) for c in data['candidates']]
     data['pools']=[]

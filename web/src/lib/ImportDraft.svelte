@@ -13,7 +13,14 @@
   let saved=$state<RecordState>(),error=$state(''),discard=$state(false),replace=$state(false);
   const draft=$derived(saved?.draft);
   const matched=$derived((draft?.identities??[]).map(id=>candidates.filter(c=>c.identity===id)));
-  const missing=$derived(matched.filter(group=>group.length!==1||group[0].blocked||group[0].open).length);
+  const issues=$derived(matched.map(group=>{
+    if(!group.length)return 'Nicht gefunden';
+    if(group.length>1)return 'Kennung mehrfach vorhanden';
+    const c=group[0];
+    const reason=c.blocked||(c.open?'Bereits geöffnet':'');
+    return reason?'/dev/'+c.device+' · '+reason:'';
+  }));
+  const missing=$derived(issues.some(Boolean));
   const saveable=$derived(selected.length>0&&selected.length<=32&&selected.every(c=>c.identity&&!c.open));
   async function request(action:'get'|'save'|'clear'){
     if(action!=='get')working=true;
@@ -37,7 +44,13 @@
 {#if step===1&&draft}
   <section aria-label="Gespeicherte Auswahl">
     <strong>{draft.unraid?.name??(draft.source==='unraid'?'Unraid':'ZFS')} · {matched.length} {matched.length===1?'Gerät':'Geräte'}</strong>
-    {#if missing}<p role="status">{missing} {missing===1?'Gerät fehlt oder ist belegt':'Geräte fehlen oder sind belegt'}</p>{/if}
+    {#if missing}
+      <div role="status">
+        {#each issues as issue,i}
+          {#if issue}<p>Gerät {i+1} · {issue}</p>{/if}
+        {/each}
+      </div>
+    {/if}
     <div class="actions">
       {#if discard}
         <button class="btn" disabled={working} onclick={()=>request('clear')}>Entwurf verwerfen</button>
