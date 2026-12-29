@@ -512,3 +512,7 @@ Bei `POST /api/v1/system/docker/appdata/restore` mit `action: inspect` enthält 
 ```
 
 Der Aufruf ersetzt die Rollen eines einzelnen Speicherorts. Zulässige Werte sind `appdata`, `docker`, `vm`, `download`, `extract`, `transcode`, `library`, `archive` und `backup`. Ein explizit leeres Array entfernt die Zuordnung. Fehlende Felder, doppelte und unbekannte Rollen ergeben HTTP 400. Bei Konflikten (HTTP 409) Bestand neu laden und Auswahl prüfen. Erfolgreiche Änderungen liefern die aktualisierte Übersicht. [Wirkung und Grenzen](adr/0040-speicherrollen.md).
+
+### Unraid-Vorschau
+
+`POST /api/v1/storage/unraid` (Admin, HTTPS, bis 64 KiB). JSON mit pools (name, type, profile, width, groups, ids), shares (name, mode, primary, secondary), appdata und vm (Freigabenamen). Liefert pools mit expected, members und optional issue sowie shares mit locations, uses und optional issue. Keine Rohdateien, kein Speichern und keine Geräteaktion. Mehrdeutige Zuordnungen einzeln prüfen. Siehe [Migrationsassistent](adr/0032-migrationsassistent.md).

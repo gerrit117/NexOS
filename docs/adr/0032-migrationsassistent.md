@@ -41,3 +41,9 @@ Beim erneuten lesenden Abgleich für Docker 5.4d bestätigte die Poolkonfigurati
 Der Docker-Standard verwies über /mnt/user auf eine Freigabe. Die Regeln für Appdata und VM-Speicher verwendeten jeweils `shareUseCache="only"` mit demselben Cache-Pool. Deshalb immer erst die Freigaberegeln und danach die tatsächlich belegten Speicherorte prüfen, einschließlich abweichender Restbestände auf anderen Datenträgern. Vor der Wahl eines Systemlaufwerks auch VM-Daten und noch nicht einsortierte Downloads berücksichtigen.
 
 Docker-Vorlagen enthielten Pfade, Ports, Variablen und Geräte. Vorlagen können sich überschneiden oder zu gelöschten Containern gehören. Gerätezuordnung separat bestätigen. Fehlende Werte neu erfassen. Der [Migrationsbericht aus 5.4d](0038-appdata-migration.md) ist eine Referenz für die spätere Zuordnung. Der Unraid-Importer selbst folgt im Speicherblock.
+
+### Speicher 2a · Abgleich vom Arbeitsplatz
+
+Im Importdialog kann ein Administrator den Ordner config auswählen. Der Browser wertet nur pools/*.cfg, shares/*.cfg und zwei Pfadfelder für Docker und VMs aus. Übertragen werden die in der [API](../API.md) genannten Felder. Für die Anzeige genügt eine eindeutige Seriennummer oder der passende Suffix nach Unterstrich. Das beweist weder Poolmitgliedschaft noch Vollständigkeit. Keine Vorauswahl beim Prüfimport. Die unabhängige manuelle Geräteauswahl bleibt verfügbar.
+
+Erste Profile für luks:zfs, zfs und btrfs. Gruppen × Breite ist eine Erwartung aus der Konfiguration. Abweichende Sondergeräte, Array und Parität, diskIdSlot, super.dat, Docker-XML und tatsächliche Dateibelegung sind noch ungeprüft. Nur /mnt/user-Pfade liefern automatisch einen Freigabenamen.

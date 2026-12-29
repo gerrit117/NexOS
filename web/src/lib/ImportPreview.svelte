@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UnraidPreview from './UnraidPreview.svelte';
   import LockStatus from "./LockStatus.svelte";
   import PoolCheck from "./PoolCheck.svelte";
   type Candidate={disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string};
@@ -18,6 +19,7 @@
         <label><input type="radio" name="origin" value={origin} bind:group={source}/>{origin}</label>
       {/each}
     </fieldset>
+    {#if source==="Unraid"&&canCheck}<UnraidPreview {onunauthorized}/>{/if}
   {:else if step===2}
     <div class="heading">
       <h3>{source} · Geräte auswählen</h3>

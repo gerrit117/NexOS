@@ -97,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/storage/files", s.admin(s.handleFiles))
 	mux.Handle("POST /api/v1/storage/manage", s.admin(s.handleManage))
 	mux.Handle("GET /api/v1/storage/options", s.admin(s.handleOptions))
+	mux.Handle("POST /api/v1/storage/unraid", s.admin(s.handleUnraid))
 	mux.Handle("GET /api/v1/storage/roles", s.admin(s.handleStorageRoles))
 	mux.Handle("PUT /api/v1/storage/roles", s.admin(s.handleStorageRoles))
 	mux.Handle("GET /api/v1/storage/progress", s.admin(s.handleProgress))

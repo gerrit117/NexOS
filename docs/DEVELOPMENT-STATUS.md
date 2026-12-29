@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 1, Version `0.2.2~storage1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2a, Version `0.2.2~storage2a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 1, Versio
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 2–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 2b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -132,3 +132,9 @@ Nach Sicherung von Datenbank und Konfiguration vier Pakete installiert. Nach der
 Linux-Tests und Go vet, 49 Webtests, Svelte-Prüfung, beide Web-Builds und bestehende Speicher-Browsertests bestanden. Rollen mit simulierter API bei 320, 375 und 1320 Pixeln geprüft. Auf nexos-dev Systemdateisystem unter eingeschränktem Dienstkonto erkannt, Pool und zwei Datasets lesend geprüft. Mit isolierter Testdatenbank drei Rollen zugewiesen, konkurrierende Änderung abgewiesen, Datenbank erneut geöffnet und Zuordnung entfernt. Keine Schreibprüfung mit der laufenden WebUI.
 
 Nach Konfigurations- und Datenbanksicherung vier Pakete in Version `0.2.2~storage1` installiert, SHA-256 auf VM und Mac bestätigt. HTTPS 200, Rollen ohne Anmeldung 401. Keine Rollen in der laufenden Datenbank zugewiesen. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes folgt Speicher 2, die lesende Erkennung mit Abhängigkeiten und Vorschau einschließlich Unraid.
+
+### Speicher 2a · Unraid-Konfiguration
+
+29.12.2026 · [Vorschau](adr/0032-migrationsassistent.md) unter Speicher → Import vorbereiten. Feldnamen am Bootstick lesend abgeglichen. Synthetischer Referenzfall mit zwei RAIDZ1-Gruppen, Btrfs, fehlenden, geschützten und doppelt zugeordneten Geräten sowie Appdata und VMs. Keine reale Migration. [Desktop](screenshots/storage/abgleich-breit.png) · [Mobil](screenshots/storage/abgleich-schmal.png).
+
+Go-Tests und vet, Python-Tests, Svelte, beide Builds und 51 Webtests bestanden. Node 20 der VM unterstützt den Testaufruf mit glob nicht, deshalb dort npm exec mit Node 22. Browser mit simulierter API ab 320 px und bestehende Speichertests bestanden. Auf der VM angemeldeter Test der API mit isolierter Datenbank und echter Inventur. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage2a installiert. HTTPS erreichbar, anonyme Vorschau 401, Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit 2b, Geräteidentität und Bootschutz.
