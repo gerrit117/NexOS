@@ -57,3 +57,9 @@ Zusätzlich zu Root, Boot und EFI schützen bekannte Einhängepunkte von Live-Me
 ### Speicher 2c · Erwartete ZFS-Gruppen
 
 Die manuelle Auswahl bleibt unabhängig. Bei eindeutiger Zuordnung kann der Benutzer einen Pool ausdrücklich auswählen. Das bindet den Prüfimport an die gesamte Gruppe. Der Speicherhelfer vergleicht bei jedem Aufruf die Konfiguration mit dem aktuellen Bestand. Er prüft Gruppe und Breite anhand des ZFS-Status, einschließlich Klasse und Typ der Mitglieder. Vor einer Übernahme erfolgt der Prüfimport erneut. Unterstützt sind single, mirror und raidz1 bis raidz3 mit einheitlicher Breite, normalen Geräten und höchstens 32 Mitgliedern. Die genaue Position einzelner Platten innerhalb der Gruppen wird nicht aus der Reihenfolge in der Konfiguration abgeleitet. Unbekannte oder zusätzliche Klassen im geprüften Baum verhindern den Profilabgleich.
+
+### Speicher 2d · Docker-Vorlagen
+
+Optionale Auswertung von plugins/dockerMan/templates-user/*.xml im Browser. Nur Config mit Type="Path" in Container. Namen bleiben lokal, der Server erhält Verweise per Index. Mehrere Bindings derselben Vorlage auf einer Freigabe werden zusammengefasst. Direkte Poolpfade werden gegen die Freigaberegel geprüft. Fehlende Regeln und widersprüchliche Verweise erfordern eine spätere manuelle Entscheidung. Ein Vorlageneintrag belegt weder einen aktiven Container noch vorhandene Dateien.
+
+Höchstens 512 Vorlagen, 256 KiB pro Datei, zusammen 8 MiB vor der Extraktion. Keine DTD, externen Entitäten oder Stylesheets. Unlesbare und alte Vorlagen mit Data oder Volume werden als übersprungen gezählt. Nicht zuordenbare Pfade werden gezählt. Keine Auswertung von Skripten, Variablen oder zusätzlichen Docker-Argumenten. Testdaten enthalten absichtlich ungültiges XML und eine externe Referenz. Keine Kopie realer Vorlagen im Repository.

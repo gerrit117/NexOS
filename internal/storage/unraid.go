@@ -6,10 +6,11 @@ import (
 )
 
 type Unraid struct {
-	Pools   []UnraidPool  `json:"pools"`
-	Shares  []UnraidShare `json:"shares"`
-	Appdata string        `json:"appdata"`
-	VM      string        `json:"vm"`
+	Links   []TemplateLink `json:"links,omitempty"`
+	Pools   []UnraidPool   `json:"pools"`
+	Shares  []UnraidShare  `json:"shares"`
+	Appdata string         `json:"appdata"`
+	VM      string         `json:"vm"`
 }
 type UnraidPool struct {
 	Name    string   `json:"name"`
@@ -36,6 +37,8 @@ type MemberHint struct {
 	Issue  string `json:"issue,omitempty"`
 }
 type ShareHint struct {
+	Templates []int    `json:"templates,omitempty"`
+	Direct    []string `json:"direct,omitempty"`
 	Name      string   `json:"name"`
 	Locations []string `json:"locations"`
 	Uses      []string `json:"uses"`
@@ -52,6 +55,14 @@ func (u Unraid) Valid() bool {
 	}
 	if len(u.Pools) == 0 || len(u.Pools) > 64 || len(u.Shares) > 512 || !valid(u.Appdata) || !valid(u.VM) {
 		return false
+	}
+	if len(u.Links) > 1024 {
+		return false
+	}
+	for _, l := range u.Links {
+		if !l.valid() || !valid(l.Share) || !valid(l.Pool) {
+			return false
+		}
 	}
 	names := map[string]bool{}
 	for _, p := range u.Pools {
@@ -156,6 +167,7 @@ func (u Unraid) Preview(inv Inventory) UnraidReport {
 		}
 		r.Shares = append(r.Shares, h)
 	}
+	r.applyTemplates(u.Links)
 	return r
 }
 

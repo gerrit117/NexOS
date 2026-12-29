@@ -12,8 +12,12 @@ data={'/me':dict(isAdmin=True,username='Anna',permissions=[]),'/setup/status':{}
       '/navigation':dict(items=[]),'/notifications':[], '/notifications/summary':{},
       '/storage':inventory,'/storage/options':dict(drives=[],pools=[])}
 requests=[]
+external=[]
 
 def respond(route):
+    if urlparse(route.request.url).hostname!='nexos.test':
+        external.append(route.request.url)
+        return route.abort()
     path=urlparse(route.request.url).path
     if not path.startswith('/api/v1/'):
         return route.fulfill(path='web/dist'+('/index.html' if path=='/' else path))
@@ -26,7 +30,8 @@ def respond(route):
         requests.append(route.request.post_data_json)
         if len(requests)%2==0:
             return route.fulfill(json=dict(pools=[dict(name='Archiv',expected=8,
-                members=[dict(device='sd'+c) for c in 'bcdefghi'])],shares=[]))
+                members=[dict(device='sd'+c) for c in 'bcdefghi'])],
+                shares=[dict(name='Fotos',locations=['Archiv'],uses=[],templates=[0],direct=['Archiv'])]))
         return route.fulfill(json=dict(pools=[dict(name='Archiv',expected=8,issue='Gerätezuordnung offen',
             members=[dict(device='sd'+c) for c in 'bcdefgh']+[dict(issue='Gerät fehlt oder Kennung unbekannt')])],
             shares=[dict(name='Fotos',locations=['Archiv'],uses=[],issue='Speicherort prüfen')]))
@@ -41,6 +46,19 @@ with sync_playwright() as pw,TemporaryDirectory(dir='web') as temp:
     (root/'shares/Fotos.cfg').write_text('shareUseCache="only"\nshareCachePool="Archiv"')
     (root/'docker.cfg').write_text('UNKNOWN=exclude')
     (root/'keyfile').write_text('exclude')
+    templates=root/'plugins/dockerMan/templates-user'
+    templates.mkdir(parents=True)
+    (templates/'photo.xml').write_text("""<Container version="2">
+        <Name>PhotoDemo</Name>
+        <Config Type="Path">/mnt/user/Fotos/exclude</Config>
+        <Config Type="Path">/mnt/user/Fotos/exclude2</Config>
+        <Config Type="Path">/mnt/Archiv/Fotos/exclude</Config>
+        <Config Type="Path">/var/run/exclude</Config>
+        <Config Type="Variable">exclude</Config>
+        <Config Type="Variable">/mnt/user/ignore/ignore</Config>
+        </Container>""")
+    (templates/'bad.xml').write_text('<!DOCTYPE x [<!ENTITY x SYSTEM "https://example.invalid/x">]><Container>&x;</Container>')
+    (templates/'malformed.xml').write_text('<Container>')
     browser=pw.chromium.launch()
     for width,title in [(1320,'breit'),(375,'schmal'),(320,'klein')]:
         page=browser.new_page(viewport=dict(width=width,height=890))
@@ -59,7 +77,17 @@ with sync_playwright() as pw,TemporaryDirectory(dir='web') as temp:
         if width>320:
             wizard.screenshot(path=f'docs/screenshots/storage/abgleich-{title}.png')
         assert not wizard.get_by_text('Archiv auswählen').count()
+        assert 'links' not in requests[-1]
+        wizard.get_by_label('Docker-Vorlagen einbeziehen').check()
         wizard.locator('input[webkitdirectory]').set_input_files(root)
+        wizard.get_by_text('1 Docker-Vorlage',exact=True).click()
+        wizard.get_by_text('PhotoDemo',exact=False).wait_for()
+        wizard.get_by_text('2 übersprungen · 1 Pfad offen',exact=False).wait_for()
+        assert requests[-1]['links']==[dict(share='Fotos',pool='',templates=[0]),dict(share='Fotos',pool='Archiv',templates=[0])]
+        assert 'PhotoDemo' not in json.dumps(requests) and 'exclude' not in json.dumps(requests)
+        assert not external
+        if width>320:
+            wizard.screenshot(path=f'docs/screenshots/storage/vorlagen-{title}.png')
         wizard.get_by_text('Archiv auswählen').click()
         assert wizard.locator('input[type=checkbox]:checked:disabled').count()==8
         if width>320:

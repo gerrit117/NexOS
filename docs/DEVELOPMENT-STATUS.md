@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2c, Version `0.2.2~storage2c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2d, Version `0.2.2~storage2d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2c, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 2d–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 3–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -150,3 +150,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 51 Webtests und Speicher-Bro
 29.12.2026 · [Profilabgleich](adr/0032-migrationsassistent.md). [Desktop](screenshots/storage/poolauswahl-breit.png) · [Mobil](screenshots/storage/poolauswahl-schmal.png). Echte ZFS-Topologien auf Dateien und virtuellen Blockgeräten geprüft. Auf nexos-dev acht neue LUKS2-Testgeräte mit zwei RAIDZ1-Gruppen erstellt und exportiert. Probe über die interne Prüffunktion mit synthetischen Seriennummern und realen LUKS-UUIDs. Suche erfolgreich, eine Gruppe mit acht Mitgliedern abgewiesen, zwei Vierergruppen bestätigt. Keine dauerhafte Übernahme. Keine offenen Testpools, Zuordnungen oder Loop-Geräte.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 52 Webtests und Speicher-Browsertests bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage2c installiert. HTTPS erreichbar, Vorschau anonym gesperrt, bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes 2d, Speicherabhängigkeiten aus Docker-Vorlagen.
+
+### Speicher 2d · Docker-Vorlagen und Freigaben
+
+29.12.2026 · [Vorlagen](adr/0032-migrationsassistent.md) optional im Browser auswerten. [Desktop](screenshots/storage/vorlagen-breit.png) · [Mobil](screenshots/storage/vorlagen-schmal.png). Struktur auf Unraid lesend geprüft. Synthetische XML-Vorlagen mit mehrfachen Verweisen, ungültigem XML, Variablen und externem Verweis geprüft. Keine externen Anfragen und keine Vorlagennamen oder vollständigen Pfade im Vorschauaufruf. Widerspruch zwischen direktem Pool und Freigabe mit isolierter API auf nexos-dev erkannt.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests und Speicher-Browsertests bestanden. Nach Textkorrektur Browserprüfung und Paketbau wiederholt. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage2d installiert. HTTPS erreichbar, Vorschau anonym gesperrt, bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes Speicher 3a, Importauswahl wieder aufnehmen. Keine automatische Dateibelegungserkennung oder Übernahme von Vorlagen.

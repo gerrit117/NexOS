@@ -30,3 +30,17 @@ test('Offer only complete supported groups for the ZFS check',()=>{
   assert.ok(!supportedPool({...p,profile:'special'}));
   assert.ok(!supportedPool({...p,type:'btrfs'}));
 });
+
+import {location,templateLinks} from '../src/lib/templateLinks.ts';
+test('Template paths only disclose share and known pool',async()=>{
+  assert.deepEqual(location('/mnt/user/apps/private',[]),{share:'apps',pool:''});
+  assert.deepEqual(location('/mnt/fast/VM storage/guest',['fast']),{share:'VM storage',pool:'fast'});
+  for(const path of ['/mnt/user/','/mnt/fast','/mnt/user/../key','/mnt/user/apps/../../key','/mnt/user/$APP/data','/var/run','/mnt/disk1/x']){
+    assert.equal(location(path,['fast']),undefined);
+  }
+  const dir='plugins/dockerMan/templates-user/';
+  const result=await templateLinks([file(dir+'x.xml','<!DOCTYPE x>'),file(dir+'y.xml','<?xml-stylesheet href="remote"?>'),
+    file(dir+'z.xml','<!ENTITY x>'),file('plugins/private.xml','')],[]);
+  assert.equal(result.skipped,3);
+  assert.deepEqual(result.links,[]);
+});

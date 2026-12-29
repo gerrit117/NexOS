@@ -44,3 +44,21 @@ func TestUnraidReference(t *testing.T) {
 		t.Fatal("path")
 	}
 }
+
+func TestTemplateDependencies(t *testing.T) {
+	u := Unraid{Pools: []UnraidPool{{Name: "cache"}}, Shares: []UnraidShare{{Name: "Apps", Mode: "only", Primary: "cache"}},
+		Links: []TemplateLink{{"Apps", "", []int{1, 2}}, {"Apps", "other", []int{0, 2}}, {"Unknown", "cache", []int{3}}}}
+	if !u.Valid() {
+		t.Fatal("valid links")
+	}
+	r := u.Preview(Inventory{})
+	if len(r.Shares) != 2 || len(r.Shares[0].Templates) != 3 || r.Shares[0].Direct[0] != "other" || r.Shares[0].Issue != "Vorlage verweist auf einen anderen Pool" || r.Shares[1].Issue != "Freigaberegel fehlt" {
+		t.Fatal(r)
+	}
+	for _, ids := range [][]int{nil, {-1}, {0, 0}, {512}, {2, 1}} {
+		u.Links[0].Templates = ids
+		if u.Valid() {
+			t.Fatal(ids)
+		}
+	}
+}
