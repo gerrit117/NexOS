@@ -36,7 +36,7 @@ var enginePercent atomic.Int32
 
 func EngineProgress() int32 { return enginePercent.Load() }
 
-func engineDataset(pool, dataset string) bool {
+func EngineDataset(pool, dataset string) bool {
 	return dataset == pool+"/nexos-engine-docker" || dataset == pool+"/nexos-engine-containerd"
 }
 

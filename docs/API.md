@@ -502,3 +502,13 @@ Bei `POST /api/v1/system/docker/appdata/restore` mit `action: inspect` enthält 
 `GET /api/v1/extensions/catalog` benötigt `plugins.read`. Liefert `apiVersion`, `core` mit installierten Versionen von nexos-web und nexos-broker sowie `packages` aus dem lokalen APT-Index. Die Namen der Pakete beginnen mit nexos-plugin-. Die Antwort enthält den Namen ohne Präfix, `installed`, `candidate`, `depends`, `update` und optional `service` für die gleichnamige systemd-Unit. Das Zeitlimit beträgt acht Sekunden. HTTP 503 bedeutet, dass der Index nicht gelesen werden konnte. Die Abfrage hat keine Paketaktionen und aktualisiert keine Quellen.
 
 `GET /api/v1/plugins` mit `plugins.read` liefert die registrierten Erweiterungen im Feld `plugins`. `POST /api/v1/plugins/scan` und `POST /api/v1/plugins/{name}/enable` oder `disable` erfordern `plugins.manage`. Nach Änderungen die Einträge und Einstellungen aus `GET /api/v1/navigation` neu laden. Das Änderungsprotokoll verwendet `GET /api/v1/audit?limit=200` mit `audit.read`. [Aufbau und Grenzen](adr/0039-erweiterungszentrum.md).
+
+## Speicherrollen
+
+`GET /api/v1/storage/roles` und `PUT /api/v1/storage/roles` erfordern HTTPS und Adminrechte. GET liefert `revision` und `targets`. Jedes Ziel enthält `id`, `name`, `kind` und `roles` sowie optional `free` in Bytes, `system` und den Sperrgrund `blocked`. Die Zielkennung unverändert übernehmen. Beispiel für PUT
+
+```json
+{"revision":3,"id":"pool:42","roles":["appdata","vm","download"]}
+```
+
+Der Aufruf ersetzt die Rollen eines einzelnen Speicherorts. Zulässige Werte sind `appdata`, `docker`, `vm`, `download`, `extract`, `transcode`, `library`, `archive` und `backup`. Ein explizit leeres Array entfernt die Zuordnung. Fehlende Felder, doppelte und unbekannte Rollen ergeben HTTP 400. Bei Konflikten (HTTP 409) Bestand neu laden und Auswahl prüfen. Erfolgreiche Änderungen liefern die aktualisierte Übersicht. [Wirkung und Grenzen](adr/0040-speicherrollen.md).

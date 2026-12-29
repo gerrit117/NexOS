@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist das Erweiterungszentrum, Version `0.2.2~organize5.5~extensions1.1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum und gruppierte Navigation sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 1, Version `0.2.2~storage1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist das Erweiterungsze
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 2–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -124,3 +124,11 @@ Datenbank und Konfiguration vor Installation gesichert. Vier Pakete `0.2.2~organ
 Linux-Tests, Go vet, Svelte-Prüfung, beide Web-Builds und 49 Webtests bestanden. Chromium mit isolierten API-Antworten bei 320, 390 und 1360 Pixeln, hell und dunkel, Leserechte, Verwaltung, Docker ohne allgemeine Erweiterungsrechte, Bestätigung und Abbruch, Navigation nach Änderungen, Fehler und leerer Bestand geprüft. Docker-Einstellungstests bestanden. Auf nexos-dev echten Katalog unter eingeschränktem Dienstkonto vor und nach Installation geprüft. Keine Änderung der Docker-Aktivierung auf der laufenden VM und keine vollständige Browserprüfung mit echter Adminsitzung.
 
 Nach Sicherung von Datenbank und Konfiguration vier Pakete installiert. Nach der optischen Korrektur erneut Webtests, Builds und Installation mit Version `0.2.2~organize5.5~extensions1.1`. Prüfsummen auf VM und Mac bestätigt, HTTPS 200 und Katalog anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert. Keine fehlgeschlagenen Dienste. Temporärer Build entfernt. Weiter mit Speicher 1, den Rollen für Datenträger und Speicherorte.
+
+### Speicher 1 · Rollen
+
+29.12.2026 · [Speicherrollen](adr/0040-speicherrollen.md) für Dateisysteme, ZFS-Pools und Datasets mit stabilen Kennungen. System wird automatisch erkannt. Mehrere Rollen je Ziel, Konflikterkennung und Protokollierung. Reine Planung ohne Datenbewegung oder Änderung der Dienstpfade.
+
+Linux-Tests und Go vet, 49 Webtests, Svelte-Prüfung, beide Web-Builds und bestehende Speicher-Browsertests bestanden. Rollen mit simulierter API bei 320, 375 und 1320 Pixeln geprüft. Auf nexos-dev Systemdateisystem unter eingeschränktem Dienstkonto erkannt, Pool und zwei Datasets lesend geprüft. Mit isolierter Testdatenbank drei Rollen zugewiesen, konkurrierende Änderung abgewiesen, Datenbank erneut geöffnet und Zuordnung entfernt. Keine Schreibprüfung mit der laufenden WebUI.
+
+Nach Konfigurations- und Datenbanksicherung vier Pakete in Version `0.2.2~storage1` installiert, SHA-256 auf VM und Mac bestätigt. HTTPS 200, Rollen ohne Anmeldung 401. Keine Rollen in der laufenden Datenbank zugewiesen. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes folgt Speicher 2, die lesende Erkennung mit Abhängigkeiten und Vorschau einschließlich Unraid.

@@ -52,14 +52,14 @@ func TestChanges(t *testing.T) {
 			if args[2] == "-o" && args[3] == "name,guid" {
 				return "archiv@vorher\t555", nil
 			}
-			return "archiv\t123\t800\t2000\t0\tlz4\t-\t-\tnone\tno\t123\narchiv/privat\t456\t0\t1000\t0\tzstd\tarchiv/privat\tunavailable\tpassphrase\tno\t0", nil
+			return "archiv\t123\t800\t2000\t0\tlz4\t-\t-\tnone\tno\t123\toff\narchiv/privat\t456\t0\t1000\t0\tzstd\tarchiv/privat\tunavailable\tpassphrase\tno\t0\ton", nil
 		}
 		commandLine = strings.Join(args, " ")
 		return "", nil
 	}
 	ctx := t.Context()
 	items, e := datasets(ctx, call, "archiv")
-	if e != nil || len(items) != 2 || len(items[0].Snapshots) != 1 || items[0].Snapshots[0] != "vorher" {
+	if e != nil || len(items) != 2 || items[0].ReadOnly || !items[1].ReadOnly || len(items[0].Snapshots) != 1 || items[0].Snapshots[0] != "vorher" {
 		t.Fatal(items, e)
 	}
 	c := Change{Name: "archiv", GUID: "42", Dataset: "archiv", DatasetID: "123", Compression: "lz4", Limit: 1024, Child: "Fotos"}

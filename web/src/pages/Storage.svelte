@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StorageRoles from '../lib/StorageRoles.svelte';
   import StartupPanel from '../lib/Startup.svelte';
   import Protection from '../lib/Protection.svelte';
   import NewPool,{type Options} from '../lib/NewPool.svelte';
@@ -28,6 +29,7 @@
   type Pool = { name:string; state:string; members:string[];
     datasets:{source:string;target:string;used:number|null;avail:number|null}[] };
   let options=$state<Options>(),creating=$state(false),manageError=$state('');
+  let roles=$state(false);
   let working=$state(false);
   type Inventory = {canCheck?:boolean;stats?:PoolStatus[];candidates:{disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string}[];at:string; disks:Device[]; pools:Pool[]; warnings:string[]};
   let preview=$state(false);
@@ -67,11 +69,13 @@
 <div class="titlebar">
   <div><h1>Speicher</h1><p class="muted">{#if data}Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
   <div class="actions">
+  {#if data?.canCheck && !error}<button class="btn" disabled={busy||working} onclick={()=>roles=true}>Speicherrollen</button>{/if}
   {#if options&&!error}<button class="btn" disabled={busy||working} onclick={()=>{creating=!creating;preview=false}}>{creating?'Anlage schließen':'Pool erstellen'}</button>{/if}
   {#if data&&!error}<button class="btn" disabled={busy||working} onclick={()=>{preview=!preview;creating=false}}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
   <button class="btn" disabled={busy||working} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
   </div>
 </div>
+{#if roles && data?.canCheck}<StorageRoles {size} {onunauthorized} close={()=>roles=false}/>{/if}
 {#if manageError}<p role="alert">{manageError}</p>{/if}
 {#if creating&&options}<NewPool {options} {size} bind:working reload={load}/>{/if}
 {#if options?.startup?.length}

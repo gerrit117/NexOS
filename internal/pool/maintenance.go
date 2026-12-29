@@ -123,7 +123,7 @@ func preview(ctx context.Context, c Change, ds []Dataset, docker Consumers) (Imp
 	}
 	var paths []string
 	for _, d := range ds {
-		if d.Mounted && engineDataset(c.Name, d.Name) {
+		if d.Mounted && EngineDataset(c.Name, d.Name) {
 			return p, errors.New("Docker nutzt diesen Pool als Systemspeicher.")
 		}
 		if !d.Mounted || d.Folder == nil {

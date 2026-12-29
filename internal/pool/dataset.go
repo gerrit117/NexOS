@@ -13,6 +13,7 @@ import (
 )
 
 type Dataset struct {
+	ReadOnly      bool              `json:"readonly"`
 	Plan          *Schedule         `json:"plan,omitempty"`
 	SnapshotIDs   map[string]string `json:"snapshotIds,omitempty"`
 	SnapshotBytes uint64            `json:"snapshotBytes"`
@@ -34,7 +35,7 @@ func datasets(ctx context.Context, call command, name string) ([]Dataset, error)
 	if !safeName.MatchString(name) {
 		return nil, invalid
 	}
-	raw, e := call(ctx, nil, "zfs", "list", "-Hpr", "-o", "name,guid,used,avail,quota,compression,encryptionroot,keystatus,keyformat,mounted,usedbysnapshots", "-t", "filesystem", name)
+	raw, e := call(ctx, nil, "zfs", "list", "-Hpr", "-o", "name,guid,used,avail,quota,compression,encryptionroot,keystatus,keyformat,mounted,usedbysnapshots,readonly", "-t", "filesystem", name)
 	if e != nil {
 		return nil, failure("Dataset-Abfrage")
 	}
@@ -60,10 +61,10 @@ func datasets(ctx context.Context, call command, name string) ([]Dataset, error)
 	var out []Dataset
 	for _, row := range strings.Split(strings.TrimSpace(raw), "\n") {
 		f := strings.Split(row, "\t")
-		if len(f) != 11 || !number.MatchString(f[1]) {
+		if len(f) != 12 || !number.MatchString(f[1]) {
 			return nil, invalid
 		}
-		d := Dataset{Name: f[0], ID: f[1], Compression: f[5], Root: f[6], KeyState: f[7], Format: f[8], Mounted: f[9] == "yes", Snapshots: index[f[0]], SnapshotIDs: ids[f[0]]}
+		d := Dataset{ReadOnly: f[11] != "off", Name: f[0], ID: f[1], Compression: f[5], Root: f[6], KeyState: f[7], Format: f[8], Mounted: f[9] == "yes", Snapshots: index[f[0]], SnapshotIDs: ids[f[0]]}
 		d.SnapshotBytes, e = strconv.ParseUint(f[10], 10, 64)
 		if e != nil {
 			return nil, invalid
@@ -95,7 +96,7 @@ func modify(ctx context.Context, c Change, call command) (any, error) {
 			break
 		}
 	}
-	if engineDataset(c.Name, d.Name) {
+	if EngineDataset(c.Name, d.Name) {
 		return nil, errors.New("Dieses Dataset ist für Docker reserviert.")
 	}
 	if d.Name == "" {

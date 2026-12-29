@@ -84,6 +84,8 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/storage/files":                 {kindAdmin, ""},
 	"POST /api/v1/storage/manage":                {kindAdmin, ""},
 	"GET /api/v1/storage/options":                {kindAdmin, ""},
+	"GET /api/v1/storage/roles":                  {kindAdmin, ""},
+	"PUT /api/v1/storage/roles":                  {kindAdmin, ""},
 	"GET /api/v1/storage/progress":               {kindAdmin, ""},
 	"POST /api/v1/storage/check":                 {kindAdmin, ""},
 	"GET /api/v1/storage/history":                {kindPerm, rbac.StorageRead},

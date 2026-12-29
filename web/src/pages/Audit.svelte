@@ -9,6 +9,7 @@
   let loaded = $state(false);
 
   const labels: Record<string, string> = {
+    'storage.roles': 'Speicherrollen geändert',
     'auth.login': 'Anmeldung',
     'auth.logout': 'Abmeldung',
     'setup.complete': 'Ersteinrichtung',
