@@ -516,3 +516,5 @@ Der Aufruf ersetzt die Rollen eines einzelnen Speicherorts. Zulässige Werte sin
 ### Unraid-Vorschau
 
 `POST /api/v1/storage/unraid` (Admin, HTTPS, bis 64 KiB). JSON mit pools (name, type, profile, width, groups, ids), shares (name, mode, primary, secondary), appdata und vm (Freigabenamen). Liefert pools mit expected, members und optional issue sowie shares mit locations, uses und optional issue. Keine Rohdateien, kein Speichern und keine Geräteaktion. Mehrdeutige Zuordnungen einzeln prüfen. Siehe [Migrationsassistent](adr/0032-migrationsassistent.md).
+
+Ab Speicher 2b liefert `GET /api/v1/storage` pro Gerät bei Verfügbarkeit wwn, partuuid, parttype und pttype sowie boot für erkannte Bootpfade und identityConflict bei mehrfach erkannter WWN oder PARTUUID auf verschiedenen Geräten. Die Kennungen sind Suchhilfen, keine Schreibfreigabe. Gleiche Pool-UUIDs verschiedener ZFS-Mitglieder sind zulässig.

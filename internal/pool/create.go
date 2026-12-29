@@ -27,7 +27,7 @@ func eligible(ctx context.Context, inv storage.Inventory, call command) []Drive 
 		counts[d.Serial]++
 	}
 	for _, d := range inv.Disks {
-		if d.System || d.ReadOnly || d.Removable || d.Type != "disk" || d.Size < 128<<20 || d.Serial == "" || counts[d.Serial] != 1 || len(d.Children) > 0 || d.UUID != "" || d.Mountpoint != "" || d.Fstype != "" || d.Label != "" || len(d.Pools) > 0 || !kernelName.MatchString(d.Kname) {
+		if d.Conflict || d.Table != "" || d.System || d.ReadOnly || d.Removable || d.Type != "disk" || d.Size < 128<<20 || d.Serial == "" || counts[d.Serial] != 1 || len(d.Children) > 0 || d.UUID != "" || d.Mountpoint != "" || d.Fstype != "" || d.Label != "" || len(d.Pools) > 0 || !kernelName.MatchString(d.Kname) {
 			continue
 		}
 		base := "/sys/class/block/" + d.Kname

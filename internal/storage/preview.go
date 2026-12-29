@@ -63,6 +63,8 @@ func preview(inv Inventory, unknownRoot bool) []Candidate {
 			switch {
 			case disk.System:
 				c.Blocked = "Systemlaufwerk"
+			case disk.Conflict:
+				c.Blocked = "Gerätekennung mehrfach vorhanden"
 			case unknownRoot:
 				c.Blocked = "Systemlaufwerk nicht sicher erkannt"
 			case busy:

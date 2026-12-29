@@ -69,7 +69,24 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=width,height=950))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=out/('speicher-'+title+'.png'),full_page=True)
+    original=data['disks'][0]
+    part='aaaabbbb-cccc-4000-8000-0123456789ab'
+    data['disks'][0]=dict(original,wwn='0x0000000000000001',pttype='gpt',identityConflict=True,
+        children=[dict(original['children'][0],boot=True,mountpoint='/run/live/medium',
+            partuuid=part,uuid='11112222-3333-4444-8555-123456789abc')])
+    page.reload()
+    page.get_by_text('Gerätekennung mehrfach vorhanden').wait_for()
+    page.get_by_label('Datenträger suchen').fill(part.upper())
+    assert page.get_by_role('region',name='Datenträger',exact=True).locator('article').count()==1
     page.locator('summary').first.click()
+    page.get_by_text(part,exact=True).wait_for()
+    page.get_by_text('Bootmedium',exact=False).wait_for()
+    for width,title in [(1320,'breit'),(320,'schmal')]:
+        page.set_viewport_size(dict(width=width,height=950))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.locator('article').first.screenshot(path=out/('kennung-'+title+'.png'))
+    page.set_viewport_size(dict(width=375,height=950))
+    data['disks'][0]=original
     page.get_by_text('Nicht verfügbar').first.wait_for()
     page.get_by_label('Datenträger suchen').fill('nexdata')
     assert page.locator('summary').count()==1
@@ -80,11 +97,11 @@ with sync_playwright() as pw:
     code=403
     page.get_by_role('button',name='Aktualisieren').click()
     page.locator('article').first.wait_for(state='detached')
-    assert calls==['GET']*3
+    assert calls==['GET']*4
     me.update(isAdmin=False,permissions=[])
     page.reload()
     page.get_by_role('heading',name='Profil',exact=False).first.wait_for()
-    assert not page.locator('a[href="#/storage"]').count() and len(calls)==3
+    assert not page.locator('a[href="#/storage"]').count() and len(calls)==4
     code=200
     me.update(permissions=['storage.read'])
     page.goto('about:blank')

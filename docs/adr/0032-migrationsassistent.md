@@ -47,3 +47,9 @@ Docker-Vorlagen enthielten Pfade, Ports, Variablen und Geräte. Vorlagen können
 Im Importdialog kann ein Administrator den Ordner config auswählen. Der Browser wertet nur pools/*.cfg, shares/*.cfg und zwei Pfadfelder für Docker und VMs aus. Übertragen werden die in der [API](../API.md) genannten Felder. Für die Anzeige genügt eine eindeutige Seriennummer oder der passende Suffix nach Unterstrich. Das beweist weder Poolmitgliedschaft noch Vollständigkeit. Keine Vorauswahl beim Prüfimport. Die unabhängige manuelle Geräteauswahl bleibt verfügbar.
 
 Erste Profile für luks:zfs, zfs und btrfs. Gruppen × Breite ist eine Erwartung aus der Konfiguration. Abweichende Sondergeräte, Array und Parität, diskIdSlot, super.dat, Docker-XML und tatsächliche Dateibelegung sind noch ungeprüft. Nur /mnt/user-Pfade liefern automatisch einen Freigabenamen.
+
+### Speicher 2b · Geräte und Bootmedien
+
+lsblk liefert WWN, Partitionstabelle und Partitionskennungen. Kollisionen auf verschiedenen Kernel-Geräten sperren die betroffenen Laufwerke für die Importauswahl, die Neuerstellung eines Pools und die Zuordnung von Dateisystemrollen. Die ZFS-Poolkennung kann mehreren Mitgliedern gemeinsam sein. Keine Ableitung der Betriebssystemversion aus Partitionsnamen.
+
+Zusätzlich zu Root, Boot und EFI schützen bekannte Einhängepunkte von Live-Medien das zugehörige Laufwerk. Das erfasst auch mehrere Einhängepunkte einer Partition. Ein unbekanntes Root-Gerät blockiert die Prüfimport-Auswahl weiterhin. Ein echter Live-Boot und nicht eingehängte Systeminstallationen benötigen eigene Erkennung und Abnahme.

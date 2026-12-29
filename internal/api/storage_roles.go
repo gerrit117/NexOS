@@ -38,11 +38,12 @@ func roleTargets(inv storage.Inventory, pools []pool.Status, plan store.StorageR
 		}
 		targets[t.ID] = t
 	}
-	var visit func(storage.Device, bool)
-	visit = func(d storage.Device, ro bool) {
+	var visit func(storage.Device, bool, bool)
+	visit = func(d storage.Device, ro, conflict bool) {
+		conflict = conflict || d.Conflict
 		ro = ro || d.ReadOnly
 		for _, child := range d.Children {
-			visit(child, ro)
+			visit(child, ro, conflict)
 		}
 		switch d.Fstype {
 		case "ext4", "ext3", "xfs", "btrfs", "ntfs", "ntfs3", "exfat":
@@ -65,17 +66,19 @@ func roleTargets(inv storage.Inventory, pools []pool.Status, plan store.StorageR
 		}
 		t := roleTarget{ID: "fs:" + strings.ToLower(d.UUID), Kind: d.Fstype, Name: label, Free: d.Available, System: d.Mountpoint == "/"}
 		switch {
+		case conflict:
+			t.Blocked = "Gerätekennung mehrfach vorhanden"
 		case ro:
 			t.Blocked = "Schreibgeschützt"
 		case d.Mountpoint == "":
 			t.Blocked = "Nicht eingehängt"
-		case d.Mountpoint == "/boot" || d.Mountpoint == "/boot/efi" || d.Mountpoint == "/efi":
+		case d.Boot || storage.BootPath(d.Mountpoint):
 			t.Blocked = "Bootpartition"
 		}
 		add(t)
 	}
 	for _, disk := range inv.Disks {
-		visit(disk, false)
+		visit(disk, false, false)
 	}
 	root := ""
 	for _, p := range inv.Pools {

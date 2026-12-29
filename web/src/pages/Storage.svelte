@@ -22,6 +22,7 @@
   type Device = {
     smart?:Smart;
     name:string; kname:string; kind:string; type:string; size:number; system:boolean;
+    wwn?:string;partuuid?:string;parttype?:string;pttype?:string;uuid?:string;boot?:boolean;identityConflict?:boolean;
     model:string; serial:string; tran:string; temperature:number|null; ro:boolean; rm:boolean;
     fstype:string; label:string; mountpoint:string; fsused:number|null; fsavail:number|null;
     fssize:number|null; pools?:string[]; children?:Device[];
@@ -38,7 +39,7 @@
   const pools=$derived(data?.pools??[]);
   const needle=$derived(query.trim().toLowerCase());
   const shown=$derived(disks.filter(d=>!needle||[d.kind,d.tran,d.model,d.serial,...(d.pools??[]),
-    ...layers(d).flatMap(n=>[n.name,n.kname,n.label,n.fstype,n.mountpoint])].join(' ').toLowerCase().includes(needle)));
+    ...layers(d).flatMap(n=>[n.name,n.kname,n.label,n.fstype,n.mountpoint,n.uuid,n.wwn,n.partuuid])].join(' ').toLowerCase().includes(needle)));
   function layers(d:Device):Device[]{return [d,...(d.children??[]).flatMap(layers)]}
   function size(v:number|null){
     if(v==null)return '–';
@@ -98,7 +99,7 @@
   <section class="stack" aria-label="Datenträger">
     <div class="heading">
       <h2>Datenträger</h2>
-      <input type="search" class="input" placeholder="Modell, Seriennummer oder Pool" aria-label="Datenträger suchen" bind:value={query}/>
+      <input type="search" class="input" placeholder="Modell, Kennung oder Pool" aria-label="Datenträger suchen" bind:value={query}/>
     </div>
     <div class="drives">
       {#each shown as d (d.kname)}
@@ -116,6 +117,7 @@
           <div class="actions">
             {#if d.system}<span class="badge system">Systemlaufwerk</span>{/if}
             {#each d.pools??[] as name}<span class="badge">ZFS · {name}</span>{/each}
+            {#if d.identityConflict}<span class="flag">Gerätekennung mehrfach vorhanden</span>{/if}
             {#if d.rm}<span class="badge">Wechselmedium</span>{/if}
             {#if d.ro}<span class="badge">Schreibgeschützt</span>{/if}
             {#each (data.candidates??[]).filter(c=>c.disk===d.kname&&c.layer==='LUKS') as c}
@@ -141,6 +143,8 @@
             <summary>Partitionen und Gerätedaten</summary>
             <dl>
               <dt>Seriennummer</dt><dd>{d.serial||'Nicht gemeldet'}</dd>
+              {#if d.wwn}<dt>WWN</dt><dd>{d.wwn}</dd>{/if}
+              {#if d.pttype}<dt>Partitionstabelle</dt><dd>{d.pttype.toUpperCase()}</dd>{/if}
               {#if !d.smart}<dt>SMART</dt><dd>Nicht verfügbar</dd>
               {:else}
                 {#if d.smart.at&&!d.smart.at.startsWith('0001')}<dt>SMART-Abfrage</dt><dd>{new Date(d.smart.at).toLocaleString('de-DE')}</dd>{/if}
@@ -154,8 +158,11 @@
             </dl>
             {#each layers(d).filter(n=>n!==d||n.fstype||n.mountpoint) as n}
               <div class="line">
-                <div><b>{n.name}</b> · {n.fstype||n.type}{n.label?' · '+n.label:''}
+                <div><b>{n.name}</b> · {n.fstype|| (n.type==='part'?'Signatur unbekannt':n.type)}{n.label?' · '+n.label:''}
+                  {#if n.boot} · Bootmedium{/if}
                   {#if n.mountpoint}<div class="muted">{n.mountpoint}</div>{/if}
+                  {#if n.partuuid}<div class="muted">PARTUUID <code>{n.partuuid}</code></div>{/if}
+                  {#if n.uuid}<div class="muted">UUID <code>{n.uuid}</code></div>{/if}
                 </div>
                 <span>{size(n.size)}</span>
               </div>

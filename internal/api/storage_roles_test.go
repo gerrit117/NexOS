@@ -93,3 +93,14 @@ func TestRoleChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleBootAndClones(t *testing.T) {
+	inv := storage.Inventory{Disks: []storage.Device{
+		{Children: []storage.Device{{UUID: "1", Mountpoint: "/run/live/medium", Fstype: "ext4"}}},
+		{Conflict: true, Children: []storage.Device{{UUID: "2", Mountpoint: "/media", Fstype: "xfs"}}},
+	}}
+	list := roleTargets(inv, nil, store.StorageRoles{})
+	if len(list) != 2 || list[0].Blocked == "" || list[1].Blocked == "" {
+		t.Fatal(list)
+	}
+}

@@ -23,6 +23,12 @@ type Device struct {
 	Type        string         `json:"type"`
 	Tran        string         `json:"tran"`
 	Model       string         `json:"model"`
+	WWN         string         `json:"wwn,omitempty"`
+	PartUUID    string         `json:"partuuid,omitempty"`
+	PartType    string         `json:"parttype,omitempty"`
+	Table       string         `json:"pttype,omitempty"`
+	Boot        bool           `json:"boot,omitempty"`
+	Conflict    bool           `json:"identityConflict,omitempty"`
 	Serial      string         `json:"serial"`
 	Size        uint64         `json:"size"`
 	UUID        string         `json:"uuid,omitempty"`
@@ -103,7 +109,16 @@ func temperature(k string) *float64 {
 	return nil
 }
 func systemPath(path string) bool {
-	return path == "/" || path == "/boot" || path == "/boot/efi" || path == "/efi"
+	return path == "/" || BootPath(path)
+}
+
+func BootPath(path string) bool {
+	for _, base := range []string{"/boot", "/efi", "/run/live/medium", "/lib/live/mount/medium", "/run/archiso/bootmnt", "/run/initramfs/live", "/cdrom", "/isodevice"} {
+		if path == base || strings.HasPrefix(path, base+"/") {
+			return true
+		}
+	}
+	return false
 }
 func build(blocks []Device, datasets []Dataset, states map[string]string) Inventory {
 	out := Inventory{At: time.Now().UTC(), Disks: []Device{}, Pools: []Pool{}, Warnings: []string{}}
@@ -130,6 +145,18 @@ func build(blocks []Device, datasets []Dataset, states map[string]string) Invent
 		}
 	}
 	systemFound := false
+	identities := map[string]map[string]bool{}
+	register := func(kind, value, name string) {
+		if value == "" || name == "" {
+			return
+		}
+		key := kind + ":" + strings.ToLower(value)
+		if identities[key] == nil {
+			identities[key] = map[string]bool{}
+		}
+		identities[key][name] = true
+	}
+
 	for _, d := range blocks {
 		if d.Type != "disk" || strings.HasPrefix(d.Kname, "zram") || strings.HasPrefix(d.Kname, "ram") {
 			continue
@@ -140,6 +167,11 @@ func build(blocks []Device, datasets []Dataset, states map[string]string) Invent
 		names := map[string]bool{}
 		var walk func(*Device)
 		walk = func(n *Device) {
+			register("part", n.PartUUID, n.Kname)
+			if n.Type == "disk" {
+				register("wwn", n.WWN, n.Kname)
+			}
+			n.Boot = BootPath(n.Mountpoint)
 			if systemPath(n.Mountpoint) {
 				d.System = true
 			}
@@ -147,6 +179,7 @@ func build(blocks []Device, datasets []Dataset, states map[string]string) Invent
 				systemFound = true
 			}
 			for _, m := range n.Mountpoints {
+				n.Boot = n.Boot || BootPath(m)
 				if systemPath(m) {
 					d.System = true
 				}
@@ -180,6 +213,20 @@ func build(blocks []Device, datasets []Dataset, states map[string]string) Invent
 		sort.Strings(d.Pools)
 		out.Disks = append(out.Disks, d)
 	}
+	for i := range out.Disks {
+		d := &out.Disks[i]
+		var check func(*Device)
+		check = func(n *Device) {
+			n.Conflict = len(identities["part:"+strings.ToLower(n.PartUUID)]) > 1 || n.Type == "disk" && len(identities["wwn:"+strings.ToLower(n.WWN)]) > 1
+			if n.Conflict {
+				d.Conflict = true
+			}
+			for j := range n.Children {
+				check(&n.Children[j])
+			}
+		}
+		check(d)
+	}
 	for _, p := range pools {
 		out.Pools = append(out.Pools, *p)
 	}
@@ -192,7 +239,7 @@ func build(blocks []Device, datasets []Dataset, states map[string]string) Invent
 }
 func Read(ctx context.Context) (Inventory, error) {
 	var devices struct{ Blockdevices []Device }
-	cmd := exec.CommandContext(ctx, "/usr/bin/lsblk", "-Jb", "-o", "NAME,KNAME,TYPE,TRAN,MODEL,SERIAL,SIZE,UUID,FSTYPE,LABEL,MOUNTPOINT,MOUNTPOINTS,FSUSED,FSAVAIL,FSSIZE,ROTA,RM,RO")
+	cmd := exec.CommandContext(ctx, "/usr/bin/lsblk", "-Jb", "-o", "NAME,KNAME,TYPE,TRAN,MODEL,SERIAL,WWN,PARTUUID,PARTTYPE,PTTYPE,SIZE,UUID,FSTYPE,LABEL,MOUNTPOINT,MOUNTPOINTS,FSUSED,FSAVAIL,FSSIZE,ROTA,RM,RO")
 	cmd.Env = []string{"LC_ALL=C.UTF-8"}
 	raw, err := cmd.Output()
 	if err != nil || json.Unmarshal(raw, &devices) != nil || devices.Blockdevices == nil {

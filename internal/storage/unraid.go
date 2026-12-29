@@ -175,6 +175,10 @@ func matchMember(id, kind string, inv Inventory) MemberHint {
 		return MemberHint{Issue: "Gerät fehlt oder Kennung unbekannt"}
 	}
 	h := MemberHint{Device: disk.Kname}
+	if disk.Conflict {
+		h.Issue = "Gerätekennung mehrfach vorhanden"
+		return h
+	}
 	if disk.System || disk.ReadOnly || disk.Kname == "" {
 		h.Issue = "Geschütztes Gerät"
 		return h

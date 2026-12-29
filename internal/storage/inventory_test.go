@@ -60,3 +60,34 @@ func TestUnraidPreview(t *testing.T) {
 		t.Fatal("Systemlaufwerk")
 	}
 }
+
+func TestLiveMedium(t *testing.T) {
+	for _, path := range []string{"/run/live/medium", "/run/initramfs/live", "/lib/live/mount/medium", "/cdrom", "/boot/efi", "/run/archiso/bootmnt", "/isodevice"} {
+		inv := build([]Device{{Type: "disk", Kname: "vda", Mountpoint: "/"}, {Type: "disk", Kname: "sda", Children: []Device{{Kname: "sda1", Mountpoints: []string{"/data", path}}, {Kname: "sda2", Fstype: "crypto_LUKS", UUID: "one"}}}}, nil, nil)
+		if !inv.Disks[1].System || !inv.Disks[1].Children[0].Boot || inv.Candidates[0].Blocked == "" {
+			t.Fatal(path)
+		}
+	}
+	if BootPath("/bootleg") || BootPath("/cdrom2") {
+		t.Fatal("prefix")
+	}
+}
+func TestClonedPartitions(t *testing.T) {
+	inv := build([]Device{{Type: "disk", Kname: "vda", Mountpoint: "/"},
+		{Type: "disk", Kname: "vdb", Children: []Device{{Kname: "vdb1", PartUUID: "A", Fstype: "zfs_member"}}},
+		{Type: "disk", Kname: "vdc", Children: []Device{{Kname: "vdc1", PartUUID: "a", Fstype: "zfs_member"}}},
+		{Type: "disk", Kname: "vdd", WWN: "abc"}, {Type: "disk", Kname: "vde", WWN: "ABC"}}, nil, nil)
+	for _, d := range inv.Disks[1:] {
+		if !d.Conflict {
+			t.Fatal(d)
+		}
+	}
+	for _, c := range inv.Candidates {
+		if c.Blocked == "" {
+			t.Fatal(c)
+		}
+	}
+	if inv.Disks[0].Conflict {
+		t.Fatal("empty identifiers")
+	}
+}
