@@ -6,7 +6,13 @@
 
   type Share={id:string;name:string;offline?:boolean};
   type Snapshot={time:string;id:string;frozen?:boolean;profile?:string};
-  type Contents={source:{id:string;path:string};apps:{name:string;image:string;bytes:number;variables:number;mounts:number}[]};
+  type Migration={
+    version:number;reference:string;local:boolean;network:string;keys:string[];
+    rule?:{after:Record<string,boolean>|null;delay:number};
+    ports:{host:number;container:number;protocol:string;ip:string}[]|null;
+    storage:{purpose:string;source:string;subpath?:string;target:string;readOnly:boolean;included:boolean}[];
+  };
+  type Contents={source:{id:string;path:string};apps:{name:string;image:string;bytes:number;variables:number;mounts:number;migration?:Migration}[]};
   type Plan={bytes:number;free:number;existing:string[];running:string[];attached:string[];confirm:string};
   let {shares,close,submitted,onlogout}:{shares:Share[];close:()=>void;submitted:(id:number)=>void;onlogout:()=>void}=$props();
   let dialog:HTMLDialogElement;
@@ -23,6 +29,19 @@
   function size(bytes:number){
     const u=Math.min(5,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1024)));
     return (bytes/1024**u).toLocaleString('de-DE',{maximumFractionDigits:1})+' '+['B','KiB','MiB','GiB','TiB','PiB'][u];
+  }
+  function downloadManifest(){
+    if(!contents)return;
+    const apps=contents.apps.filter(a=>names.includes(a.name)).map(a=>{
+      const {local,...config}=a.migration!;
+      return {name:a.name,image:a.image,...config};
+    });
+    const data={format:'nexos-appdata-migration-v1',snapshot,source:contents.source,apps};
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    link.download='nexos-migration-'+snapshot.slice(0,12)+'.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
   function date(s:Snapshot){return (s.frozen?'Vor Update · ':s.profile?'Zeitplan · ':'')+new Date(s.time).toLocaleString('de-DE')+' · '+s.id.slice(0,8)}
   function fail(e:unknown){
@@ -106,6 +125,41 @@
           {/if}
         {/each}
       </div>
+      {#if !plan && names.length}
+        <details class="migration">
+          <summary>Umzug prüfen</summary>
+          {#each contents.apps.filter(a=>names.includes(a.name)) as app}
+            {@const m=app.migration}
+            <article>
+              <strong>{app.name}</strong>
+              {#if m}
+                <div>Image · {m.local?'Lokal vorhanden':'Lokal nicht bestätigt'}</div>
+                <small class="mono">{m.reference}</small>
+                <div>Netzwerk · {m.network}</div>
+                {#each m.ports??[] as port}
+                  <div>{port.ip}:{port.host} → {port.container}/{port.protocol}</div>
+                {/each}
+                {#each m.storage as mount}
+                  <div>{mount.included?'Appdata gesichert':mount.purpose==='volume'?'Volume separat sichern':mount.purpose==='share'?'Freigabe neu zuordnen':'Ordner separat sichern'} · {mount.target}{mount.readOnly?' (nur lesen)':''}</div>
+                {/each}
+                {#if m.keys.length}<div>Neu eingeben · {m.keys.join(', ')}</div>{/if}
+                {#if !m.rule}
+                  <div>Startabhängigkeiten unbekannt</div>
+                {:else}
+                  {#each Object.entries(m.rule.after??{}) as [dep,healthy]}
+                    <div>Start nach {dep}{healthy?' (Healthcheck)':''} · {names.includes(dep)?'ausgewählt':'separat bereitstellen'}</div>
+                  {/each}
+                {/if}
+              {:else}
+                <div>Nur Dateiwiederherstellung verfügbar</div>
+              {/if}
+            </article>
+          {/each}
+          {#if contents.apps.filter(a=>names.includes(a.name)).every(a=>a.migration)}
+            <button type="button" class="btn btn-small" onclick={downloadManifest}>Manifest herunterladen</button>
+          {/if}
+        </details>
+      {/if}
       {#if !plan}
         <label class="field">Ziel
           <select class="input" disabled={busy} bind:value={mode} onchange={()=>error=''}>
@@ -142,6 +196,11 @@
   {/if}
 </dialog>
 <style>
+  .migration{margin:.85rem 0}
+  summary{cursor:pointer;font-weight:600}
+  article{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;font-size:.9rem;padding:.7rem 0}
+  article small{white-space:normal;overflow-wrap:anywhere}
+
   .entry small{flex-basis:100%} .field,p{margin-bottom:.75rem}
   dialog{width:min(34rem,calc(100vw - 2rem));max-height:90dvh;overflow:auto;overflow-wrap:anywhere;border:1px solid #8794ab55;border-radius:1rem;background:var(--panel,Canvas);color:inherit;padding:1.25rem}
   dialog::backdrop{background:#15263d70}

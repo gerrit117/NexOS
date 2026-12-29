@@ -87,7 +87,8 @@ Für die anschließenden Ausbauschritte gilt die [Vormerkliste für native Erwei
 - [x] [Docker 5.4a](adr/0035-appdata-sichern.md) · Manuelle Sicherungen für einen oder mehrere Appdata-Ordner mit vollständiger Rückleseprüfung.
 - [x] [Docker 5.4b](adr/0036-appdata-wiederherstellen.md) · Sicherungsstände auswählen und nach Vorschau am bisherigen oder neuen Ort wiederherstellen. Konflikte und Rückkehr bei Fehlern prüfen.
 - [x] [Docker 5.4c](adr/0037-appdata-zeitplaene.md) · Profile, Zeitpläne, Aufbewahrung, Benachrichtigungen, Integritätsprüfung und optionale Sicherung vor Updates.
-- [ ] Docker 5.4d · Portables Manifest, Abhängigkeiten, Speicherzwecke und Wiederherstellung in getrennter Umgebung für spätere Migration prüfen. Container-Sicherungen allein sichern keine Volume-Daten. Für den [Frozen State](adr/0037-appdata-zeitplaene.md) Image-Verfügbarkeit, Konfiguration, Schreibpause, Datenabdeckung und Rückkehr nach einer Migration prüfen.
+- [x] [Docker 5.4d](adr/0038-appdata-migration.md) · Manifest, Abhängigkeiten, Speicherzuordnung und Migrationsprobe mit getrennten Containern und Datasets auf nexos-dev.
+- [ ] Im Speicherblock die Übernahme auf einen zweiten Server prüfen. Für den [Frozen State](adr/0037-appdata-zeitplaene.md) Image sichern, Schreibpause bis zum Wechsel gewährleisten, externe Daten und Geheimnisse zuordnen und vollständige Rückkehr nach einer Migration prüfen.
 - [ ] Mittlere Priorität · Speicherverbrauch pro Anwendung mit nachvollziehbarer Behandlung gemeinsam genutzter Daten.
 
 ### Erweiterungen

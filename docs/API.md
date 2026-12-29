@@ -492,3 +492,7 @@ Antwort mit `bytes`, `free`, `running` und `confirm`. Zur Ausführung denselben 
 ```
 
 `interval` erlaubt daily, weekly (1 Montag bis 7 Sonntag) oder monthly (1–31). `keep` ist die Zahl aufzubewahrender Profilstände, 0 behält alle. `before` aktiviert geschützte Sicherungen vor Updates. Aktionen `pause`, `resume`, `delete` und `run` benötigen die Profil-ID in `id`. Bei `run` liefert HTTP 202 die Auftrags-ID. Die Wiederherstellung kennzeichnet Profilstände mit `profile` und geschützte Stände zusätzlich mit `frozen: true`. [Ablauf und Grenzen](adr/0037-appdata-zeitplaene.md).
+
+## Docker-Appdata-Migrationsbericht
+
+Bei `POST /api/v1/system/docker/appdata/restore` mit `action: inspect` enthält jeder validierbare Eintrag unter `apps` ein optionales Objekt `migration` (Version 1). `reference` gibt das Image mit Digest an, `local` die aktuelle lokale Bestätigung. `rule` fehlt bei unbekannten Startregeln. `keys` enthält ausschließlich Variablennamen. `storage[].included` markiert die direkt gesicherte Appdata-Einbindung. Der Webclient exportiert `format: nexos-appdata-migration-v1`, Snapshot-ID, Quelle und ausgewählte Apps mit ihren Migrationsfeldern ohne `local`. [Umfang und Grenzen](adr/0038-appdata-migration.md).

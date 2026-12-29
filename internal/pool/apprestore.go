@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	di "github.com/gerrit117/nexos/internal/dockerinstall"
 	"golang.org/x/sys/unix"
 )
 
@@ -30,12 +31,13 @@ type AppRestore struct {
 	Confirm     string          `json:"confirm"`
 }
 type RestoredApp struct {
-	Name      string `json:"name"`
-	Bytes     int64  `json:"bytes"`
-	Entries   int    `json:"entries"`
-	Image     string `json:"image"`
-	Variables int    `json:"variables"`
-	Mounts    int    `json:"mounts"`
+	Migration *AppMigration `json:"migration,omitempty"`
+	Name      string        `json:"name"`
+	Bytes     int64         `json:"bytes"`
+	Entries   int           `json:"entries"`
+	Image     string        `json:"image"`
+	Variables int           `json:"variables"`
+	Mounts    int           `json:"mounts"`
 }
 type AppContents struct {
 	Source DockerDirectory `json:"source"`
@@ -54,10 +56,9 @@ func ReadAppTar(ctx context.Context, r io.Reader, stage *os.File, selected map[s
 		Version    int
 		Source     DockerDirectory
 		Containers []struct {
-			Plan struct {
-				Name, Repo, Tag string
-				Env, Mounts     []json.RawMessage
-			}
+			Plan    di.Plan
+			Running bool
+			Rule    *di.Rule
 		}
 	}
 	var dirs []tar.Header
@@ -135,6 +136,7 @@ func ReadAppTar(ctx context.Context, r io.Reader, stage *os.File, selected map[s
 		if v == nil {
 			return out, badArchive
 		}
+		v.Migration = migrationInfo(manifest.Source, p, c.Running, c.Rule)
 		v.Image = p.Repo + ":" + p.Tag
 		v.Variables = len(p.Env)
 		v.Mounts = len(p.Mounts)

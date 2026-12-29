@@ -191,7 +191,18 @@ func appRestoreAction(ctx context.Context, raw json.RawMessage) (any, error) {
 	case "list":
 		return a.AppSnapshots(ctx)
 	case "inspect":
-		return readAppContents(ctx, a, q, nil, nil)
+		contents, err := readAppContents(ctx, a, q, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, app := range contents.Apps {
+			if m := app.Migration; m != nil {
+				// Inspect by exact digest. This must never pull or run an image.
+				_, e := dockerCommand(ctx, "", "image", "inspect", "--format", "{{.Id}}", m.Reference)
+				m.Local = e == nil
+			}
+		}
+		return contents, nil
 	case "preview", "restore":
 	default:
 		return nil, errManaged

@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4c, Version `0.2.2~organize5.4c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4c sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4d, Version `0.2.2~organize5.4d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 28. Dezember 2026. Zuletzt installiert und geprüft ist Docker 5.4c, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt die Migrationsprobe (5.4d) mit den Voraussetzungen für einen gemeinsamen Rollback von Image, Konfiguration und Appdata. Direkt danach folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt das [Erweiterungszentrum](ROADMAP.md#erweiterungszentrum) und anschließend [Speicher 1–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -108,3 +108,11 @@ Nach Datenbank- und Konfigurationssicherung vier Pakete in Version `0.2.2~organi
 Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds und Chromium mit simulierter API auf Desktop und Mobil bestanden. In isolierter Testdatenbank verpassten Termin, Rechteverlust, Benachrichtigung, Update-Sperre und Pause geprüft. Auf nexos-dev mit isoliertem Container, Test-ZFS und Restic den Helfer unter Dienstrechten ausgeführt. Eine manuelle, zwei planmäßige und eine geschützte Sicherung. Bei Aufbewahrung 1 blieb je ein lesbarer Stand aller drei Arten. Kein echter Image-Wechsel und kein zeitgesteuerter Durchlauf über die installierte WebUI.
 
 Nach Sicherung von Datenbank und Konfiguration vier Pakete in Version `0.2.2~organize5.4c` installiert, SHA-256 auf VM und Mac bestätigt. HTTPS 200, Profil-Endpunkt anonym 401. Keine Profile eingerichtet. Bisherige Container einschließlich Startzeiten und Neustartzähler unverändert. Keine fehlgeschlagenen Dienste. Neue Testressourcen und temporärer Build entfernt.
+
+### Docker 5.4d · Umzug prüfen
+
+29.12.2026 · [Migrationsbericht und Manifestexport](adr/0038-appdata-migration.md) für ausgewählte Appdata-Ordner. Startregeln ab 5.4d, lokale Image-Prüfung mit Digest, Speicherzuordnung und Variablennamen ohne Werte. [Unraid-Referenzfall](adr/0032-migrationsassistent.md) lesend mit laufender Poolstruktur und Freigaberegeln abgeglichen. Keine Änderungen an Unraid.
+
+Go vet, Linux-Tests, 47 Webtests, Svelte-Prüfung, beide Web-Builds und Desktop- und Mobiltests inklusive JSON-Download mit simulierter API bestanden. Auf nexos-dev den Speicherhelfer unter Dienstrechten mit getrennten ZFS-Datasets, Restic und drei isolierten Containern geprüft. Wiederherstellung und Zielkonflikt bestanden. Testcontainer mit exakt gleichem Image manuell gestartet, Inhalt abgerufen und verändert. Nach manueller Rückkehr lieferte die Quelle den unveränderten Inhalt. Kein zweiter Docker-Host, automatischer Import oder vollständiger Frozen State.
+
+Datenbank und Konfiguration vor Installation gesichert. Vier Pakete `0.2.2~organize5.4d` installiert, SHA-256 auf VM und Mac bestätigt. HTTPS 200, Wiederherstellungs-Endpunkt anonym 401. Bestehende Container einschließlich Startzeiten und Neustartzähler unverändert. Keine fehlgeschlagenen Dienste. Neue Testressourcen und temporärer Build entfernt. Als Nächstes folgt das Erweiterungszentrum.

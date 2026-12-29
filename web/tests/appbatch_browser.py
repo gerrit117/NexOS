@@ -62,7 +62,7 @@ def respond(route):
                 return route.fulfill(json=[dict(time='2026-12-28T07:30:00Z',id='a'*64)])
             assert data['snapshot']=='a'*64
             if action=='inspect':
-                return route.fulfill(json=dict(source=api[apps],apps=[dict(name=n,image='library/nginx:alpine',bytes=8192,variables=2,mounts=1) for n in names]))
+                return route.fulfill(json=dict(source=api[apps],apps=[dict(name=n,image='library/nginx:alpine',bytes=8192,variables=2,mounts=2,migration=dict(version=1,local=True,reference='library/nginx@sha256:'+'1'*64,network='bridge',keys=['USER','TOKEN'],rule=dict(after={'db':True},delay=0),storage=[dict(included=True,target='/config',purpose='appdata'),dict(included=False,target='/media',purpose='share')])) for n in names]))
             assert data['names']==['photos']
             if action=='preview':
                 if not data['replace']:
@@ -127,6 +127,19 @@ with sync_playwright() as pw:
         restore.get_by_label('Sicherungsstand').select_option('a'*64)
         restore.get_by_text('Inhalt anzeigen').click()
         restore.get_by_role('checkbox',name='photos').check()
+        restore.get_by_text('Umzug prüfen',exact=True).click()
+        restore.get_by_text('Start nach db',exact=False).wait_for()
+        restore.get_by_text('Freigabe neu zuordnen',exact=False).wait_for()
+        assert restore.evaluate('d=>d.scrollWidth<=d.clientWidth')
+        restore.get_by_text('Manifest herunterladen').scroll_into_view_if_needed()
+        page.screenshot(path='docs/screenshots/docker-ui/migration-'+label+'.png')
+        with page.expect_download() as downloaded:
+            restore.get_by_text('Manifest herunterladen').click()
+        import json
+        doc=json.loads(downloaded.value.path().read_text())
+        assert [x['name'] for x in doc['apps']]==['photos'] and 'local' not in doc['apps'][0]
+        assert 'password' not in doc and 'TOKEN' in doc['apps'][0]['keys']
+        restore.get_by_text('Umzug prüfen',exact=True).click()
         restore.get_by_role('combobox',name='Freigabe',exact=True).select_option('43')
         restore.get_by_text('Ziel prüfen').click()
         restore.get_by_text('Ziel existiert bereits.').wait_for()

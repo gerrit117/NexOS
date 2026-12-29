@@ -21,8 +21,9 @@ var backupProgress atomic.Int32
 var backupRoot = "/var/lib/nexos-backups"
 
 type backupItem struct {
-	Plan    di.Plan `json:"plan"`
-	Running bool    `json:"running"`
+	Rule    *di.Rule `json:"rule,omitempty"`
+	Plan    di.Plan  `json:"plan"`
+	Running bool     `json:"running"`
 }
 
 func backupItemFor(ctx context.Context, src pool.DockerDirectory, name string) (backupItem, error) {
@@ -71,7 +72,7 @@ func backupItemFor(ctx context.Context, src pool.DockerDirectory, name string) (
 		p.Env[i].Value = ""
 		p.Env[i].Keep = true
 	}
-	return backupItem{p, running}, nil
+	return backupItem{Plan: p, Running: running}, nil
 }
 
 func backupOne(ctx context.Context, src pool.DockerDirectory, item backupItem, tw *tar.Writer, advance func(int64)) (err error) {
@@ -140,6 +141,10 @@ func runBackup(ctx context.Context, raw json.RawMessage, policy backup.Policy, c
 	}
 	var total, needed int64
 	running := []string{}
+	rules, e := loadRules()
+	if e != nil {
+		return nil, e
+	}
 	var items []backupItem
 	for _, name := range q.Names {
 		item, e := backupItemFor(ctx, q.Source, name)
@@ -158,6 +163,8 @@ func runBackup(ctx context.Context, raw json.RawMessage, policy backup.Policy, c
 		if container != "" && item.Plan.Replace != container {
 			return nil, errManaged
 		}
+		rule := rules.Entries[name]
+		item.Rule = &rule
 		items = append(items, item)
 		if item.Running {
 			running = append(running, name)
@@ -184,7 +191,11 @@ func runBackup(ctx context.Context, raw json.RawMessage, policy backup.Policy, c
 	if e = archive.Prepare(ctx, q.Initialize); e != nil {
 		return nil, e
 	}
-	manifest, e := json.Marshal(map[string]any{"version": 1, "created": time.Now().UTC(), "source": q.Source, "containers": items})
+	portable := append([]backupItem(nil), items...)
+	for i := range portable {
+		portable[i].Plan.Replace = ""
+	}
+	manifest, e := json.Marshal(map[string]any{"version": 1, "created": time.Now().UTC(), "source": q.Source, "containers": portable})
 	if e != nil {
 		return nil, e
 	}
