@@ -1,11 +1,11 @@
 <script lang="ts">
   import {api,ApiError} from './api';
-  import {readUnraid} from './unraid';
+  import {readUnraid,supportedPool,type UnraidPool} from './unraid';
   type Report={
     pools:{name:string,expected:number,issue?:string,members:{device?:string,issue?:string}[]}[],
     shares:{name:string,locations:string[],uses:string[],issue?:string}[]
   };
-  let {onunauthorized}:{onunauthorized:()=>void}=$props();
+  let {onunauthorized,select}:{onunauthorized:()=>void,select:(pool:UnraidPool,disks:string[])=>void}=$props();
   let report=$state<Report>(), source=$state<Awaited<ReturnType<typeof readUnraid>>>();
   let busy=$state(false),problem=$state('');
   async function load(input:HTMLInputElement){
@@ -43,6 +43,9 @@
           {/each}
         </details>
         {#if p.type==='luks:zfs'}<small>Erst alle LUKS-Geräte entsperren, dann die ZFS-Gruppen prüfen.</small>{/if}
+        {#if !pool.issue&&supportedPool(p)}
+          <button class="btn" onclick={()=>select(p,pool.members.map(m=>m.device??''))}>{pool.name} auswählen</button>
+        {/if}
       </div>
     {/each}
     {#if report.shares.length}

@@ -43,6 +43,7 @@ type Status struct {
 	Errors      string    `json:"errors,omitempty"`
 }
 type node struct {
+	Class    string          `json:"class,omitempty"`
 	Path     string          `json:"path"`
 	State    string          `json:"state"`
 	Read     string          `json:"read_errors"`

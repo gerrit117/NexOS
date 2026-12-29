@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2b, Version `0.2.2~storage2b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2c, Version `0.2.2~storage2c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 2b, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 2c–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 2d–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -144,3 +144,9 @@ Go-Tests und vet, Python-Tests, Svelte, beide Builds und 51 Webtests bestanden. 
 29.12.2026 · [Bootschutz](adr/0032-migrationsassistent.md) und Suche nach WWN, UUID und PARTUUID. [Desktop](screenshots/storage/kennung-breit.png) · [Mobil](screenshots/storage/kennung-schmal.png). Live-Pfade und geklonte Partitionen synthetisch geprüft. Der Webdienstbenutzer erkannte auf der VM ein Systemlaufwerk, zwei Partitionstabellen und fünf Partitionskennungen. Kein ISO-Boot.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 51 Webtests und Speicher-Browserprüfungen bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage2b installiert. HTTPS und anonymer Zugriff geprüft, Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit 2c, Abgleich der Unraid-Erwartung mit dem Prüfimport.
+
+### Speicher 2c · Unraid-Poolauswahl und Prüfimport
+
+29.12.2026 · [Profilabgleich](adr/0032-migrationsassistent.md). [Desktop](screenshots/storage/poolauswahl-breit.png) · [Mobil](screenshots/storage/poolauswahl-schmal.png). Echte ZFS-Topologien auf Dateien und virtuellen Blockgeräten geprüft. Auf nexos-dev acht neue LUKS2-Testgeräte mit zwei RAIDZ1-Gruppen erstellt und exportiert. Probe über die interne Prüffunktion mit synthetischen Seriennummern und realen LUKS-UUIDs. Suche erfolgreich, eine Gruppe mit acht Mitgliedern abgewiesen, zwei Vierergruppen bestätigt. Keine dauerhafte Übernahme. Keine offenen Testpools, Zuordnungen oder Loop-Geräte.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 52 Webtests und Speicher-Browsertests bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage2c installiert. HTTPS erreichbar, Vorschau anonym gesperrt, bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes 2d, Speicherabhängigkeiten aus Docker-Vorlagen.

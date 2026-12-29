@@ -53,3 +53,7 @@ Erste Profile für luks:zfs, zfs und btrfs. Gruppen × Breite ist eine Erwartung
 lsblk liefert WWN, Partitionstabelle und Partitionskennungen. Kollisionen auf verschiedenen Kernel-Geräten sperren die betroffenen Laufwerke für die Importauswahl, die Neuerstellung eines Pools und die Zuordnung von Dateisystemrollen. Die ZFS-Poolkennung kann mehreren Mitgliedern gemeinsam sein. Keine Ableitung der Betriebssystemversion aus Partitionsnamen.
 
 Zusätzlich zu Root, Boot und EFI schützen bekannte Einhängepunkte von Live-Medien das zugehörige Laufwerk. Das erfasst auch mehrere Einhängepunkte einer Partition. Ein unbekanntes Root-Gerät blockiert die Prüfimport-Auswahl weiterhin. Ein echter Live-Boot und nicht eingehängte Systeminstallationen benötigen eigene Erkennung und Abnahme.
+
+### Speicher 2c · Erwartete ZFS-Gruppen
+
+Die manuelle Auswahl bleibt unabhängig. Bei eindeutiger Zuordnung kann der Benutzer einen Pool ausdrücklich auswählen. Das bindet den Prüfimport an die gesamte Gruppe. Der Speicherhelfer vergleicht bei jedem Aufruf die Konfiguration mit dem aktuellen Bestand. Er prüft Gruppe und Breite anhand des ZFS-Status, einschließlich Klasse und Typ der Mitglieder. Vor einer Übernahme erfolgt der Prüfimport erneut. Unterstützt sind single, mirror und raidz1 bis raidz3 mit einheitlicher Breite, normalen Geräten und höchstens 32 Mitgliedern. Die genaue Position einzelner Platten innerhalb der Gruppen wird nicht aus der Reihenfolge in der Konfiguration abgeleitet. Unbekannte oder zusätzliche Klassen im geprüften Baum verhindern den Profilabgleich.

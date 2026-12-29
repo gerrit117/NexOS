@@ -20,7 +20,8 @@ type Choice struct {
 	UUID   string `json:"uuid"`
 }
 type Request struct {
-	Job      string `json:"job,omitempty"`
+	Unraid   *storage.UnraidPool `json:"unraid,omitempty"`
+	Job      string              `json:"job,omitempty"`
 	progress func(string, string)
 	adopt    bool
 	Devices  []Choice `json:"devices"`
@@ -46,6 +47,9 @@ var uuid = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-
 var invalid = errors.New("Geräteauswahl oder Bestätigung ungültig.")
 
 func (q Request) Valid() bool {
+	if q.Unraid != nil && !validProfile(*q.Unraid, len(q.Devices)) {
+		return false
+	}
 	if q.Job != "" && !jobID.MatchString(q.Job) {
 		return false
 	}
@@ -114,6 +118,9 @@ func verifyLabel(raw string) (name, id, member string, err error) {
 	return
 }
 func inspect(ctx context.Context, q Request, inv storage.Inventory, call command) (report Report, err error) {
+	if q.Unraid != nil && !matchesSelection(*q.Unraid, q.Devices, inv) {
+		return report, errors.New("Geräte passen nicht mehr zur Unraid-Konfiguration. Bestand neu laden.")
+	}
 	var opened, paths, guards []string
 	var imported string
 	defer func() {
@@ -213,6 +220,9 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 		if e != nil {
 			return report, e
 		}
+		if q.Unraid != nil && name != q.Unraid.Name {
+			return report, errors.New("Poolname weicht von der Unraid-Konfiguration ab.")
+		}
 		if candidate.Layer == "ZFS" && id != x.UUID {
 			return report, invalid
 		}
@@ -271,6 +281,9 @@ func inspect(ctx context.Context, q Request, inv storage.Inventory, call command
 	d := details[tmp]
 	if d.GUID != report.GUID || d.State != "ONLINE" || len(report.Groups) == 0 {
 		return report, errors.New("ZFS-Status nicht eindeutig.")
+	}
+	if q.Unraid != nil && !matchesTopology(*q.Unraid, d) {
+		return report, errors.New("ZFS-Gruppen weichen von der Unraid-Konfiguration ab oder enthalten Sondergeräte.")
 	}
 	var match func(node) bool
 	match = func(n node) bool {

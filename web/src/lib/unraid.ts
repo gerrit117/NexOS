@@ -47,3 +47,17 @@ export async function readUnraid(files:Source[]) {
   if (new TextEncoder().encode(JSON.stringify(result)).length>65536) throw Error('Zu viele Einträge für eine Vorschau.');
   return result;
 }
+
+export type UnraidPool = Awaited<ReturnType<typeof readUnraid>>['pools'][number];
+
+export function supportedPool(p:UnraidPool){
+  if (!['zfs','luks:zfs'].includes(p.type)||p.ids.length!==p.width*p.groups||!p.ids.length||p.ids.length>32) return false;
+  switch(p.profile){
+    case 'single':return p.width===1;
+    case 'mirror':return p.width>=2;
+    case 'raidz1':return p.width>=3;
+    case 'raidz2':return p.width>=4;
+    case 'raidz3':return p.width>=5;
+    default:return false;
+  }
+}

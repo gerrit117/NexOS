@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readUnraid} from '../src/lib/unraid.ts';
+import {readUnraid,supportedPool} from '../src/lib/unraid.ts';
 function file(path:string,body:string){
   return {webkitRelativePath:'config/'+path,size:body.length,text:async()=>body};
 }
@@ -22,4 +22,11 @@ test('Unraid rejects ambiguous sources',async()=>{
   await assert.rejects(readUnraid([file('pools/data.cfg','diskId=a\ndiskId=b')]));
   await assert.rejects(readUnraid([{...pool,size:65537}]));
   await assert.rejects(readUnraid([file('disk.cfg','')]));
+});
+test('Offer only complete supported groups for the ZFS check',()=>{
+  const p={name:'tank',profile:'raidz1',width:4,groups:2,type:'luks:zfs',ids:Array.from({length:8},(_,k)=>String(k))};
+  assert.ok(supportedPool(p));
+  assert.ok(!supportedPool({...p,groups:1}));
+  assert.ok(!supportedPool({...p,profile:'special'}));
+  assert.ok(!supportedPool({...p,type:'btrfs'}));
 });
