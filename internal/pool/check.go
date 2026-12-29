@@ -118,7 +118,7 @@ func verifyLabel(raw string) (name, id, member string, err error) {
 	return
 }
 func inspect(ctx context.Context, q Request, inv storage.Inventory, call command) (report Report, err error) {
-	if q.Unraid != nil && !matchesSelection(*q.Unraid, q.Devices, inv) {
+	if q.Unraid != nil && !MatchesSelection(*q.Unraid, q.Devices, inv) {
 		return report, errors.New("Geräte passen nicht mehr zur Unraid-Konfiguration. Bestand neu laden.")
 	}
 	var opened, paths, guards []string

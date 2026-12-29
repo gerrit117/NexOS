@@ -63,3 +63,9 @@ Die manuelle Auswahl bleibt unabhängig. Bei eindeutiger Zuordnung kann der Benu
 Optionale Auswertung von plugins/dockerMan/templates-user/*.xml im Browser. Nur Config mit Type="Path" in Container. Namen bleiben lokal, der Server erhält Verweise per Index. Mehrere Bindings derselben Vorlage auf einer Freigabe werden zusammengefasst. Direkte Poolpfade werden gegen die Freigaberegel geprüft. Fehlende Regeln und widersprüchliche Verweise erfordern eine spätere manuelle Entscheidung. Ein Vorlageneintrag belegt weder einen aktiven Container noch vorhandene Dateien.
 
 Höchstens 512 Vorlagen, 256 KiB pro Datei, zusammen 8 MiB vor der Extraktion. Keine DTD, externen Entitäten oder Stylesheets. Unlesbare und alte Vorlagen mit Data oder Volume werden als übersprungen gezählt. Nicht zuordenbare Pfade werden gezählt. Keine Auswertung von Skripten, Variablen oder zusätzlichen Docker-Argumenten. Testdaten enthalten absichtlich ungültiges XML und eine externe Referenz. Keine Kopie realer Vorlagen im Repository.
+
+### Speicher 3a · Auswahl fortsetzen
+
+Pro Administratorkonto ein ausdrücklich gespeicherter Entwurf in der NexOS-Datenbank. Gespeichert werden Herkunft, Gerätefingerabdrücke und bei gebundener Auswahl auch das Unraid-Poolprofil einschließlich seiner Gerätekennungen. Keine Passwörter, Schlüssel, Rohdateien, Freigabelisten, Docker-Vorlagen oder früheren Bestätigungen. Die Revision steigt auch beim Verwerfen.
+
+Fingerprint aus vorhandener WWN, Seriennummer, Partitionskennung, Signatur, UUID und Größe. Kernelname und Anschlussreihenfolge bleiben außen vor. Direkte ZFS-Mitglieder ohne zusätzliche Identität können nicht vorgemerkt werden. Beim Öffnen mit der geladenen Geräteübersicht vergleichen, fehlende oder belegte Geräte sperren, vor dem eigentlichen Zugriff erneut auf dem Server prüfen. Die Wiederaufnahme führt zur Geräteauswahl. Ein Neustart eines Live-Systems ohne persistente NexOS-Datenbank erhält diesen Stand noch nicht.

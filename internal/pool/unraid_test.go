@@ -25,11 +25,11 @@ func TestUnraidTopology(t *testing.T) {
 		root.Children[name] = v
 	}
 	d := detail{Nodes: map[string]node{"archive": root}}
-	if !matchesSelection(p, choices, inv) || !matchesTopology(p, d) {
+	if !MatchesSelection(p, choices, inv) || !matchesTopology(p, d) {
 		t.Fatal("reference")
 	}
 	inv.Disks[1].Serial = "changed"
-	if matchesSelection(p, choices, inv) {
+	if MatchesSelection(p, choices, inv) {
 		t.Fatal("replaced")
 	}
 	p.Groups = 1

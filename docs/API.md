@@ -522,3 +522,7 @@ Ab Speicher 2b liefert `GET /api/v1/storage` pro Gerät bei Verfügbarkeit wwn, 
 Ab Speicher 2c akzeptieren `POST /api/v1/storage/check` und das Feld input bei der Übernahme optional unraid mit einem einzelnen Poolobjekt der Vorschau. Die Geräteauswahl bleibt erforderlich. Erwartete Seriennummern, Poolname, Gruppenanzahl, Breite, Profil und Verschlüsselung werden geprüft. Die Prüfung der tatsächlichen Gruppen erfolgt nach dem schreibgeschützten Prüfimport. Die Suche davor prüft den Namen, noch keine Topologie.
 
 Ab Speicher 2d kann `POST /api/v1/storage/unraid` zusätzlich links enthalten. Jedes Element hat share, pool (leer für /mnt/user) und templates (aufsteigende eindeutige Indizes 0–511). Maximal 1024 Verknüpfungen innerhalb des Gesamtlimits. Die Freigaben enthalten optional templates und direct mit den betroffenen Vorlagennummern und direkt referenzierten Pools. Indizes gelten nur innerhalb einer Anfrage. Abweichungen sind Hinweise für die Zuordnung.
+
+### Importentwurf
+
+`GET /api/v1/storage/import-draft` und `PUT /api/v1/storage/import-draft` erfordern Adminrechte und HTTPS. Ein Entwurf je Benutzer. Antwort mit revision und draft (null oder source, identities, optional unraid). PUT sendet revision sowie entweder draft oder clear=true. source ist unraid oder zfs. identities enthält 1–32 eindeutige Werte aus candidates[].identity der Speicherübersicht. Die API vergleicht die Auswahl beim Speichern mit einer neuen Inventur. Bei Konflikten 409. Ein Entwurf ist keine Importfreigabe.

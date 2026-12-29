@@ -69,6 +69,10 @@ CREATE TABLE IF NOT EXISTS smart_samples (
  PRIMARY KEY(device,stamp)
 );
 CREATE INDEX IF NOT EXISTS smart_age ON smart_samples(stamp);
+CREATE TABLE IF NOT EXISTS import_drafts (
+ user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL, draft TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS storage_roles (
  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, assignments TEXT NOT NULL
 );

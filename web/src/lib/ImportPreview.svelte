@@ -1,11 +1,18 @@
 <script lang="ts">
   import type {UnraidPool} from "./unraid";
+  import ImportDraft from "./ImportDraft.svelte";
   import UnraidPreview from './UnraidPreview.svelte';
   import LockStatus from "./LockStatus.svelte";
   import PoolCheck from "./PoolCheck.svelte";
-  type Candidate={disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string};
+  type Candidate={identity?:string;disk:string;device:string;uuid:string;size:number;layer:string;open:boolean;pool:string;blocked:string};
   let { candidates,size,close,canCheck=false,onunauthorized,working=$bindable(false) }:{canCheck?:boolean;onunauthorized:()=>void;working?:boolean;candidates:Candidate[];size:(n:number)=>string;close:()=>void}=$props();
   let expected=$state<UnraidPool>(),changed=$state(false);
+  function resume(origin:string,devices:string[],pool?:UnraidPool){
+    source=origin;
+    chosen=devices;
+    expected=pool;
+    step=2;
+  }
   function select(pool:UnraidPool,disks:string[]){
     const entries=disks.map(d=>candidates.filter(c=>c.disk===d&&!c.blocked&&!c.open&&c.uuid));
     if(entries.some(group=>group.length!==1)){changed=true;return}
@@ -42,7 +49,7 @@
     {#each expected?selected:candidates as c}
       <div class="disk">
         <label>
-          <input type="checkbox" disabled={!!expected||!!c.blocked} value={c.device} bind:group={chosen}/>
+          <input type="checkbox" disabled={working||!!expected||!!c.blocked} value={c.device} bind:group={chosen}/>
           <span><b>/dev/{c.device}</b> · {size(c.size)}{#if c.pool} · {c.pool}{/if}
             {#if identifiers&&c.layer==='LUKS'&&c.uuid}<small><code>{c.uuid}</code></small>{/if}
             {#if c.blocked}<small class="reason">{c.blocked}</small>{/if}
@@ -70,9 +77,12 @@
       <PoolCheck {expected} devices={selected.map(({device,uuid})=>({device,uuid}))} locked={locked.length} {onunauthorized} bind:working/>
     {/if}
   {/if}
+  {#if canCheck&&step<3}
+    <ImportDraft {step} {selected} {candidates} {source} {expected} {resume} {close} {onunauthorized} bind:working/>
+  {/if}
   <div class="actions">
     {#if step>1}<button class="btn" disabled={working} onclick={()=>{step--;if(step===1){expected=undefined;chosen=[];changed=false}}}>Zurück</button>{/if}
-    {#if step<3}<button class="btn btn-primary" disabled={step===2&&!selected.length} onclick={()=>step++}>{step===1?'Geräte anzeigen':'Auswahl prüfen'}</button>
+    {#if step<3}<button class="btn btn-primary" disabled={working||step===2&&!selected.length} onclick={()=>step++}>{step===1?'Geräte anzeigen':'Auswahl prüfen'}</button>
     {:else}<button class="btn" disabled={working} onclick={close}>Fertig</button>{/if}
   </div>
 </section>

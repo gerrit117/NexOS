@@ -91,3 +91,23 @@ func TestClonedPartitions(t *testing.T) {
 		t.Fatal("empty identifiers")
 	}
 }
+
+func TestCandidateIdentity(t *testing.T) {
+	d := Device{Kname: "sdb", Serial: "one"}
+	n := Device{Kname: "sdb1", PartUUID: "abc", Fstype: "zfs_member", UUID: "42", Size: 100}
+	orig := identity(d, n)
+	d.Kname = "sdc"
+	n.Kname = "sdc1"
+	if orig == "" || identity(d, n) != orig {
+		t.Fatal("unstable")
+	}
+	n.PartUUID = "abcd"
+	if identity(d, n) == orig {
+		t.Fatal("changed partition")
+	}
+	d.Serial = ""
+	n.PartUUID = ""
+	if identity(d, n) != "" {
+		t.Fatal("pool UUID alone")
+	}
+}

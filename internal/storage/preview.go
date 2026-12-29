@@ -1,17 +1,31 @@
 package storage
 
-import "strings"
+import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
+)
 
 // Nur eine Vorauswahl aus sichtbaren Signaturen. Keine Freigabe für Gerätezugriffe.
 type Candidate struct {
-	Disk    string `json:"disk"`
-	Device  string `json:"device"`
-	UUID    string `json:"uuid"`
-	Size    uint64 `json:"size"`
-	Layer   string `json:"layer"`
-	Open    bool   `json:"open"`
-	Pool    string `json:"pool"`
-	Blocked string `json:"blocked"`
+	Identity string `json:"identity,omitempty"`
+	Disk     string `json:"disk"`
+	Device   string `json:"device"`
+	UUID     string `json:"uuid"`
+	Size     uint64 `json:"size"`
+	Layer    string `json:"layer"`
+	Open     bool   `json:"open"`
+	Pool     string `json:"pool"`
+	Blocked  string `json:"blocked"`
+}
+
+// ZFS members can share a pool UUID. Never use a kernel name as persistent identity.
+func identity(d, n Device) string {
+	if n.UUID == "" || n.Fstype == "zfs_member" && n.PartUUID == "" && d.Serial == "" && d.WWN == "" {
+		return ""
+	}
+	value := fmt.Sprintf("%q/%q/%q/%q/%q/%d", d.WWN, d.Serial, n.PartUUID, n.Fstype, n.UUID, n.Size)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(value)))
 }
 
 func preview(inv Inventory, unknownRoot bool) []Candidate {
@@ -32,7 +46,7 @@ func preview(inv Inventory, unknownRoot bool) []Candidate {
 				}
 				return
 			}
-			c := Candidate{Disk: disk.Kname, Device: n.Kname, Size: n.Size, UUID: n.UUID, Layer: "ZFS"}
+			c := Candidate{Identity: identity(disk, n), Disk: disk.Kname, Device: n.Kname, Size: n.Size, UUID: n.UUID, Layer: "ZFS"}
 			busy := n.Mountpoint != ""
 			if n.Fstype == "crypto_LUKS" {
 				c.Layer = "LUKS"

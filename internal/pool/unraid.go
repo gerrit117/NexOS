@@ -26,7 +26,7 @@ func validProfile(p storage.UnraidPool, count int) bool {
 }
 
 // Re-resolve the boot-stick hints against each fresh inventory, including before adoption.
-func matchesSelection(p storage.UnraidPool, choices []Choice, inv storage.Inventory) bool {
+func MatchesSelection(p storage.UnraidPool, choices []Choice, inv storage.Inventory) bool {
 	if !validProfile(p, len(choices)) {
 		return false
 	}
