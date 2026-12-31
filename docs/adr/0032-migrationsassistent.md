@@ -107,3 +107,7 @@ Unter Dateien → Speicherregeln erhält jede Kategorie eine Quell- und Zielfrei
 ### Speicher 5b · Zeit, Dateialter und Füllstand
 
 Die Auswahl einer Datei erzeugt einen einzelnen persistenten Auftrag. Der Webdienst prüft minütlich, ob der Termin erreicht ist oder das Quell-Dataset die gewählte Belegung erreicht hat (used geteilt durch used plus available). Erst bei verfügbaren Freigaben und weiterhin aktivem Administratorkonto wechselt der Auftrag atomar in die Warteschlange. Beim Start entfällt die Zeitsteuerung. Ein laufender Auftrag wird nach einem Neustart zur manuellen Fortsetzung geparkt. Ein noch geplanter Auftrag bleibt geplant. Größe und Änderungszeit der ausgewählten Datei müssen beim Öffnen noch übereinstimmen. Diese Prüfung erkennt keinen Austausch bei identischer Größe und identischer Änderungszeit.
+
+### Speicher 6a · Freiraum, Last und Prüfung
+
+Die Belegung des Ziel-Datasets berücksichtigt seine vorhandene ZFS-Quote. Pro Kategorie kann zusätzlicher Mindestfreiraum angegeben werden. Die Prüfung gilt für das Einsortieren und blockiert andere Anwendungen nicht. Ein bereits laufender Auftrag kann pausieren, wenn während der Kopie anderweitig Platz verbraucht wird. Die Begrenzung in MiB/s gilt für die Nutzdaten pro Auftrag. Wartezeiten liegen außerhalb der Speichersperre. Vor der Veröffentlichung prüft NexOS die geschriebenen Abschnitte nach dem Synchronisieren der temporären Datei durch einen Bytevergleich. Das Dateisystem darf aus seinem Cache lesen. Das ist keine Prüfung des physischen Datenträgers.

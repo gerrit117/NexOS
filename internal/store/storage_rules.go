@@ -7,13 +7,15 @@ import (
 )
 
 type StorageRule struct {
-	At       string   `json:"at,omitempty"`
-	Hours    int      `json:"hours,omitempty"`
-	Fill     int      `json:"fill,omitempty"`
-	Source   string   `json:"source"`
-	Target   string   `json:"target"`
-	Conflict string   `json:"conflict"`
-	Exclude  []string `json:"exclude"`
+	ReserveMiB int64    `json:"reserveMiB,omitempty"`
+	RateMiB    int64    `json:"rateMiB,omitempty"`
+	At         string   `json:"at,omitempty"`
+	Hours      int      `json:"hours,omitempty"`
+	Fill       int      `json:"fill,omitempty"`
+	Source     string   `json:"source"`
+	Target     string   `json:"target"`
+	Conflict   string   `json:"conflict"`
+	Exclude    []string `json:"exclude"`
 }
 
 type StorageRules struct {

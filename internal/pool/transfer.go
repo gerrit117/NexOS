@@ -1,11 +1,13 @@
 package pool
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path"
 	"strings"
@@ -17,6 +19,9 @@ import (
 )
 
 type CopyRequest struct {
+	ReserveMiB       int64  `json:"reserveMiB,omitempty"`
+	RateMiB          int64  `json:"rateMiB,omitempty"`
+	Verify           bool   `json:"verify,omitempty"`
 	ExpectedModified string `json:"expectedModified,omitempty"`
 	ExpectedSize     int64  `json:"expectedSize,omitempty"`
 	Version          string `json:"version,omitempty"`
@@ -33,6 +38,12 @@ type CopyRequest struct {
 }
 
 func (q CopyRequest) Valid() bool {
+	if q.ReserveMiB < 0 || q.ReserveMiB > 1<<30 || q.RateMiB < 0 || q.RateMiB > 4096 || q.ExpectedSize < 0 {
+		return false
+	}
+	if q.RateMiB != 0 && (q.Directory || q.Move || q.ExpectedModified == "") {
+		return false
+	}
 	if q.Version != "" && (!number.MatchString(q.Version) || q.Move) || q.Safety && q.Version == "" {
 		return false
 	}
@@ -141,6 +152,21 @@ func fits(size int64, st unix.Statfs_t) bool {
 	}
 	return blocks <= st.Bavail
 }
+func (q CopyRequest) fitsTarget(size int64, st unix.Statfs_t) bool {
+	reserve := q.ReserveMiB << 20
+	if size < 0 || reserve < 0 || size > math.MaxInt64-reserve {
+		return false
+	}
+	return fits(size+reserve, st)
+}
+
+func (q CopyRequest) BlockSize() int64 {
+	if q.RateMiB > 0 {
+		return min(stepSize, q.RateMiB<<20)
+	}
+	return stepSize
+}
+
 func beginCopy(q CopyRequest, source, target string) (*transfer, error) {
 	return openCopy(q, source, target, nil)
 }
@@ -221,7 +247,7 @@ func openCopy(q CopyRequest, source, target string, part *partialCopy) (*transfe
 		return nil, e
 	}
 	if part != nil {
-		if !fits(t.original.Size()-part.Output.Size, st) {
+		if !q.fitsTarget(t.original.Size()-part.Output.Size, st) {
 			return nil, errors.New("Zu wenig Speicherplatz am Ziel.")
 		}
 		if e = t.reopen(part); e != nil {
@@ -230,11 +256,11 @@ func openCopy(q CopyRequest, source, target string, part *partialCopy) (*transfe
 		ok = true
 		return t, nil
 	}
-	if !fits(t.original.Size(), st) {
+	if !q.fitsTarget(t.original.Size(), st) {
 		return nil, errors.New("Zu wenig Speicherplatz am Ziel.")
 	}
 	t.temp = fmt.Sprintf(".nx-upload-%x", rand.Text())
-	t.out, e = inside(t.dir, t.temp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL, 0600)
+	t.out, e = inside(t.dir, t.temp, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL, 0600)
 	if e != nil {
 		return nil, e
 	}
@@ -267,6 +293,30 @@ func (t *transfer) sameRoots(src, dst string) bool {
 	}
 	return true
 }
+
+// Check only the current block. Resuming requires the same source and partial-file stamps.
+func verifyBlock(ctx context.Context, src, dst io.ReaderAt, offset, n int64) error {
+	a, b := make([]byte, 128<<10), make([]byte, 128<<10)
+	for n > 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		size := min(n, int64(len(a)))
+		if _, err := src.ReadAt(a[:size], offset); err != nil {
+			return err
+		}
+		if _, err := dst.ReadAt(b[:size], offset); err != nil {
+			return err
+		}
+		if !bytes.Equal(a[:size], b[:size]) {
+			return errors.New("Kopie stimmt nicht mit der Quelle überein.")
+		}
+		offset += size
+		n -= size
+	}
+	return nil
+}
+
 func (t *transfer) advance(ctx context.Context, block int64, owner func(*os.File) error) (CopyProgress, error) {
 	p := CopyProgress{Total: t.original.Size(), Bytes: t.copied}
 	if ctx.Err() != nil {
@@ -277,6 +327,14 @@ func (t *transfer) advance(ctx context.Context, block int64, owner func(*os.File
 	p.Bytes = t.copied
 	if e != nil {
 		return p, e
+	}
+	if t.request.Verify {
+		if e = t.out.Sync(); e != nil {
+			return p, e
+		}
+		if e = verifyBlock(ctx, t.src, t.out, t.copied-n, n); e != nil {
+			return p, e
+		}
 	}
 	cur, e := t.src.Stat()
 	if e != nil || cur.Size() != p.Total || !cur.ModTime().Equal(t.original.ModTime()) || cur.Sys().(*syscall.Stat_t).Ctim != t.original.Sys().(*syscall.Stat_t).Ctim {

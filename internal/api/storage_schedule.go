@@ -48,12 +48,6 @@ func timing(rule store.StorageRule, now, modified time.Time) (copySchedule, stri
 }
 
 func (s *Server) scheduleRule(w http.ResponseWriter, r *http.Request, u *rbac.Subject, q pool.CopyRequest, rule store.StorageRule, in ruleRequest) {
-	if in.Modified.IsZero() || in.Size < 0 {
-		writeError(w, 400, "Dateiliste aktualisieren.")
-		return
-	}
-	q.ExpectedModified = in.Modified.UTC().Format(time.RFC3339Nano)
-	q.ExpectedSize = in.Size
 	schedule, msg := timing(rule, time.Now(), in.Modified)
 	req := plannedCopy{pool.CopyStep{CopyRequest: q, Session: rand.Text(), Prepare: true}, schedule}
 	data, err := json.Marshal(req)
@@ -71,8 +65,20 @@ func (s *Server) scheduleRule(w http.ResponseWriter, r *http.Request, u *rbac.Su
 	writeJSON(w, 202, map[string]int64{"id": id})
 }
 
+func targetSpace(q pool.CopyRequest, pools []pool.Status) bool {
+	for _, p := range pools {
+		for _, d := range p.Filesystems {
+			if d.ID == q.Target {
+				reserve := uint64(q.ReserveMiB) << 20
+				return d.Available >= reserve && uint64(q.ExpectedSize) <= d.Available-reserve
+			}
+		}
+	}
+	return false
+}
+
 func (q plannedCopy) ready(now time.Time, pools []pool.Status) bool {
-	if now.Before(q.Schedule.After) || !ruleSharesReady(store.StorageRule{Source: q.Source, Target: q.Target}, pools) {
+	if now.Before(q.Schedule.After) || !targetSpace(q.CopyRequest, pools) || !ruleSharesReady(store.StorageRule{Source: q.Source, Target: q.Target}, pools) {
 		return false
 	}
 	if q.Schedule.Fill == 0 {

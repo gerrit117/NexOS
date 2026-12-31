@@ -108,6 +108,7 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 			remaining := time.Duration(float64(p.Total-p.Bytes) / rate * float64(time.Second)).Round(time.Second)
 			return fmt.Sprintf(" · %.1f MiB/s · ca. %s", rate/(1<<20), max(time.Second, remaining))
 		}
+		remaining := req.ExpectedSize
 		for {
 			j, e := st.JobByID(ctx, id)
 			if e != nil {
@@ -122,9 +123,21 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 			default:
 				return errors.New("Auftragsstatus geändert.")
 			}
+			// Pace the worker outside the broker so other storage actions can proceed.
+			if req.RateMiB > 0 && !req.Prepare && !req.Cancel && remaining > 0 {
+				delay := time.Second * time.Duration(min(req.BlockSize(), remaining)) / time.Duration(req.RateMiB<<20)
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(delay):
+				}
+			}
 			p, e := step(ctx, req)
 			if e != nil {
 				return e
+			}
+			if !req.Prepare {
+				remaining = p.Total - p.Bytes
 			}
 			if p.Question != nil {
 				req.Question = p.Question

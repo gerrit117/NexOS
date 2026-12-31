@@ -228,3 +228,30 @@ func TestScheduledSourceChanged(t *testing.T) {
 		t.Fatal("mtime")
 	}
 }
+
+func TestRuleLimits(t *testing.T) {
+	q := CopyRequest{Source: "1", Target: "2", Path: "x", To: "x", ReserveMiB: 1}
+	fs := unix.Statfs_t{Bsize: 4096, Bavail: 257}
+	if !q.fitsTarget(4096, fs) || q.fitsTarget(4097, fs) || q.fitsTarget(1<<63-1, fs) {
+		t.Fatal("reserve")
+	}
+	q.RateMiB = 4
+	if q.Valid() {
+		t.Fatal("missing source identity")
+	}
+	q.ExpectedModified = "2026-01-01T00:00:00Z"
+	if !q.Valid() || q.BlockSize() != 4<<20 {
+		t.Fatal("rate")
+	}
+	q.RateMiB = 4097
+	if q.Valid() {
+		t.Fatal("limit")
+	}
+	text := strings.Repeat("x", 130<<10)
+	if e := verifyBlock(t.Context(), strings.NewReader(text), strings.NewReader(text), 1, int64(len(text))-1); e != nil {
+		t.Fatal(e)
+	}
+	if e := verifyBlock(t.Context(), strings.NewReader(text), strings.NewReader(text[:len(text)-1]+"y"), 0, int64(len(text))); e == nil {
+		t.Fatal("corrupt")
+	}
+}

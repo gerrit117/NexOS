@@ -554,3 +554,7 @@ Nur Admin über HTTPS. `GET /api/v1/storage/rules` liefert `revision` und `rules
 ### Speicher 5b · Startbedingungen
 
 Optional genau eine Startbedingung in der Regel. `at` im Format HH:MM nach Serverzeit, `hours` als Mindestalter seit letzter Dateiänderung (1–8760 Stunden) oder `fill` (1–100 Prozent Belegung des Quell-Datasets). Ohne Bedingung sofortiger Start. Für geplante Aufträge zusätzlich `modified` im ursprünglichen RFC3339-Format der Dateiliste und `size` in Bytes an apply schicken. Geplante Aufträge haben `state: paused` und `scheduled: true`. Über resume kann der Eigentümer sie vorziehen, über cancel abbrechen. Die Regel wird beim Einplanen festgehalten. Nachträgliche Änderungen betreffen neue Aufträge.
+
+### Speicher 6a · Freiraum und Kopierlimit
+
+Regeln akzeptieren optional `reserveMiB` (0–1073741824) und `rateMiB` (0–4096 MiB/s). Null deaktiviert das jeweilige Limit. Bei `apply` jetzt immer `modified` und `size` aus der Dateiliste mitsenden. Sofortige Aufträge erhalten bei zu wenig Platz HTTP 409, geplante Aufträge warten. Der Speicherhelfer prüft vor jedem Kopierblock den noch benötigten Platz einschließlich Reserve. Das Limit gilt je Auftrag. Die ZFS-Quote wird bei der Ermittlung des verfügbaren Platzes berücksichtigt.

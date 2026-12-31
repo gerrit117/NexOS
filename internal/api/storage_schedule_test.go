@@ -84,3 +84,19 @@ func TestRuleRecovery(t *testing.T) {
 		t.Fatal(list, err)
 	}
 }
+
+func TestRuleCapacity(t *testing.T) {
+	q := pool.CopyRequest{Target: "2", ReserveMiB: 512, ExpectedSize: 10 << 20}
+	pools := []pool.Status{{Filesystems: []pool.Dataset{{ID: "2", Available: 522 << 20}}}}
+	if !targetSpace(q, pools) {
+		t.Fatal("fits exactly")
+	}
+	q.ExpectedSize++
+	if targetSpace(q, pools) {
+		t.Fatal("exceeds reserve")
+	}
+	pools[0].Filesystems[0].Available = 1
+	if targetSpace(q, pools) {
+		t.Fatal("underflow")
+	}
+}

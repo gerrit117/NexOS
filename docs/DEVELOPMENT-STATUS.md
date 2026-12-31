@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 5b, Version `0.2.2~storage5b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6a, Version `0.2.2~storage6a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 5b, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 6a–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 6b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -210,3 +210,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 31.12.2026 · [Startbedingung](screenshots/storage/zeitplan-1320.png) nach Uhrzeit, Dateialter oder Belegung der Quelle. Bei nicht erreichbaren Freigaben bleiben bereits geplante Aufträge in der Warteschlange. Im isolierten VM-Test mit zwei neuen ZFS-Freigaben, Testdatenbank und eigenen Sockets führten Wiederanlaufprüfung und zwei simulierte Zeitabfragen zu genau einer bytegleichen 22-MiB-Kopie. Keine echte VM-Neustartprobe. Geänderte Größe und Zeitstempel im Go-Test abgewiesen. Browserprüfungen mit simulierter API. Keine automatische Quelllöschung.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage5b auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 6a.
+
+### Speicher 6a · Platzreserve und Kopierlimit
+
+31.12.2026 · [Pro Kategorie](screenshots/storage/reserve-1320.png) Mindestfreiraum und MiB/s einstellbar. Vor Veröffentlichung werden die einzelnen Blöcke byteweise verglichen. ZFS-Test mit 32 MiB Quote, 22 MiB Datei und 16 MiB Reserve wartete. Nach Anheben der Testquote auf 96 MiB entstand bei 12 MiB/s nach 2,1 Sekunden genau eine identische Kopie. Testpool entfernt. Der zweite Build korrigiert das Zuklappen bei ungültiger Eingabe. Übergreifende Poolreserve folgt separat.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage6a auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 6b.

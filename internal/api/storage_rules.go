@@ -29,8 +29,8 @@ func ruleCopy(rule store.StorageRule, file string) (pool.CopyRequest, bool) {
 	if validateOnly {
 		file = "sample"
 	}
-	q := pool.CopyRequest{Source: rule.Source, Target: rule.Target, Conflict: rule.Conflict, Path: file, To: path.Base(file)}
-	if !validTiming(rule) || q.Source == q.Target || !q.Valid() || !slices.Contains([]string{"ask", "keep", "skip"}, q.Conflict) || len(rule.Exclude) > 32 {
+	q := pool.CopyRequest{Verify: true, ReserveMiB: rule.ReserveMiB, Source: rule.Source, Target: rule.Target, Conflict: rule.Conflict, Path: file, To: path.Base(file)}
+	if rule.RateMiB < 0 || rule.RateMiB > 4096 || !validTiming(rule) || q.Source == q.Target || !q.Valid() || !slices.Contains([]string{"ask", "keep", "skip"}, q.Conflict) || len(rule.Exclude) > 32 {
 		return q, false
 	}
 	for _, pattern := range rule.Exclude {
@@ -129,9 +129,20 @@ func (s *Server) handleStorageRules(w http.ResponseWriter, r *http.Request, u *r
 		}
 		if apply {
 			if s.jobsReady(w) {
+				if in.Modified.IsZero() || in.Size < 0 {
+					writeError(w, 400, "Dateiliste aktualisieren.")
+					return
+				}
+				q.ExpectedModified = in.Modified.UTC().Format(time.RFC3339Nano)
+				q.ExpectedSize = in.Size
+				q.RateMiB = rule.RateMiB
 				if rule.At != "" || rule.Hours != 0 || rule.Fill != 0 {
 					s.scheduleRule(w, r, u, q, rule, in)
 				} else {
+					if !targetSpace(q, pools) {
+						writeError(w, 409, "Ziel hat zu wenig freien Speicher für Datei und Reserve.")
+						return
+					}
 					s.queueTransfer(w, r, u, q)
 				}
 			}

@@ -57,13 +57,19 @@ with sync_playwright() as pw:
     assert p.get_by_role('button',name='Speichern').is_disabled()
     p.get_by_role('combobox',name='Start',exact=True).select_option('fill')
     p.get_by_label('Quelle belegt ab (%)').fill('75')
+    p.get_by_text('Freiraum und Geschwindigkeit').click()
+    p.get_by_label('Am Ziel frei halten (MiB)').fill('16384')
+    p.get_by_label('Kopierlimit (MiB/s)').fill('4097')
+    assert p.get_by_role('button',name='Speichern').is_disabled()
+    p.get_by_label('Kopierlimit (MiB/s)').fill('64')
     click('Speichern')
     p.wait_for_function("document.querySelector('[role=status]')!==null")
     assert plan['rules']['movies']['fill']==75
+    assert plan['rules']['movies']['rateMiB']==64 and plan['rules']['movies']['reserveMiB']==16384
     for width in [1320,375,320]:
         p.set_viewport_size(dict(width=width,height=920))
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
-        p.screenshot(path=f'docs/screenshots/storage/zeitplan-{width}.png',full_page=True)
+        p.screenshot(path=f'docs/screenshots/storage/reserve-{width}.png',full_page=True)
     p.set_viewport_size(dict(width=1320,height=900))
     click('Dateimanager')
     click('Reise.mkv')

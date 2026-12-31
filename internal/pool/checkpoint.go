@@ -69,7 +69,7 @@ func (t *transfer) reopen(p *partialCopy) error {
 	if p.To != t.request.To || signature(t.original) != p.Source || signature(t.replace) != p.Replace {
 		return changedCopy
 	}
-	f, e := p.open(t.dir, unix.O_WRONLY|unix.O_APPEND)
+	f, e := p.open(t.dir, unix.O_RDWR|unix.O_APPEND)
 	if e != nil {
 		return e
 	}
@@ -215,7 +215,7 @@ func savedTransfer(ctx context.Context, q CopyStep) (CopyProgress, error) {
 	}
 	defer release()
 	if q.Version == "" || q.Cancel || q.Ack {
-		return checkpointStep(ctx, q, stepSize, own, transferRoots)
+		return checkpointStep(ctx, q, q.BlockSize(), own, transferRoots)
 	}
 	return versionTransfer(ctx, q)
 }

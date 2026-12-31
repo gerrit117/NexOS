@@ -2,7 +2,7 @@
   import {onMount} from 'svelte';
   import {api,ApiError} from './api';
 
-  type Rule={at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
+  type Rule={reserveMiB?:number;rateMiB?:number;at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
   type Plan={revision:number;rules:Record<string,Rule>};
   let {shares,onunauthorized,file,queued}:{
     shares:{id:string;name:string}[];onunauthorized:()=>void;
@@ -12,6 +12,10 @@
   const conflicts:Record<string,string>={ask:'Nachfragen',keep:'Beide behalten',skip:'Überspringen'};
   let plan=$state<Plan>(),category=$state('movies'),source=$state(''),target=$state(''),conflict=$state('ask'),exclude=$state('');
   let busy=$state(false),error=$state(''),notice=$state('');
+  let limitsOpen=$state(false);
+  let reserveMiB=$state<number>(),rateMiB=$state<number>();
+  const invalidLimits=$derived((reserveMiB!==undefined&&(!Number.isInteger(reserveMiB)||reserveMiB<0||reserveMiB>1073741824))||
+    (rateMiB!==undefined&&(!Number.isInteger(rateMiB)||rateMiB<0||rateMiB>4096)));
   let trigger=$state('now'),at=$state('02:00'),hours=$state(12),fill=$state(80);
   const timing=$derived(trigger==='at'?at+' Uhr (Serverzeit)':trigger==='hours'?'Dateialter ab '+hours+' h':trigger==='fill'?'Quelle ab '+fill+' % belegt':'Sofort');
   const choices=$derived(Object.keys(names).filter(k=>!file||plan?.rules[k]?.source===file.source));
@@ -23,6 +27,9 @@
     at=rule?.at??'02:00';
     hours=rule?.hours??12;
     fill=rule?.fill??80;
+    limitsOpen=!!(rule?.reserveMiB||rule?.rateMiB);
+    reserveMiB=rule?.reserveMiB;
+    rateMiB=rule?.rateMiB;
     source=rule?.source??'';
     target=rule?.target??'';
     conflict=rule?.conflict??'ask';
@@ -39,7 +46,7 @@
         queued?.(job.id);
         return;
       }
-      const rule={source,target,conflict,...(trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
+      const rule={source,target,conflict,reserveMiB,rateMiB,...(trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
       plan=action==='load'?await api<Plan>('GET','/storage/rules'):
         await api<Plan>('PUT','/storage/rules',{...data,...(action==='remove'?{remove:true}:{rule})});
       select(file?choices[0]:category);
@@ -102,8 +109,16 @@
           {#each Object.entries(conflicts) as [key,title]}<option value={key}>{title}</option>{/each}
         </select></label>
         <label>Ausschlüsse<input class="input" disabled={busy} bind:value={exclude} placeholder="*.part, *.tmp, Vorschau"/></label>
+        <details bind:open={limitsOpen}>
+          <summary>Freiraum und Geschwindigkeit</summary>
+          <div class="pair">
+            <label>Am Ziel frei halten (MiB)<input class="input" type="number" min="0" max="1073741824" placeholder="0" bind:value={reserveMiB} disabled={busy}/></label>
+            <label>Kopierlimit (MiB/s)<input class="input" type="number" min="0" max="4096" placeholder="Unbegrenzt" bind:value={rateMiB} disabled={busy}/></label>
+          </div>
+          {#if invalidLimits}<p role="alert">Ganze Zahlen eintragen, maximal 4096 MiB/s.</p>{/if}
+        </details>
         <div class="actions">
-          <button class="btn btn-primary" disabled={busy||!source||!target||source===target||trigger==='at'&&!at||trigger==='hours'&&(!Number.isInteger(hours)||hours<1||hours>8760)||trigger==='fill'&&(!Number.isInteger(fill)||fill<1||fill>100)} onclick={()=>send('save')}>Speichern</button>
+          <button class="btn btn-primary" disabled={busy||invalidLimits||!source||!target||source===target||trigger==='at'&&!at||trigger==='hours'&&(!Number.isInteger(hours)||hours<1||hours>8760)||trigger==='fill'&&(!Number.isInteger(fill)||fill<1||fill>100)} onclick={()=>send('save')}>Speichern</button>
           {#if plan.rules[category]}<button class="btn" disabled={busy} onclick={()=>send('remove')}>Regel entfernen</button>{/if}
         </div>
       </section>
@@ -120,6 +135,8 @@
   .editor{padding:1.2rem}
   .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
   label{gap:.4rem}
+  summary{cursor:pointer}
+  details .pair{margin-top:1rem}
   h2{margin:0}
   .input{width:100%;min-width:0;box-sizing:border-box}
   .actions{display:flex;gap:.5rem;flex-wrap:wrap}
