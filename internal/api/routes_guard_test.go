@@ -87,6 +87,7 @@ var routeGuards = map[string]routeGuard{
 	"POST /api/v1/storage/unraid":                {kindAdmin, ""},
 	"GET /api/v1/storage/import-draft":           {kindAdmin, ""},
 	"PUT /api/v1/storage/import-draft":           {kindAdmin, ""},
+	"GET /api/v1/storage/images":                 {kindAdmin, ""},
 	"GET /api/v1/storage/roles":                  {kindAdmin, ""},
 	"PUT /api/v1/storage/roles":                  {kindAdmin, ""},
 	"GET /api/v1/storage/progress":               {kindAdmin, ""},

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import DiskImage from '../lib/DiskImage.svelte';
+  let imageDevice=$state('');
   import StorageRoles from '../lib/StorageRoles.svelte';
   import StartupPanel from '../lib/Startup.svelte';
   import Protection from '../lib/Protection.svelte';
@@ -76,6 +78,7 @@
   <button class="btn" disabled={busy||working} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
   </div>
 </div>
+{#if imageDevice&&data?.canCheck}<DiskImage device={imageDevice} {size} {onunauthorized} close={()=>imageDevice=''}/>{/if}
 {#if roles && data?.canCheck}<StorageRoles {size} {onunauthorized} close={()=>roles=false}/>{/if}
 {#if manageError}<p role="alert">{manageError}</p>{/if}
 {#if creating&&options}<NewPool {options} {size} bind:working reload={load}/>{/if}
@@ -167,6 +170,7 @@
                 <span>{size(n.size)}</span>
               </div>
             {:else}<p class="muted">Keine Signatur erkannt. Vorhandene Daten sind möglich.</p>{/each}
+            {#if data.canCheck&&!error}<button class="btn" disabled={working||busy} onclick={()=>imageDevice=d.kname}>Laufwerksabbild prüfen</button>{/if}
           </details>
         </article>
       {:else}<p class="muted">{needle?'Keine passenden Laufwerke.':'Keine Laufwerke erkannt.'}</p>{/each}

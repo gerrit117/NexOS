@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3d, Version `0.2.2~storage3d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4a, Version `0.2.2~storage4a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3d, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 4a–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 4b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -180,3 +180,9 @@ Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3c auf nexos-dev in
 31.12.2026 · [Importentwürfe](adr/0032-migrationsassistent.md) nach Abbruch mit aktuellen Pools und Registrierungen vergleichen. [Desktop](screenshots/storage/wiederaufnahme-breit.png) · [Mobil](screenshots/storage/wiederaufnahme-schmal.png). Echte Pooldaten der VM lesend mit einem simulierten unterbrochenen Auftrag und einer simulierten Registrierung in isolierter, erneut geöffneter Datenbank geprüft. Erneute Übernahme gesperrt. Kein VM-Neustart und keine automatische Fortsetzung mit Schreibrechten.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3d auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 4a.
+
+### Speicher 4a · Laufwerksabbild prüfen
+
+31.12.2026 · [Platzprüfung](adr/0032-migrationsassistent.md) unter Speicher → Partitionen und Gerätedaten. [Desktop](screenshots/storage/abbild-breit.png) · [Mobil](screenshots/storage/abbild-schmal.png). Auf nexos-dev zwei neue Loop-Geräte mit ext4, Ziel in eigenem Mount-Namespace eingehängt, tatsächliche Größe und verfügbaren Speicher mit lsblk geprüft. Gerätetyp und Seriennummern in der isolierten Probe simuliert. Browser mit Gerätewechsel und Platzmangel. Noch kein Schreiben eines Abbilds.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage4a auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 4b.

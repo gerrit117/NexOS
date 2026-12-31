@@ -81,3 +81,9 @@ Der Webdienst verfolgt laufende ZFS-Prüfungen auch nach einem Seitenwechsel. Nu
 ### Speicher 3d · Nach einem Abbruch
 
 Die letzte Auftragsnummer, Poolkennung und der bestätigte Poolname gehören zur jeweiligen Entwurfsrevision. Zuordnung nur bei gleicher Menge von Gerätefingerabdrücken. Bei einer reinen Suche ist noch keine bestätigte Poolkennung bekannt. Dann muss die Suche erneut erfolgen. Andernfalls gleicht NexOS den Auftrag mit den aktiven und registrierten Pools ab. Bei einer fehlenden oder widersprüchlichen Antwort bleibt die Fortsetzung gesperrt. Auch ein direkter Übernahmeversuch des Speicherhelfers scheitert unter der Verwaltungssperre bei bereits registrierter Kennung oder belegtem Namen. Das Starten registrierter Pools bleibt in der Poolverwaltung.
+
+### Speicher 4a · Platz und Laufwerksauswahl
+
+Erster Sicherungsweg für eine belegte Systemzielplatte ist ein Offline-Abbild aller Sektoren. Auch unzugeordneter Speicher und unbekannte Partitionen gehören dazu. Anforderung für die Vorschau ist die Laufwerksgröße plus 5 Prozent und 256 MiB Reserve. Das ist eine Schätzung ohne Kompressionsgewinn. Keine Freigabe zur Neuaufteilung. System, bekannte Verbünde, aktive Zuordnungen, nicht eindeutige und eingehängte Quellen sperren. Geschlossene Verschlüsselung ist nur als Rohinhalt sichtbar und kann weitere Abhängigkeiten enthalten.
+
+Zuerst separate direkt eingehängte ext4- und XFS-Ziele unter /mnt, /media oder /var/lib/nexos-backups. Bei identischen Gerätekennungen, fehlender Kapazität, Schreibschutz oder widersprüchlicher Inventur keine Freigabe. Die Anzeige ersetzt keine erneute Prüfung durch den privilegierten Dienst. Keine automatische Auswahl oder Veränderung von Partitionen.

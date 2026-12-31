@@ -532,3 +532,7 @@ Ab Speicher 3b sendet die WebUI bei Suche, Prüfimport und Übernahme im Prüfau
 Ab Speicher 3c werden Suche, Prüfimport und Übernahme bei aktiver Auftragsverwaltung als storage.scan, storage.check und storage.import über die vorhandenen Jobs und Ereignisse angezeigt. Der jeweilige Aufruf liefert weiterhin das Ergebnis. Der Fortschritt wird anhand geprüfter Geräte geschätzt. Die letzten zehn Prozent sind dem ZFS-Abschluss vorbehalten. Ein Abbruch über die Auftragsverwaltung liefert HTTP 409.
 
 Ab Speicher 3d liefert GET /api/v1/storage/import-draft zusätzlich recovery, sofern ein passender Auftrag vorliegt. state, message und blocked beziehen sich auf die gespeicherte Revision und die identische Auswahl. running, active, managed, registered, unknown, conflict und inspect sperren die Fortsetzung. scan, retry und checked führen zur erneuten Auswahl und Prüfung. Es erfolgt kein automatischer Schreibzugriff.
+
+### Laufwerksabbild
+
+GET /api/v1/storage/images (HTTPS, Administrator) liefert je Laufwerk device, identity, size, required, parts, targets und optional blocked. Größen in Byte. Die Zielauswahl enthält eine Kennung, freien Platz, Einhängepunkt und ggf. Sperrgrund. Eine Vorschau reserviert keinen Platz.
