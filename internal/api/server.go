@@ -100,6 +100,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/storage/unraid", s.admin(s.handleUnraid))
 	mux.Handle("GET /api/v1/storage/import-draft", s.admin(s.handleImportDraft))
 	mux.Handle("PUT /api/v1/storage/import-draft", s.admin(s.handleImportDraft))
+	mux.Handle("POST /api/v1/storage/images", s.admin(s.handleCreateImage))
 	mux.Handle("GET /api/v1/storage/images", s.admin(s.handleImagePlans))
 	mux.Handle("GET /api/v1/storage/roles", s.admin(s.handleStorageRoles))
 	mux.Handle("PUT /api/v1/storage/roles", s.admin(s.handleStorageRoles))

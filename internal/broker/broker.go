@@ -119,6 +119,10 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
 	}
+	if req.Action == "storage.image" {
+		timeout = 48 * time.Hour
+		_ = c.SetDeadline(start.Add(timeout + time.Minute))
+	}
 	if req.Action == "docker.engine" || req.Action == "docker.appplan" || req.Action == "docker.appbackup" || req.Action == "docker.apprestore" {
 		timeout = 4 * time.Hour
 		_ = c.SetDeadline(start.Add(timeout + time.Minute))

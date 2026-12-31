@@ -47,6 +47,8 @@ func progressAction() Action {
 }
 func ManageActions() map[string]Action {
 	return map[string]Action{
+		"storage.image":         {Perm: adminOnly, Run: imageBackup},
+		"storage.imagecontrol":  {Perm: adminOnly, Run: imageControl},
 		"docker.apprestore":     {Perm: adminOnly, Run: appRestoreAction},
 		"docker.appplan":        {Perm: adminOnly, Run: appPlanAction},
 		"docker.appbackup":      {Perm: adminOnly, Run: appBackupAction},

@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4a, Version `0.2.2~storage4a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4b, Version `0.2.2~storage4b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4a, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 4b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 4c–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -186,3 +186,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 31.12.2026 · [Platzprüfung](adr/0032-migrationsassistent.md) unter Speicher → Partitionen und Gerätedaten. [Desktop](screenshots/storage/abbild-breit.png) · [Mobil](screenshots/storage/abbild-schmal.png). Auf nexos-dev zwei neue Loop-Geräte mit ext4, Ziel in eigenem Mount-Namespace eingehängt, tatsächliche Größe und verfügbaren Speicher mit lsblk geprüft. Gerätetyp und Seriennummern in der isolierten Probe simuliert. Browser mit Gerätewechsel und Platzmangel. Noch kein Schreiben eines Abbilds.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage4a auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 4b.
+
+### Speicher 4b · Laufwerk sichern
+
+31.12.2026 · [Vollabbild](adr/0032-migrationsassistent.md) als Restic-Archiv mit separatem Passwort, Fortschritt, vollständigem Zurücklesen und SHA-256-Vergleich. [Desktop](screenshots/storage/abbild-sichern-breit.png) · [Mobil](screenshots/storage/abbild-sichern-schmal.png). VM-Test mit zwei neuen ext4-Loop-Geräten, 128 MiB Quelle mit Zufallsdaten und 768 MiB Ziel. Exklusiver Zugriff, Platzmangel, Abbruch, erneute Sicherung und vollständige Rückleseprobe erfolgreich. Direkter Test der Abbildfunktion mit Loop-Geräten. Browser mit simulierter API, ungültige Auswahl und Passwort separat über isolierte API abgewiesen. Kein Test mit physischer NVMe. Unvollständige Archive werden nicht automatisch gelöscht.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage4b auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 4c.

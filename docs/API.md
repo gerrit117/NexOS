@@ -536,3 +536,5 @@ Ab Speicher 3d liefert GET /api/v1/storage/import-draft zusätzlich recovery, so
 ### Laufwerksabbild
 
 GET /api/v1/storage/images (HTTPS, Administrator) liefert je Laufwerk device, identity, size, required, parts, targets und optional blocked. Größen in Byte. Die Zielauswahl enthält eine Kennung, freien Platz, Einhängepunkt und ggf. Sperrgrund. Eine Vorschau reserviert keinen Platz.
+
+Ab Speicher 4b startet POST /api/v1/storage/images einen Auftrag storage.image. JSON enthält source und target (die beiden Kennungen der Vorschau), confirm (Kernelname der Quelle) und password (Base64-kodierte UTF-8-Bytes des Archivpassworts über HTTPS). Status 202 mit id bedeutet eingereiht. Auftragsfortschritt und Abbruch über die Jobs-API. Das Passwort wird weder im Auftrag noch im Entwurf gespeichert. Das Archiv ist erst nach erfolgreicher Prüfung und Veröffentlichung verwendbar.

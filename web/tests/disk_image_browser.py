@@ -15,6 +15,11 @@ def respond(route):
     path=urlparse(route.request.url).path
     if not path.startswith('/api/v1/'):
         return route.fulfill(path='web/dist'+('/index.html' if path=='/' else path))
+    if route.request.method=='POST':
+        assert path=='/api/v1/storage/images'
+        body=route.request.post_data_json
+        assert body['confirm']=='nvme0n1' and body['target']=='ok' and body['source']=='source'
+        return route.fulfill(status=202,json={'id':95})
     assert route.request.method=='GET'
     return route.fulfill(json=data.get(path[7:],{}))
 
@@ -38,6 +43,21 @@ with sync_playwright() as pw:
         assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
         if width>320:
             dialog.screenshot(path=f'docs/screenshots/storage/abbild-{title}.png')
+        dialog.get_by_role('radio').first.check()
+        dialog.get_by_label('Archivpasswort').fill('synthetic-example')
+        dialog.get_by_label('Passwort wiederholen').fill('different')
+        dialog.get_by_label('Zur Bestätigung',exact=False).fill('nvme0n1')
+        assert dialog.get_by_text('Abbild sichern').is_disabled()
+        dialog.get_by_label('Passwort wiederholen').fill('synthetic-example')
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        if width>320:
+            dialog.screenshot(path=f'docs/screenshots/storage/abbild-sichern-{title}.png')
+        dialog.get_by_text('Abbild sichern').click()
+        dialog.get_by_text('Fortschritt anzeigen').wait_for()
+        assert not dialog.locator('input[type=password]').count()
+        dialog.get_by_text('Schließen').click()
+        page.get_by_text('Laufwerksabbild prüfen').first.click()
+        dialog.get_by_text('Zu wenig Platz').wait_for()
         plan['identity']='other'
         dialog.get_by_text('Aktualisieren').click()
         dialog.get_by_text('Laufwerk geändert.',exact=False).wait_for()
