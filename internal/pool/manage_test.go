@@ -110,3 +110,15 @@ func TestProgress(t *testing.T) {
 		t.Fatal("job isolation")
 	}
 }
+
+func TestImportRegistration(t *testing.T) {
+	old := stateDir
+	stateDir = t.TempDir()
+	defer func() { stateDir = old }()
+	if err := register("archive", "42", nil); err != nil {
+		t.Fatal(err)
+	}
+	if checkRegistration("renamed", "42") == nil || checkRegistration("archive", "99") == nil || checkRegistration("new", "100") != nil {
+		t.Fatal("registration conflict")
+	}
+}

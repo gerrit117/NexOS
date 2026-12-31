@@ -115,5 +115,9 @@ func (s *Server) handleImportDraft(w http.ResponseWriter, r *http.Request, u *rb
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]any{"revision": rev, "draft": draft})
+	var status *recovery
+	if draft != nil && r.Method == "GET" {
+		status = s.recoveryStatus(ctx, u, rev)
+	}
+	writeJSON(w, 200, map[string]any{"revision": rev, "draft": draft, "recovery": status})
 }

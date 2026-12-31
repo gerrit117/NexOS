@@ -30,3 +30,25 @@ func (s *Store) SaveImportDraft(ctx context.Context, user, rev int64, data strin
 	n, err := r.RowsAffected()
 	return n == 1, err
 }
+
+type ImportCheck struct {
+	Job                     int64
+	Kind, State, GUID, Name string
+}
+
+func (s *Store) LinkImport(ctx context.Context, user, rev, job int64, guid, name string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO import_checks
+ SELECT user_id,revision,?,?,? FROM import_drafts WHERE user_id=? AND revision=? AND draft<>''
+ ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,job_id=excluded.job_id,guid=excluded.guid,name=excluded.name
+ WHERE excluded.job_id>import_checks.job_id`, job, guid, name, user, rev)
+	return err
+}
+func (s *Store) LastImport(ctx context.Context, user, rev int64) (ImportCheck, error) {
+	var c ImportCheck
+	err := s.db.QueryRowContext(ctx, `SELECT i.job_id,coalesce(j.kind,''),coalesce(j.state,''),i.guid,i.name
+ FROM import_checks i LEFT JOIN jobs j ON i.job_id=j.id AND i.user_id=j.user_id WHERE i.user_id=? AND i.revision=?`, user, rev).Scan(&c.Job, &c.Kind, &c.State, &c.GUID, &c.Name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, nil
+	}
+	return c, err
+}

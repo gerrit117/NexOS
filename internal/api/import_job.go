@@ -46,6 +46,11 @@ func (s *Server) trackPool(ctx context.Context, u *rbac.Subject, kind, socket st
 		_ = s.cfg.Store.FinishJob(work, id, store.JobFailed, "Start fehlgeschlagen")
 		return brokerclient.ErrUnavailable
 	}
+	if err = s.linkImport(work, u.UserID, id, q); err != nil {
+		_ = s.cfg.Store.FinishJob(work, id, store.JobFailed, "Entwurf nicht lesbar")
+		s.cfg.Jobs.Changed(id)
+		return brokerclient.ErrUnavailable
+	}
 	update := func(steps map[string]string) {
 		pct, msg := poolProgress(q.Devices, steps)
 		if s.cfg.Store.JobProgress(work, id, pct, msg) == nil {

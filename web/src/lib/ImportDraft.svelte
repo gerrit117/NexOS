@@ -4,7 +4,7 @@
   import type {UnraidPool} from './unraid';
   type Candidate={identity?:string,device:string,blocked:string,open:boolean};
   type Draft={source:'unraid'|'zfs',identities:string[],unraid?:UnraidPool};
-  type RecordState={revision:number,draft:Draft|null};
+  type RecordState={revision:number,draft:Draft|null,recovery?:{state:string,message:string,blocked:boolean}};
   let {step,candidates,selected,source,expected,resume,close,onunauthorized,working=$bindable(false)}:{
     step:number,candidates:Candidate[],selected:Candidate[],source:string,expected?:UnraidPool,
     resume:(source:string,devices:string[],pool?:UnraidPool)=>void,
@@ -44,7 +44,11 @@
 {#if step===1&&draft}
   <section aria-label="Gespeicherte Auswahl">
     <strong>{draft.unraid?.name??(draft.source==='unraid'?'Unraid':'ZFS')} · {matched.length} {matched.length===1?'Gerät':'Geräte'}</strong>
-    {#if missing}
+    {#if saved?.recovery}
+      <div role="status">{saved.recovery.message}</div>
+      {#if saved.recovery.blocked}<button class="btn btn-quiet" onclick={()=>request('get')}>Status prüfen</button>{/if}
+    {/if}
+    {#if missing&&!saved?.recovery?.blocked}
       <div role="status">
         {#each issues as issue,i}
           {#if issue}<p>Gerät {i+1} · {issue}</p>{/if}
@@ -56,7 +60,7 @@
         <button class="btn" disabled={working} onclick={()=>request('clear')}>Entwurf verwerfen</button>
         <button class="btn btn-quiet" disabled={working} onclick={()=>discard=false}>Abbrechen</button>
       {:else}
-        <button class="btn" disabled={working||!!missing} onclick={()=>resume(draft!.source==='unraid'?'Unraid':'Anderes ZFS-System',matched.map(group=>group[0].device),draft!.unraid)}>Auswahl fortsetzen</button>
+        <button class="btn" disabled={working||missing||saved?.recovery?.blocked} onclick={()=>resume(draft!.source==='unraid'?'Unraid':'Anderes ZFS-System',matched.map(group=>group[0].device),draft!.unraid)}>Auswahl fortsetzen</button>
         <button class="btn btn-quiet" disabled={working} onclick={()=>discard=true}>Verwerfen</button>
       {/if}
     </div>

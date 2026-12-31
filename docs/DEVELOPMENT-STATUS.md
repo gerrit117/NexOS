@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3c, Version `0.2.2~storage3c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3d, Version `0.2.2~storage3d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3c, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 3d–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 4a–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -174,3 +174,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests und Speicher-Bro
 31.12.2026 · [ZFS-Suche, Prüfimport und Übernahme](adr/0032-migrationsassistent.md) in der globalen Aufgabenanzeige. [Desktop](screenshots/storage/importauftrag-breit.png) · [Mobil](screenshots/storage/importauftrag-schmal.png). Linux- und Python-Tests, vet, beide Builds, Svelte und 53 Webtests bestanden. Die sieben geänderten Build-Quelldateien auf der VM mit dem Git-Index verglichen. Isolierter Test für Verbindungsabbruch, Statusmeldungen, Fehler und Abbruchsperre. Browser ab 320 px mit simulierter API und Ereignissen, Regression für Speicher und Dateidienste bestanden. Keine echte schreibende Übernahme in 3c.
 
 Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3c auf nexos-dev installiert. HTTPS erreichbar, Jobs anonym 401, Datenbank intakt. Zwei erledigte und zwei ältere fehlgeschlagene Aufträge wie vor dem Update. Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes 3d, Wiederaufnahme nach unterbrochener Prüfung und Abgleich mit dem tatsächlichen Poolzustand. Die automatische Wiederholung eines Schreibzugriffs ist ausgeschlossen.
+
+### Speicher 3d · Wiederaufnahme
+
+31.12.2026 · [Importentwürfe](adr/0032-migrationsassistent.md) nach Abbruch mit aktuellen Pools und Registrierungen vergleichen. [Desktop](screenshots/storage/wiederaufnahme-breit.png) · [Mobil](screenshots/storage/wiederaufnahme-schmal.png). Echte Pooldaten der VM lesend mit einem simulierten unterbrochenen Auftrag und einer simulierten Registrierung in isolierter, erneut geöffneter Datenbank geprüft. Erneute Übernahme gesperrt. Kein VM-Neustart und keine automatische Fortsetzung mit Schreibrechten.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3d auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 4a.

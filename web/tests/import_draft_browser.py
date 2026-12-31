@@ -52,6 +52,16 @@ with sync_playwright() as pw:
         wizard.get_by_text('Auswahl fortsetzen').wait_for()
         if width>320:
             wizard.screenshot(path=f'docs/screenshots/storage/entwurf-{title}.png')
+        saved['recovery']=dict(state='managed',message='Pool bereits übernommen.',blocked=True)
+        page.reload()
+        click('Import vorbereiten')
+        wizard.get_by_text('Pool bereits übernommen.').wait_for()
+        assert wizard.get_by_text('Auswahl fortsetzen').is_disabled()
+        if width>320:
+            wizard.screenshot(path=f'docs/screenshots/storage/wiederaufnahme-{title}.png')
+        saved['recovery']=dict(state='retry',message='Poolsuche erneut starten.',blocked=False)
+        click('Status prüfen')
+        wizard.get_by_text('Poolsuche erneut starten.').wait_for()
         click('Auswahl fortsetzen')
         assert wizard.get_by_role('checkbox').is_checked()
         assert '/dev/sdc1' in wizard.inner_text()

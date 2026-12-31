@@ -77,3 +77,7 @@ Entwürfe unterscheiden fehlende, bereits geöffnete, gesperrte und mehrdeutige 
 ### Speicher 3c · Auftragsanzeige
 
 Der Webdienst verfolgt laufende ZFS-Prüfungen auch nach einem Seitenwechsel. Nur Auftragsart, Fortschritt, allgemeine Meldungen und die übliche Kontozuordnung werden in der Auftragshistorie gespeichert. Keine Geheimnisse, Gerätenamen oder Rohfehler. Ein Abbruch der Browseranfrage beendet den gestarteten Prüfvorgang nicht. Kein automatischer Neuversuch einer Übernahme. Nach einem Dienstneustart den aktuellen Bestand prüfen und bei Bedarf vom Entwurf aus erneut starten.
+
+### Speicher 3d · Nach einem Abbruch
+
+Die letzte Auftragsnummer, Poolkennung und der bestätigte Poolname gehören zur jeweiligen Entwurfsrevision. Zuordnung nur bei gleicher Menge von Gerätefingerabdrücken. Bei einer reinen Suche ist noch keine bestätigte Poolkennung bekannt. Dann muss die Suche erneut erfolgen. Andernfalls gleicht NexOS den Auftrag mit den aktiven und registrierten Pools ab. Bei einer fehlenden oder widersprüchlichen Antwort bleibt die Fortsetzung gesperrt. Auch ein direkter Übernahmeversuch des Speicherhelfers scheitert unter der Verwaltungssperre bei bereits registrierter Kennung oder belegtem Namen. Das Starten registrierter Pools bleibt in der Poolverwaltung.

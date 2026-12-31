@@ -176,6 +176,9 @@ func Manage(ctx context.Context, c Change) (any, error) {
 		if !q.Valid() || q.Confirm != c.Name || q.GUID != c.GUID || q.GUID == "" {
 			return nil, invalid
 		}
+		if e := checkRegistration(c.Name, c.GUID); e != nil {
+			return nil, e
+		}
 		q = tracking(q)
 		if _, e := inspect(ctx, q, inv, run); e != nil {
 			return nil, e
@@ -256,4 +259,20 @@ func ValidAction(c Change) bool {
 		return number.MatchString(c.GUID) && number.MatchString(c.DatasetID) && validDataset(c.Name, c.Dataset)
 	}
 	return false
+}
+
+func checkRegistration(name, guid string) error {
+	entries, err := registrations()
+	if err != nil {
+		return err
+	}
+	for _, r := range entries {
+		if r.GUID == guid {
+			return errors.New("Pool bereits registriert. Über die Poolverwaltung starten.")
+		}
+		if r.Name == name {
+			return errors.New("Poolname ist bereits vergeben.")
+		}
+	}
+	return nil
 }
