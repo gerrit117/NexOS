@@ -73,3 +73,7 @@ Fingerprint aus vorhandener WWN, Seriennummer, Partitionskennung, Signatur, UUID
 ### Speicher 3b · Konflikte
 
 Entwürfe unterscheiden fehlende, bereits geöffnete, gesperrte und mehrdeutige Kandidaten. Der Nutzer kann die Zuordnung nach einer Aktualisierung erneut prüfen oder sie ausdrücklich verwerfen bzw. durch eine neue Auswahl ersetzen. Kein stiller Austausch einzelner Mitglieder. Die WebUI bindet Suche, Prüfimport und Übernahme an die gewählten Gerätekennungen. Vor dem Öffnen prüft der Broker die komplette Liste gegen einen frischen Bestand. Die UUID-Prüfung am Gerät und die ZFS-Prüfungen bleiben erforderlich.
+
+### Speicher 3c · Auftragsanzeige
+
+Der Webdienst verfolgt laufende ZFS-Prüfungen auch nach einem Seitenwechsel. Nur Auftragsart, Fortschritt, allgemeine Meldungen und die übliche Kontozuordnung werden in der Auftragshistorie gespeichert. Keine Geheimnisse, Gerätenamen oder Rohfehler. Ein Abbruch der Browseranfrage beendet den gestarteten Prüfvorgang nicht. Kein automatischer Neuversuch einer Übernahme. Nach einem Dienstneustart den aktuellen Bestand prüfen und bei Bedarf vom Entwurf aus erneut starten.

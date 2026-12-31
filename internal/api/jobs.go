@@ -76,6 +76,9 @@ func (s *Server) handleJobCancel(w http.ResponseWriter, r *http.Request, sub *rb
 	if j, e := s.cfg.Store.JobByID(r.Context(), id); e != nil && !errors.Is(e, store.ErrNotFound) {
 		writeError(w, 500, "Auftrag nicht lesbar.")
 		return
+	} else if e == nil && poolOperation(j.Kind) {
+		writeError(w, 409, "ZFS-Vorgang abwarten.")
+		return
 	} else if e == nil && (j.Kind == appBackupJob || j.Kind == appRestoreJob) {
 		writeError(w, 409, "Auftrag und Wiederanlauf abwarten.")
 		return

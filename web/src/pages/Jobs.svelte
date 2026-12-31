@@ -132,7 +132,7 @@
               {/if}
               {#if canManage}
                 <td>
-                  {#if !jobDone(j) && !j.kind.startsWith('Appdata verschieben · ') && !['pausing','canceling'].includes(j.state) && (!j.resumable || (me.isAdmin && j.user_id===me.id))}
+                  {#if !jobDone(j) && !['storage.scan','storage.check','storage.import'].includes(j.kind) && !j.kind.startsWith('Appdata verschieben · ') && !['pausing','canceling'].includes(j.state) && (!j.resumable || (me.isAdmin && j.user_id===me.id))}
                     <div class="controls">
                       {#if j.resumable&&j.state==='paused'&&j.needs_decision}
                         <button class="btn btn-small btn-primary" type="button" disabled={busy[j.id]} onclick={()=>choose(j.id)}>Entscheiden</button>

@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3b, Version `0.2.2~storage3b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3c, Version `0.2.2~storage3c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 29. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 3b, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 3c–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 3d–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -168,3 +168,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests und Speicher-Bro
 29.12.2026 · [Konflikte](adr/0032-migrationsassistent.md) bei fehlenden, belegten und mehrdeutigen Laufwerken. [Desktop](screenshots/storage/konflikt-breit.png) · [Mobil](screenshots/storage/konflikt-schmal.png). Im Prüfhelfer alle Kennungen vor dem ersten Entsperren vergleichen. Auf nexos-dev acht temporäre LUKS2-Geräte und zwei RAIDZ1-Gruppen über die Prüffunktion getestet. Gerätenamen und Fingerabdrücke für die Loop-Geräte simuliert. Abweichende achte Kennung vor dem ersten Gerätezugriff abgewiesen. Mit passenden Kennungen falsche Gruppierung abgewiesen und richtige bestätigt. Testpool exportiert, Zuordnungen geschlossen, Loop-Geräte entfernt.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests und Speicher-Browsertests bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3b installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt, keine Live-Entwürfe. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit 3c, globale Fortschrittsanzeige für die Speicherübernahme.
+
+### Speicher 3c · Globale Auftragsanzeige
+
+31.12.2026 · [ZFS-Suche, Prüfimport und Übernahme](adr/0032-migrationsassistent.md) in der globalen Aufgabenanzeige. [Desktop](screenshots/storage/importauftrag-breit.png) · [Mobil](screenshots/storage/importauftrag-schmal.png). Linux- und Python-Tests, vet, beide Builds, Svelte und 53 Webtests bestanden. Die sieben geänderten Build-Quelldateien auf der VM mit dem Git-Index verglichen. Isolierter Test für Verbindungsabbruch, Statusmeldungen, Fehler und Abbruchsperre. Browser ab 320 px mit simulierter API und Ereignissen, Regression für Speicher und Dateidienste bestanden. Keine echte schreibende Übernahme in 3c.
+
+Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage3c auf nexos-dev installiert. HTTPS erreichbar, Jobs anonym 401, Datenbank intakt. Zwei erledigte und zwei ältere fehlgeschlagene Aufträge wie vor dem Update. Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Als Nächstes 3d, Wiederaufnahme nach unterbrochener Prüfung und Abgleich mit dem tatsächlichen Poolzustand. Die automatische Wiederholung eines Schreibzugriffs ist ausgeschlossen.

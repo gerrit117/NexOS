@@ -63,7 +63,10 @@ func (s *Server) handlePoolCheck(w http.ResponseWriter, r *http.Request, sub *rb
 	client := brokerclient.Client{Socket: pool.Socket, Timeout: 210 * time.Second}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(220 * time.Second))
 	var report pool.Report
-	if err := client.Call(r.Context(), "storage.check", sub.UserID, sub.Username, q, &report); err != nil {
+	err := s.trackPool(r.Context(), sub, op, pool.Socket, q, func(ctx context.Context) error {
+		return client.Call(ctx, "storage.check", sub.UserID, sub.Username, q, &report)
+	})
+	if err != nil {
 		s.audit(r, sub, op, q.GUID, "fehler", detail)
 		if errors.Is(err, brokerclient.ErrUnavailable) {
 			writeError(w, 503, "Speicherprüfung nicht erreichbar.")
@@ -85,7 +88,16 @@ func (s *Server) storageCall(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	client := brokerclient.Client{Socket: socket, Timeout: 210 * time.Second}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(220 * time.Second))
 	var result json.RawMessage
-	if e := client.Call(r.Context(), action, sub.UserID, sub.Username, param, &result); e != nil {
+	run := func(ctx context.Context) error {
+		return client.Call(ctx, action, sub.UserID, sub.Username, param, &result)
+	}
+	var e error
+	if change, ok := param.(pool.Change); ok && action == "storage.manage" && change.Op == "import" {
+		e = s.trackPool(r.Context(), sub, "storage.import", socket, change.Input, run)
+	} else {
+		e = run(r.Context())
+	}
+	if e != nil {
 		if errors.Is(e, brokerclient.ErrUnavailable) {
 			writeError(w, 503, "Speicherdienst nicht erreichbar.")
 		} else {
