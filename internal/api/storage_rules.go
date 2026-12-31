@@ -47,6 +47,19 @@ func ruleCopy(rule store.StorageRule, file string) (pool.CopyRequest, bool) {
 	return q, true
 }
 
+// The target dataset can report less free space than the pool (quota).
+// Applying the larger floor here intentionally errs on the side of waiting.
+func poolReserve(q *pool.CopyRequest, pools []pool.Status, roles store.StorageRoles) {
+	for _, p := range pools {
+		for _, d := range p.Filesystems {
+			if d.ID == q.Target && p.GUID != "" {
+				q.ReserveMiB = max(q.ReserveMiB, roles.Assignments["pool:"+p.GUID].ReserveMiB)
+				return
+			}
+		}
+	}
+}
+
 func ruleSharesReady(rule store.StorageRule, pools []pool.Status) bool {
 	for _, id := range []string{rule.Source, rule.Target} {
 		found := false
@@ -128,6 +141,12 @@ func (s *Server) handleStorageRules(w http.ResponseWriter, r *http.Request, u *r
 			return
 		}
 		if apply {
+			roles, err := s.cfg.Store.StorageRoles(ctx)
+			if err != nil {
+				s.internal(w, err)
+				return
+			}
+			poolReserve(&q, pools, roles)
 			if s.jobsReady(w) {
 				if in.Modified.IsZero() || in.Size < 0 {
 					writeError(w, 400, "Dateiliste aktualisieren.")

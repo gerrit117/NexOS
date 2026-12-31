@@ -112,6 +112,10 @@ func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 	if err != nil || len(list) == 0 {
 		return
 	}
+	roles, err := s.cfg.Store.StorageRoles(ctx)
+	if err != nil {
+		return
+	}
 	var pools []pool.Status
 	loaded := false
 	for _, row := range list {
@@ -131,6 +135,7 @@ func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 			}
 			loaded = true
 		}
+		poolReserve(&q.CopyRequest, pools, roles)
 		if !q.ready(now, pools) {
 			continue
 		}

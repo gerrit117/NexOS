@@ -18,3 +18,9 @@ Die API speichert die Planung in der NexOS-Datenbank. Sie ändert keine Mounts, 
 Bei der späteren Nutzung sind Verfügbarkeit, tatsächliche Schreibbarkeit, Platz, gemeinsame physische Laufwerke und Ausfallsicherheit neu zu prüfen. Die Auswahl „Sicherungen“ auf demselben Laufwerk wie die Quelle bietet keinen Schutz vor einem Laufwerksausfall. Für den weiteren Ablauf siehe [Speicher 2–6](0032-migrationsassistent.md).
 
 [Übersicht](../screenshots/storage/rollen-breit.png) · [Mobile Auswahl](../screenshots/storage/rollen-auswahl-schmal.png)
+
+### Ergänzung Speicher 6b
+
+Für einen ZFS-Pool kann beim Einsortieren Mindestfreiraum vorgesehen werden, etwa für VMs oder Systemdaten. Es gilt der höhere Wert aus Kategorie und Pool. Der Vergleich mit dem verfügbaren Platz der Zielfreigabe berücksichtigt auch deren Quoten und kann deshalb früher greifen als ein Vergleich mit dem gesamten Pool. Eine beim Einplanen vorgesehene Reserve wird für diesen Auftrag nicht verringert. Beim automatischen und manuellen Start eines geplanten Auftrags werden zwischenzeitlich erhöhte Reserven berücksichtigt. Ein bereits begonnener Transfer verwendet seine beim Start gespeicherten Grenzen.
+
+Das ist eine Grenze für die Speicherregeln von NexOS. Sie setzt keine ZFS-Reservation und schränkt andere Programme, SMB, Docker sowie manuelle Kopien außerhalb des Einsortierens nicht ein.

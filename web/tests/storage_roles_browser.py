@@ -26,6 +26,7 @@ def respond(route):
                 return route.fulfill(status=409,json=dict(error='Zuordnung wurde inzwischen geändert.'))
             target=next(t for t in plan['targets'] if t['id']==q['id'])
             target['roles']=q['roles']
+            target['reserveMiB']=q.get('reserveMiB',0)
             plan['revision']+=1
         return route.fulfill(json=plan)
     return route.fulfill(json=data.get(key,{}))
@@ -50,15 +51,20 @@ with sync_playwright() as pw:
         assert d.get_by_label('System',exact=True).is_disabled()
         d.get_by_text('Abbrechen').click()
         d.get_by_text('Zuweisen').last.click()
+        floor=d.get_by_label('Beim Einsortieren frei halten (MiB)')
+        floor.fill('-1')
+        assert d.get_by_role('alert').is_visible()
+        floor.fill('32768')
         for role in ['Appdata','Virtuelle Maschinen','Downloads']:
             d.get_by_label(role,exact=True).check()
         assert d.evaluate('el=>el.scrollWidth<=el.clientWidth')
-        if width>320:d.screenshot(path=out/f'rollen-auswahl-{title}.png')
+        if width>320:d.screenshot(path=out/f'poolreserve-auswahl-{title}.png')
         d.get_by_text('Speichern',exact=True).click()
         d.get_by_role('status').wait_for()
+        assert plan['targets'][1]['reserveMiB']==32768
         assert plan['targets'][1]['roles']==['appdata','vm','download']
         assert d.evaluate('el=>el.scrollWidth<=el.clientWidth')
-        if width>320:d.screenshot(path=out/f'rollen-{title}.png')
+        if width>320:d.screenshot(path=out/f'poolreserve-{title}.png')
         d.get_by_text('Bearbeiten').first.click()
         d.get_by_label('Entpacken').check()
         plan['revision']+=1

@@ -100,3 +100,37 @@ func TestRuleCapacity(t *testing.T) {
 		t.Fatal("underflow")
 	}
 }
+
+func TestPoolReserve(t *testing.T) {
+	roles := store.StorageRoles{Assignments: map[string]store.RoleAssignment{
+		"pool:11": {ReserveMiB: 64}, "pool:12": {ReserveMiB: 128},
+	}}
+	pools := []pool.Status{
+		{GUID: "11", Filesystems: []pool.Dataset{{ID: "1"}}},
+		{GUID: "12", Filesystems: []pool.Dataset{{ID: "2"}}},
+	}
+	q := pool.CopyRequest{Source: "1", Target: "2", ReserveMiB: 16}
+	poolReserve(&q, pools, roles)
+	if q.ReserveMiB != 128 {
+		t.Fatal(q)
+	}
+	q.ReserveMiB = 256
+	poolReserve(&q, pools, roles)
+	if q.ReserveMiB != 256 {
+		t.Fatal(q)
+	}
+	rev := int64(0)
+	change := roleChange{ID: "pool:12", Revision: &rev, Roles: []string{}, ReserveMiB: 128}
+	if !change.valid() {
+		t.Fatal(change)
+	}
+	change.ID = "dataset:12:2"
+	if change.valid() {
+		t.Fatal("dataset reserve")
+	}
+	change.ID = "pool:12"
+	change.ReserveMiB = -1
+	if change.valid() {
+		t.Fatal("negative reserve")
+	}
+}

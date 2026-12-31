@@ -292,6 +292,24 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		req.Answer = &a
 		req.Question = nil
 	}
+	if action == "resume" && j.Scheduled {
+		roles, err := st.StorageRoles(ctx)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		var pools []pool.Status
+		client := brokerclient.Client{Socket: pool.Socket, Timeout: 6 * time.Second}
+		if client.Call(ctx, "storage.list", sub.UserID, sub.Username, nil, &pools) != nil || !ruleSharesReady(store.StorageRule{Source: req.Source, Target: req.Target}, pools) {
+			writeError(w, 409, "Freigaben nicht verfügbar.")
+			return
+		}
+		poolReserve(&req.CopyRequest, pools, roles)
+		if !targetSpace(req.CopyRequest, pools) {
+			writeError(w, 409, "Ziel hat zu wenig freien Speicher für Datei und Reserve.")
+			return
+		}
+	}
 	work := copyWork(st, j.ID, req, brokerStep(sub))
 	switch {
 	case action == "resolve":

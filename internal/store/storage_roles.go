@@ -6,8 +6,9 @@ import (
 )
 
 type RoleAssignment struct {
-	Name  string   `json:"name"`
-	Roles []string `json:"roles"`
+	ReserveMiB int64    `json:"reserveMiB,omitempty"`
+	Name       string   `json:"name"`
+	Roles      []string `json:"roles"`
 }
 
 type StorageRoles struct {

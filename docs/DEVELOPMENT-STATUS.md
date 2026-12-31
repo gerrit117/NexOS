@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6a, Version `0.2.2~storage6a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6b, Version `0.2.2~storage6b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6a, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 6b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 6c–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -216,3 +216,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 31.12.2026 · [Pro Kategorie](screenshots/storage/reserve-1320.png) Mindestfreiraum und MiB/s einstellbar. Vor Veröffentlichung werden die einzelnen Blöcke byteweise verglichen. ZFS-Test mit 32 MiB Quote, 22 MiB Datei und 16 MiB Reserve wartete. Nach Anheben der Testquote auf 96 MiB entstand bei 12 MiB/s nach 2,1 Sekunden genau eine identische Kopie. Testpool entfernt. Der zweite Build korrigiert das Zuklappen bei ungültiger Eingabe. Übergreifende Poolreserve folgt separat.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage6a auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 6b.
+
+### Speicher 6b · Gemeinsame Poolreserve
+
+31.12.2026 · [Speicherrollen](screenshots/storage/poolreserve-auswahl-breit.png) unterstützen eine Reserve je Zielpool. Im ZFS-Test wurde die Reserve nach dem Einplanen auf 16 MiB erhöht. Bei 32 MiB Testquote wartete die 22-MiB-Kopie, auch ein manueller Start wurde abgewiesen. Mit 96 MiB Testquote entstand eine bytegleiche Datei. Nur die isolierte Testdatenbank erhielt Rollen. Der Wert schützt beim Einsortieren und ist keine feste ZFS-Reservation.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage6b auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 6c.

@@ -558,3 +558,7 @@ Optional genau eine Startbedingung in der Regel. `at` im Format HH:MM nach Serve
 ### Speicher 6a · Freiraum und Kopierlimit
 
 Regeln akzeptieren optional `reserveMiB` (0–1073741824) und `rateMiB` (0–4096 MiB/s). Null deaktiviert das jeweilige Limit. Bei `apply` jetzt immer `modified` und `size` aus der Dateiliste mitsenden. Sofortige Aufträge erhalten bei zu wenig Platz HTTP 409, geplante Aufträge warten. Der Speicherhelfer prüft vor jedem Kopierblock den noch benötigten Platz einschließlich Reserve. Das Limit gilt je Auftrag. Die ZFS-Quote wird bei der Ermittlung des verfügbaren Platzes berücksichtigt.
+
+### Speicher 6b · Reserve des Zielpools
+
+`GET /api/v1/storage/roles` liefert bei konfigurierten Pools `reserveMiB`. Beim Speichern über PUT gemeinsam mit `id`, `roles` und `revision` übergeben. Erlaubt sind 0 bis 1073741824 MiB für pool-Kennungen. Ein Pool kann ohne weitere Rollen eine Reserve haben. Leere Rollenliste mit Reserve 0 entfernt die Zuordnung.

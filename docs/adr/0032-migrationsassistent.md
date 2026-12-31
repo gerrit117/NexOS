@@ -111,3 +111,7 @@ Die Auswahl einer Datei erzeugt einen einzelnen persistenten Auftrag. Der Webdie
 ### Speicher 6a · Freiraum, Last und Prüfung
 
 Die Belegung des Ziel-Datasets berücksichtigt seine vorhandene ZFS-Quote. Pro Kategorie kann zusätzlicher Mindestfreiraum angegeben werden. Die Prüfung gilt für das Einsortieren und blockiert andere Anwendungen nicht. Ein bereits laufender Auftrag kann pausieren, wenn während der Kopie anderweitig Platz verbraucht wird. Die Begrenzung in MiB/s gilt für die Nutzdaten pro Auftrag. Wartezeiten liegen außerhalb der Speichersperre. Vor der Veröffentlichung prüft NexOS die geschriebenen Abschnitte nach dem Synchronisieren der temporären Datei durch einen Bytevergleich. Das Dateisystem darf aus seinem Cache lesen. Das ist keine Prüfung des physischen Datenträgers.
+
+### Speicher 6b · Poolreserve
+
+Zusätzlich zur Kategorie kann der Administrator in den [Speicherrollen](0040-speicherrollen.md) einen gemeinsamen Mindestfreiraum für das Einsortieren auf dem Zielpool konfigurieren.

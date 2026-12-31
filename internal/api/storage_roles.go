@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,13 +18,14 @@ import (
 var roleKeys = []string{"appdata", "docker", "vm", "download", "extract", "transcode", "library", "archive", "backup"}
 
 type roleTarget struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Kind    string   `json:"kind"`
-	Free    *uint64  `json:"free,omitempty"`
-	System  bool     `json:"system,omitempty"`
-	Blocked string   `json:"blocked,omitempty"`
-	Roles   []string `json:"roles"`
+	ReserveMiB int64    `json:"reserveMiB,omitempty"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Kind       string   `json:"kind"`
+	Free       *uint64  `json:"free,omitempty"`
+	System     bool     `json:"system,omitempty"`
+	Blocked    string   `json:"blocked,omitempty"`
+	Roles      []string `json:"roles"`
 }
 
 func roleTargets(inv storage.Inventory, pools []pool.Status, plan store.StorageRoles) []roleTarget {
@@ -32,6 +34,7 @@ func roleTargets(inv storage.Inventory, pools []pool.Status, plan store.StorageR
 		if _, ok := targets[t.ID]; ok {
 			t.Blocked = "Kennung mehrfach vorhanden"
 		}
+		t.ReserveMiB = plan.Assignments[t.ID].ReserveMiB
 		t.Roles = plan.Assignments[t.ID].Roles
 		if t.Roles == nil {
 			t.Roles = []string{}
@@ -146,13 +149,14 @@ func roleTargets(inv storage.Inventory, pools []pool.Status, plan store.StorageR
 }
 
 type roleChange struct {
-	ID       string   `json:"id"`
-	Roles    []string `json:"roles"`
-	Revision *int64   `json:"revision"`
+	ReserveMiB int64    `json:"reserveMiB,omitempty"`
+	ID         string   `json:"id"`
+	Roles      []string `json:"roles"`
+	Revision   *int64   `json:"revision"`
 }
 
 func (c roleChange) valid() bool {
-	if c.Revision == nil || *c.Revision < 0 || c.ID == "" || c.Roles == nil || len(c.Roles) > len(roleKeys) {
+	if c.ReserveMiB < 0 || c.ReserveMiB > 1<<30 || c.ReserveMiB > 0 && !strings.HasPrefix(c.ID, "pool:") || c.Revision == nil || *c.Revision < 0 || c.ID == "" || c.Roles == nil || len(c.Roles) > len(roleKeys) {
 		return false
 	}
 	for i, key := range c.Roles {
@@ -212,8 +216,8 @@ func (s *Server) storageRoleResponse(w http.ResponseWriter, r *http.Request, u *
 			return
 		}
 		t := targets[i]
-		if len(change.Roles) == 0 {
-			if len(t.Roles) == 0 {
+		if len(change.Roles) == 0 && change.ReserveMiB == 0 {
+			if len(t.Roles) == 0 && t.ReserveMiB == 0 {
 				writeError(w, 409, "Keine Zuordnung vorhanden.")
 				return
 			}
@@ -223,7 +227,7 @@ func (s *Server) storageRoleResponse(w http.ResponseWriter, r *http.Request, u *
 				writeError(w, 409, t.Blocked)
 				return
 			}
-			plan.Assignments[t.ID] = store.RoleAssignment{Name: t.Name, Roles: change.Roles}
+			plan.Assignments[t.ID] = store.RoleAssignment{Name: t.Name, Roles: change.Roles, ReserveMiB: change.ReserveMiB}
 		}
 		saved, e := s.cfg.Store.SaveStorageRoles(ctx, plan)
 		if e != nil {
@@ -235,7 +239,7 @@ func (s *Server) storageRoleResponse(w http.ResponseWriter, r *http.Request, u *
 			return
 		}
 		plan.Revision++
-		s.audit(r, u, "storage.roles", t.ID, "ok", strings.Join(change.Roles, ","))
+		s.audit(r, u, "storage.roles", t.ID, "ok", fmt.Sprintf("%s · %d MiB", strings.Join(change.Roles, ","), change.ReserveMiB))
 		targets = roleTargets(inv, pools, plan)
 	}
 	writeJSON(w, 200, map[string]any{"revision": plan.Revision, "targets": targets})
