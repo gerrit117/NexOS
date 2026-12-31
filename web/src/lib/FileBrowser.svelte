@@ -363,9 +363,9 @@
   </div>
 {/if}
 <dialog bind:this={dialog} onclose={()=>editing=false}>
-  {#if op==='sort'&&editing}
+  {#if op==='sort'&&editing&&item}
     <h2>Einsortieren</h2>
-    <StorageRules {shares} {onunauthorized} file={{source:id,path:path(picked[0])}} queued={job=>{
+    <StorageRules {shares} {onunauthorized} file={{source:id,path:path(picked[0]),modified:item.modified,size:item.size}} queued={job=>{
       pending.push(job);void activity.refresh();dialog?.close();
     }}/>
     <p><button class="btn" onclick={()=>dialog?.close()}>Schließen</button></p>

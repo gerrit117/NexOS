@@ -59,11 +59,11 @@
           <div class="line"><strong>{d?.path.split('/').pop()||jobLabel(j)}</strong><span>{jobPct(j)} %</span></div>
           {#if d}<small>{shares[d.source]??d.source} / {d.path} → {shares[d.target]??d.target} / {d.to}</small>{/if}
           <div class="meter" role="progressbar" aria-valuenow={jobPct(j)} aria-valuemin="0" aria-valuemax="100" aria-label={jobLabel(j)}><span style:width={jobPct(j)+'%'}></span></div>
-          <small>{j.needs_decision?'Dateikonflikt':j.state==='running'?(j.message||jobLabel(j)):JOB_STATE[j.state]?.label}</small>
+          <small>{j.scheduled?j.message:j.needs_decision?'Dateikonflikt':j.state==='running'?(j.message||jobLabel(j)):JOB_STATE[j.state]?.label}</small>
           {#if own(j)&&['paused','queued','running'].includes(j.state)}
             <div class="buttons">
               {#if j.needs_decision}<a href="#/jobs" onclick={close}>Entscheiden</a>
-              {:else}<button class="btn btn-small" disabled={!!busy} onclick={()=>control(j,j.state==='paused'?'resume':'pause')}>{j.state==='paused'?'Fortsetzen':'Pausieren'}</button>{/if}
+              {:else}<button class="btn btn-small" disabled={!!busy} onclick={()=>control(j,j.state==='paused'?'resume':'pause')}>{j.scheduled?'Jetzt starten':j.state==='paused'?'Fortsetzen':'Pausieren'}</button>{/if}
               <button class="btn btn-small" disabled={!!busy} onclick={()=>control(j,'cancel')}>Abbrechen</button>
             </div>
           {/if}

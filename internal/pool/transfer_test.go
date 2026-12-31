@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFreeSpace(t *testing.T) {
@@ -199,5 +200,31 @@ func TestConflictPolicies(t *testing.T) {
 	q.Conflict = "replace"
 	if q.Valid() {
 		t.Fatal("folder overwrite")
+	}
+}
+
+func TestScheduledSourceChanged(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	if e := os.WriteFile(a+"/file", []byte("test"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	f, e := os.Stat(a + "/file")
+	if e != nil {
+		t.Fatal(e)
+	}
+	q := CopyRequest{Source: "1", Target: "2", Path: "file", To: "file", ExpectedSize: 4, ExpectedModified: f.ModTime().UTC().Format(time.RFC3339Nano)}
+	tr, e := beginCopy(q, a, b)
+	if e != nil {
+		t.Fatal(e)
+	}
+	tr.close()
+	q.ExpectedSize = 3
+	if _, e := beginCopy(q, a, b); e == nil {
+		t.Fatal("size")
+	}
+	q.ExpectedSize = 4
+	q.ExpectedModified = f.ModTime().Add(-time.Second).UTC().Format(time.RFC3339Nano)
+	if _, e := beginCopy(q, a, b); e == nil {
+		t.Fatal("mtime")
 	}
 }

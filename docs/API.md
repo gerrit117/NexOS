@@ -550,3 +550,7 @@ Nur Admin über HTTPS. `GET /api/v1/storage/rules` liefert `revision` und `rules
 ```
 
 `POST /api/v1/storage/rules/apply` erwartet z. B. `{"revision":1,"category":"movies","source":"11","path":"Fertig/Reise.mkv"}`. Der Server bestimmt Ziel und Konfliktregel (ask, skip, keep). Ausschlüsse verwenden Go path.Match pro Pfadbestandteil ohne Beachtung der Großschreibung. HTTP 400 bei Ausschluss, 409 bei geänderten Regeln oder fehlender Freigabe. 202 mit Auftrags-ID für files.copy. Nur Einzeldateien in das Hauptverzeichnis einer anderen Freigabe.
+
+### Speicher 5b · Startbedingungen
+
+Optional genau eine Startbedingung in der Regel. `at` im Format HH:MM nach Serverzeit, `hours` als Mindestalter seit letzter Dateiänderung (1–8760 Stunden) oder `fill` (1–100 Prozent Belegung des Quell-Datasets). Ohne Bedingung sofortiger Start. Für geplante Aufträge zusätzlich `modified` im ursprünglichen RFC3339-Format der Dateiliste und `size` in Bytes an apply schicken. Geplante Aufträge haben `state: paused` und `scheduled: true`. Über resume kann der Eigentümer sie vorziehen, über cancel abbrechen. Die Regel wird beim Einplanen festgehalten. Nachträgliche Änderungen betreffen neue Aufträge.

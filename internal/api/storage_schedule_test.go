@@ -1,0 +1,86 @@
+package api
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/gerrit117/nexos/internal/pool"
+	"github.com/gerrit117/nexos/internal/store"
+)
+
+func TestRuleStart(t *testing.T) {
+	for _, r := range []store.StorageRule{{At: "25:00"}, {At: "1:11"}, {At: "02:00", Fill: 1}, {Hours: -1}, {Hours: 1, Fill: 1}, {Fill: 101}, {Hours: 8761}} {
+		if validTiming(r) {
+			t.Fatal(r)
+		}
+	}
+	now := time.Date(2026, 12, 31, 22, 10, 0, 0, time.UTC)
+	due, _ := timing(store.StorageRule{At: "02:00"}, now, now)
+	if due.After.Format(time.RFC3339) != "2027-01-01T02:00:00Z" {
+		t.Fatal(due)
+	}
+	age, _ := timing(store.StorageRule{Hours: 2}, now, now.Add(-time.Hour))
+	if age.After.Sub(now) != time.Hour {
+		t.Fatal(age)
+	}
+	q := plannedCopy{Schedule: age, CopyStep: pool.CopyStep{CopyRequest: pool.CopyRequest{Source: "1", Target: "2"}}}
+	list := []pool.Status{{Name: "p", Health: "ONLINE", Filesystems: []pool.Dataset{
+		{ID: "1", Mounted: true, Folder: &pool.Folder{ID: "1"}, Name: "p/in", Used: 80, Available: 20},
+		{ID: "2", Mounted: true, Folder: &pool.Folder{ID: "2"}, Name: "p/out"},
+	}}}
+	if q.ready(now, list) || !q.ready(age.After, list) {
+		t.Fatal("age")
+	}
+	q.Schedule = copySchedule{Fill: 80}
+	if !q.ready(now, list) {
+		t.Fatal("threshold")
+	}
+	q.Schedule.Fill = 81
+	if q.ready(now, list) {
+		t.Fatal("early")
+	}
+	q.Schedule.Fill = 70
+	list[0].Filesystems[1].KeyState = "unavailable"
+	if q.ready(now, list) {
+		t.Fatal("locked")
+	}
+}
+
+func TestRuleRecovery(t *testing.T) {
+	st := newEnv(t).store
+	ctx := t.Context()
+	req := plannedCopy{Schedule: copySchedule{Fill: 80}, CopyStep: pool.CopyStep{CopyRequest: pool.CopyRequest{Source: "1", Target: "2", Path: "x", To: "x"}, Prepare: true}}
+	raw, _ := json.Marshal(req)
+	id, err := st.ScheduleCopy(ctx, 1, raw, "Geplant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.RecoverJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	j, err := st.JobByID(ctx, id)
+	if err != nil || !j.Scheduled || !j.Resumable {
+		t.Fatal(j, err)
+	}
+	waiting, err := st.WaitingCopies(ctx)
+	if err != nil || len(waiting) != 1 || waiting[0].ID != id {
+		t.Fatal(waiting, err)
+	}
+	updated, _ := json.Marshal(req.CopyStep)
+	if err = st.ResolveCopy(ctx, id, raw, updated); err != nil {
+		t.Fatal(err)
+	}
+	if st.ResolveCopy(ctx, id, raw, updated) == nil {
+		t.Fatal("double start")
+	}
+	if _, err = st.RecoverJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st.ResolveCopy(ctx, id, raw, updated) == nil {
+		t.Fatal("stale claim")
+	}
+	if list, err := st.WaitingCopies(ctx); err != nil || len(list) > 0 {
+		t.Fatal(list, err)
+	}
+}

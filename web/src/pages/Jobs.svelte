@@ -107,7 +107,7 @@
                 {#if j.message}<div class="tiny muted">{j.message}</div>{/if}
                 {#if j.error}<div class="tiny job-err">{j.error}</div>{/if}
               </td>
-              <td><span class="badge {s.badge}">{s.label}</span></td>
+              <td><span class="badge {s.badge}">{j.scheduled?'Geplant':s.label}</span></td>
               <td class="job-progress">
                 <div
                   class="meter"
@@ -137,7 +137,7 @@
                       {#if j.resumable&&j.state==='paused'&&j.needs_decision}
                         <button class="btn btn-small btn-primary" type="button" disabled={busy[j.id]} onclick={()=>choose(j.id)}>Entscheiden</button>
                       {:else if j.resumable}
-                        <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,j.state==='paused'?'resume':'pause')}>{j.state==='paused'?'Fortsetzen':'Pausieren'}</button>
+                        <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,j.state==='paused'?'resume':'pause')}>{j.scheduled?'Jetzt starten':j.state==='paused'?'Fortsetzen':'Pausieren'}</button>
                       {/if}
                       <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,'cancel')}>Abbrechen</button>
                     </div>

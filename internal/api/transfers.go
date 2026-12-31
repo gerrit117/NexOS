@@ -289,7 +289,11 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		}
 		e = s.cfg.Jobs.ResolveCopy(ctx, j.ID, work, data, updated)
 	case action == "resume" && j.State == store.JobPaused && req.Question == nil:
-		e = s.cfg.Jobs.QueueCopy(ctx, j.ID, work)
+		var updated []byte
+		updated, e = json.Marshal(req)
+		if e == nil {
+			e = s.cfg.Jobs.ResolveCopy(ctx, j.ID, work, data, updated)
+		}
 	case action == "cancel" && j.State == store.JobPaused:
 		if e = st.CopyState(ctx, j.ID, j.State, store.JobCanceling, ""); e == nil {
 			if e = work(ctx, func(int, string) {}); e != nil {

@@ -14,6 +14,8 @@ import (
 )
 
 type ruleRequest struct {
+	Modified time.Time          `json:"modified"`
+	Size     int64              `json:"size"`
 	Revision *int64             `json:"revision"`
 	Category string             `json:"category"`
 	Rule     *store.StorageRule `json:"rule"`
@@ -28,7 +30,7 @@ func ruleCopy(rule store.StorageRule, file string) (pool.CopyRequest, bool) {
 		file = "sample"
 	}
 	q := pool.CopyRequest{Source: rule.Source, Target: rule.Target, Conflict: rule.Conflict, Path: file, To: path.Base(file)}
-	if q.Source == q.Target || !q.Valid() || !slices.Contains([]string{"ask", "keep", "skip"}, q.Conflict) || len(rule.Exclude) > 32 {
+	if !validTiming(rule) || q.Source == q.Target || !q.Valid() || !slices.Contains([]string{"ask", "keep", "skip"}, q.Conflict) || len(rule.Exclude) > 32 {
 		return q, false
 	}
 	for _, pattern := range rule.Exclude {
@@ -127,7 +129,11 @@ func (s *Server) handleStorageRules(w http.ResponseWriter, r *http.Request, u *r
 		}
 		if apply {
 			if s.jobsReady(w) {
-				s.queueTransfer(w, r, u, q)
+				if rule.At != "" || rule.Hours != 0 || rule.Fill != 0 {
+					s.scheduleRule(w, r, u, q, rule, in)
+				} else {
+					s.queueTransfer(w, r, u, q)
+				}
 			}
 			return
 		}

@@ -52,17 +52,25 @@ with sync_playwright() as pw:
     click('Speichern')
     p.get_by_text('Gespeichert',exact=True).wait_for()
     assert plan['rules']['movies']==dict(source='1',target='2',exclude=['*.part','*.tmp'],conflict='ask')
+    p.get_by_role('combobox',name='Start',exact=True).select_option('hours')
+    p.get_by_label('Mindestalter in Stunden').fill('0')
+    assert p.get_by_role('button',name='Speichern').is_disabled()
+    p.get_by_role('combobox',name='Start',exact=True).select_option('fill')
+    p.get_by_label('Quelle belegt ab (%)').fill('75')
+    click('Speichern')
+    p.wait_for_function("document.querySelector('[role=status]')!==null")
+    assert plan['rules']['movies']['fill']==75
     for width in [1320,375,320]:
         p.set_viewport_size(dict(width=width,height=920))
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
-        p.screenshot(path=f'docs/screenshots/storage/regeln-{width}.png',full_page=True)
+        p.screenshot(path=f'docs/screenshots/storage/zeitplan-{width}.png',full_page=True)
     p.set_viewport_size(dict(width=1320,height=900))
     click('Dateimanager')
     click('Reise.mkv')
     click('Einsortieren')
-    click('Nach Filme kopieren')
+    click('Kopie einplanen')
     p.get_by_role('dialog').wait_for(state='hidden')
-    assert jobs==[dict(source='1',path='Reise.mkv',category='movies',revision=1)]
+    assert jobs==[dict(source='1',path='Reise.mkv',category='movies',revision=2,modified='2026-12-19T13:00:00Z',size=103141)]
     click('Speicherregeln')
     click('Regel entfernen')
     p.get_by_text('Regel entfernt',exact=True).wait_for()

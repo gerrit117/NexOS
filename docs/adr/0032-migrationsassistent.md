@@ -103,3 +103,7 @@ Unvollständige Dateien werden nicht als fertiges Abbild angeboten. Die Probe au
 ### Speicher 5a · Manuelles Einsortieren
 
 Unter Dateien → Speicherregeln erhält jede Kategorie eine Quell- und Zielfreigabe mit ZFS-Kennung, Ausschlüssen und Namenskonfliktregel. Im Dateimanager bestätigt der Nutzer eine einzelne Datei über Einsortieren. Die Kategorie bestimmt der Nutzer. Die vorhandene Auftragsverwaltung führt die Kopie aus. Keine Verzeichnisüberwachung, automatische Medienerkennung oder Löschung der Quelle. Die Freigaben können auf demselben Pool liegen.
+
+### Speicher 5b · Zeit, Dateialter und Füllstand
+
+Die Auswahl einer Datei erzeugt einen einzelnen persistenten Auftrag. Der Webdienst prüft minütlich, ob der Termin erreicht ist oder das Quell-Dataset die gewählte Belegung erreicht hat (used geteilt durch used plus available). Erst bei verfügbaren Freigaben und weiterhin aktivem Administratorkonto wechselt der Auftrag atomar in die Warteschlange. Beim Start entfällt die Zeitsteuerung. Ein laufender Auftrag wird nach einem Neustart zur manuellen Fortsetzung geparkt. Ein noch geplanter Auftrag bleibt geplant. Größe und Änderungszeit der ausgewählten Datei müssen beim Öffnen noch übereinstimmen. Diese Prüfung erkennt keinen Austausch bei identischer Größe und identischer Änderungszeit.

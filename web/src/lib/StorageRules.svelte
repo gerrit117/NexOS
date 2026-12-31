@@ -2,21 +2,27 @@
   import {onMount} from 'svelte';
   import {api,ApiError} from './api';
 
-  type Rule={source:string;target:string;conflict:string;exclude:string[]};
+  type Rule={at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
   type Plan={revision:number;rules:Record<string,Rule>};
   let {shares,onunauthorized,file,queued}:{
     shares:{id:string;name:string}[];onunauthorized:()=>void;
-    file?:{source:string;path:string};queued?:(id:number)=>void
+    file?:{source:string;path:string;modified:string;size:number};queued?:(id:number)=>void
   }=$props();
   const names:Record<string,string>={movies:'Filme',series:'Serien',music:'Musik',photos:'Fotos',games:'Spiele',software:'Software',firmware:'Firmware',documents:'Dokumente',other:'Sonstiges'};
   const conflicts:Record<string,string>={ask:'Nachfragen',keep:'Beide behalten',skip:'Überspringen'};
   let plan=$state<Plan>(),category=$state('movies'),source=$state(''),target=$state(''),conflict=$state('ask'),exclude=$state('');
   let busy=$state(false),error=$state(''),notice=$state('');
+  let trigger=$state('now'),at=$state('02:00'),hours=$state(12),fill=$state(80);
+  const timing=$derived(trigger==='at'?at+' Uhr (Serverzeit)':trigger==='hours'?'Dateialter ab '+hours+' h':trigger==='fill'?'Quelle ab '+fill+' % belegt':'Sofort');
   const choices=$derived(Object.keys(names).filter(k=>!file||plan?.rules[k]?.source===file.source));
   const label=(id:string)=>shares.find(s=>s.id===id)?.name??'Offline';
   function select(key:string){
     category=key;
     const rule=plan?.rules[key];
+    trigger=rule?.at?'at':rule?.hours?'hours':rule?.fill?'fill':'now';
+    at=rule?.at??'02:00';
+    hours=rule?.hours??12;
+    fill=rule?.fill??80;
     source=rule?.source??'';
     target=rule?.target??'';
     conflict=rule?.conflict??'ask';
@@ -33,7 +39,7 @@
         queued?.(job.id);
         return;
       }
-      const rule={source,target,conflict,exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
+      const rule={source,target,conflict,...(trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
       plan=action==='load'?await api<Plan>('GET','/storage/rules'):
         await api<Plan>('PUT','/storage/rules',{...data,...(action==='remove'?{remove:true}:{rule})});
       select(file?choices[0]:category);
@@ -55,8 +61,8 @@
       <label>Kategorie<select class="input" disabled={busy} value={category} onchange={e=>select(e.currentTarget.value)}>
         {#each choices as key}<option value={key}>{names[key]}</option>{/each}
       </select></label>
-      <p>{label(source)} → <strong>{label(target)}</strong> · {conflicts[conflict]}</p>
-      <button class="btn btn-primary" disabled={busy||!shares.some(s=>s.id===target)} onclick={()=>send('apply')}>Nach {label(target)} kopieren</button>
+      <p>{label(source)} → <strong>{label(target)}</strong> · {conflicts[conflict]} · {timing}</p>
+      <button class="btn btn-primary" disabled={busy||!shares.some(s=>s.id===target)} onclick={()=>send('apply')}>{trigger==='now'?'Nach '+label(target)+' kopieren':'Kopie einplanen'}</button>
     {:else}<p>Für {label(file.source)} fehlt eine Speicherregel.</p>{/if}
   {:else}
     <div class="layout">
@@ -83,12 +89,21 @@
             {#each shares as s}<option value={s.id} disabled={source===s.id}>{s.name}</option>{/each}
           </select></label>
         </div>
+        <div class="pair">
+          <label>Start<select class="input" bind:value={trigger} disabled={busy}>
+            <option value="now">Sofort</option><option value="at">Uhrzeit</option>
+            <option value="hours">Dateialter</option><option value="fill">Füllstand</option>
+          </select></label>
+          {#if trigger==='at'}<label>Serverzeit<input class="input" type="time" required bind:value={at} disabled={busy}/></label>
+          {:else if trigger==='hours'}<label>Mindestalter in Stunden<input class="input" type="number" min="1" max="8760" bind:value={hours} disabled={busy}/></label>
+          {:else if trigger==='fill'}<label>Quelle belegt ab (%)<input class="input" type="number" min="1" max="100" bind:value={fill} disabled={busy}/></label>{/if}
+        </div>
         <label>Gleicher Dateiname<select class="input" bind:value={conflict} disabled={busy}>
           {#each Object.entries(conflicts) as [key,title]}<option value={key}>{title}</option>{/each}
         </select></label>
         <label>Ausschlüsse<input class="input" disabled={busy} bind:value={exclude} placeholder="*.part, *.tmp, Vorschau"/></label>
         <div class="actions">
-          <button class="btn btn-primary" disabled={busy||!source||!target||source===target} onclick={()=>send('save')}>Speichern</button>
+          <button class="btn btn-primary" disabled={busy||!source||!target||source===target||trigger==='at'&&!at||trigger==='hours'&&(!Number.isInteger(hours)||hours<1||hours>8760)||trigger==='fill'&&(!Number.isInteger(fill)||fill<1||fill>100)} onclick={()=>send('save')}>Speichern</button>
           {#if plan.rules[category]}<button class="btn" disabled={busy} onclick={()=>send('remove')}>Regel entfernen</button>{/if}
         </div>
       </section>

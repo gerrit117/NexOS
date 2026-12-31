@@ -17,17 +17,19 @@ import (
 )
 
 type CopyRequest struct {
-	Version      string `json:"version,omitempty"`
-	Safety       bool   `json:"safety,omitempty"`
-	Batch        string `json:"batch,omitempty"`
-	FileConflict string `json:"fileConflict,omitempty"`
-	Move         bool   `json:"move,omitempty"`
-	Conflict     string `json:"conflict,omitempty"`
-	Directory    bool   `json:"directory,omitempty"`
-	Source       string `json:"source"`
-	Target       string `json:"target"`
-	Path         string `json:"path"`
-	To           string `json:"to"`
+	ExpectedModified string `json:"expectedModified,omitempty"`
+	ExpectedSize     int64  `json:"expectedSize,omitempty"`
+	Version          string `json:"version,omitempty"`
+	Safety           bool   `json:"safety,omitempty"`
+	Batch            string `json:"batch,omitempty"`
+	FileConflict     string `json:"fileConflict,omitempty"`
+	Move             bool   `json:"move,omitempty"`
+	Conflict         string `json:"conflict,omitempty"`
+	Directory        bool   `json:"directory,omitempty"`
+	Source           string `json:"source"`
+	Target           string `json:"target"`
+	Path             string `json:"path"`
+	To               string `json:"to"`
 }
 
 func (q CopyRequest) Valid() bool {
@@ -179,6 +181,12 @@ func openCopy(q CopyRequest, source, target string, part *partialCopy) (*transfe
 	t.original, e = t.src.Stat()
 	if e != nil || !os.SameFile(info, t.original) {
 		return nil, invalid
+	}
+	if q.ExpectedModified != "" {
+		expected, err := time.Parse(time.RFC3339Nano, q.ExpectedModified)
+		if err != nil || !expected.Equal(t.original.ModTime()) || q.ExpectedSize != t.original.Size() {
+			return nil, errors.New("Quelldatei geändert. Bitte neu auswählen.")
+		}
 	}
 	t.dir, e = inside(b, path.Dir(q.To), unix.O_DIRECTORY, 0)
 	if e != nil {
