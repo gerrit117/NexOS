@@ -99,3 +99,7 @@ Der erste Snapshot enthält disk.img, der zweite manifest.json mit Größe, logi
 Die aktuelle Systemdatenbank ist zum Auffinden der Archive nicht erforderlich. Das Passwort wird für die Vorschau und den eigentlichen Auftrag getrennt eingegeben. Nur die vom Speicherhelfer ermittelten Laufwerke und Archivnamen im NexOS-Format sind zulässig. Keine benutzerdefinierten Zielpfade. Die API vergleicht den erwarteten Digest mit dem erneut entschlüsselten Manifest. Ohne Ziel verifiziert sie alle Bytes. Mit separatem Ziel wird eine neue Datei mit Modus 0600 angelegt, synchronisiert und komplett zurückgelesen. Veröffentlichung ohne Überschreiben erst nach übereinstimmender Länge und Prüfsumme. Die Datei enthält die Sektoren der Quelle ohne äußere Archivverschlüsselung. Inhaltlich bleibt eine etwaige LUKS-Verschlüsselung erhalten.
 
 Unvollständige Dateien werden nicht als fertiges Abbild angeboten. Die Probe auf ein anderes Dateisystem ist keine Bootprobe und keine Freigabe zur Partitionierung. Direktes Überschreiben von Laufwerken ist in 4c ausgeschlossen.
+
+### Speicher 5a · Manuelles Einsortieren
+
+Unter Dateien → Speicherregeln erhält jede Kategorie eine Quell- und Zielfreigabe mit ZFS-Kennung, Ausschlüssen und Namenskonfliktregel. Im Dateimanager bestätigt der Nutzer eine einzelne Datei über Einsortieren. Die Kategorie bestimmt der Nutzer. Die vorhandene Auftragsverwaltung führt die Kopie aus. Keine Verzeichnisüberwachung, automatische Medienerkennung oder Löschung der Quelle. Die Freigaben können auf demselben Pool liegen.

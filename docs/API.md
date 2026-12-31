@@ -540,3 +540,13 @@ GET /api/v1/storage/images (HTTPS, Administrator) liefert je Laufwerk device, id
 Ab Speicher 4b startet POST /api/v1/storage/images einen Auftrag storage.image. JSON enthält source und target (die beiden Kennungen der Vorschau), confirm (Kernelname der Quelle) und password (Base64-kodierte UTF-8-Bytes des Archivpassworts über HTTPS). Status 202 mit id bedeutet eingereiht. Auftragsfortschritt und Abbruch über die Jobs-API. Das Passwort wird weder im Auftrag noch im Entwurf gespeichert. Das Archiv ist erst nach erfolgreicher Prüfung und Veröffentlichung verwendbar.
 
 Ab Speicher 4c listet GET /api/v1/storage/archives geeignete Archivlaufwerke, Archivnamen und die Anzahl unvollständiger Verzeichnisse. POST auf denselben Pfad liest mit source (Archivlaufwerkskennung), archive (Archivname) und password (wie oben) das verschlüsselte Manifest und die verfügbaren separaten Dateiziele. Bei POST /api/v1/storage/images bewirken diese drei Angaben plus digest (SHA-256 aus dem Manifest) eine vollständige Prüfung. Mit target und confirm (Kernelname der Zielpartition) wird eine neue .img-Datei auf dem Ziel erzeugt. Die Auftragstypen sind storage.verifyimage und storage.extractimage. Admin und HTTPS erforderlich.
+
+### Speicherregeln 5a
+
+Nur Admin über HTTPS. `GET /api/v1/storage/rules` liefert `revision` und `rules` nach Kategorie. `PUT` mit aktueller Revision, Kategorie und Regel oder `"remove":true`. Kategorien sind movies, series, music, photos, games, software, firmware, documents und other.
+
+```json
+{"revision":0,"category":"movies","rule":{"source":"11","target":"22","conflict":"ask","exclude":["*.part","Vorschau"]}}
+```
+
+`POST /api/v1/storage/rules/apply` erwartet z. B. `{"revision":1,"category":"movies","source":"11","path":"Fertig/Reise.mkv"}`. Der Server bestimmt Ziel und Konfliktregel (ask, skip, keep). Ausschlüsse verwenden Go path.Match pro Pfadbestandteil ohne Beachtung der Großschreibung. HTTP 400 bei Ausschluss, 409 bei geänderten Regeln oder fehlender Freigabe. 202 mit Auftrags-ID für files.copy. Nur Einzeldateien in das Hauptverzeichnis einer anderen Freigabe.

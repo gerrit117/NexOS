@@ -15,6 +15,7 @@
     node.addEventListener('focusin',focus);
     return {destroy(){node.removeEventListener('pointerdown',focus,true);node.removeEventListener('focusin',focus)}};
   }
+  import StorageRules from '../lib/StorageRules.svelte';
   import Connections from '../lib/Connections.svelte';
   import NetworkPaths from '../lib/NetworkPaths.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
@@ -63,14 +64,16 @@
   <div class="actions">{#if current&&view==='Dateimanager'}<button class="btn" aria-pressed={dual} onclick={toggleSplit}>{dual?'Ein Fenster':'Zwei Fenster'}</button>{/if}{#if data}<span class="badge">{data.active?'SMB aktiv':'SMB aus'}</span>{/if}<button class="btn" disabled={busy} onclick={()=>{revision++;void send()}}>Aktualisieren</button></div>
 </div>
 <nav aria-label="Dateidienste" class="tabs">
-  {#each ['Dateimanager','Freigaben','Dateikonten','SMB','NFS','Verbindungen'] as tab}
+  {#each ['Dateimanager','Speicherregeln','Freigaben','Dateikonten','SMB','NFS','Verbindungen'] as tab}
     <button class="btn" class:btn-primary={view===tab} aria-pressed={view===tab} disabled={busy} onclick={()=>{view=tab;message=error=''}}>{tab}</button>
   {/each}
 </nav>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if message}<p role="status">{message}</p>{/if}
 {#if data}
-  {#if view==='Verbindungen'}
+  {#if view==='Speicherregeln'}
+    {#key revision}<StorageRules shares={data.shares} {onunauthorized}/>{/key}
+  {:else if view==='Verbindungen'}
     {#key revision}<Connections {onunauthorized}/>{/key}
   {:else if view==='NFS'}
     <div class="cols">

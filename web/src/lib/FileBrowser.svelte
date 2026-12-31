@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StorageRules from './StorageRules.svelte';
   import Versions from './Versions.svelte';
   let historyOpen=$state(false);
   function historyView(){menu='';historyOpen=true}
@@ -311,7 +312,7 @@
         {#if picked.length===1}<button class="btn" onclick={()=>ask('restore')}>Wiederherstellen</button>{/if}
       {:else}
         {#if picked.length===1}
-          {#if !item?.directory}<button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button>{/if}
+          {#if !item?.directory}<button class="btn" onclick={()=>run(()=>read(false))}>Download</button><button class="btn" onclick={()=>run(()=>read(true))}>Textvorschau</button><button class="btn" onclick={()=>ask('sort')}>Einsortieren</button>{/if}
           <button class="btn" onclick={()=>ask('move')}>Umbenennen</button>
           <button class="btn" onclick={()=>ask('details')}>Eigenschaften</button>
         {/if}
@@ -362,6 +363,13 @@
   </div>
 {/if}
 <dialog bind:this={dialog} onclose={()=>editing=false}>
+  {#if op==='sort'&&editing}
+    <h2>Einsortieren</h2>
+    <StorageRules {shares} {onunauthorized} file={{source:id,path:path(picked[0])}} queued={job=>{
+      pending.push(job);void activity.refresh();dialog?.close();
+    }}/>
+    <p><button class="btn" onclick={()=>dialog?.close()}>Schließen</button></p>
+  {:else}
   <form onsubmit={e=>{e.preventDefault();apply()}}>
     <h2>{titles[op]}</h2>
     {#if choosing&&item}
@@ -385,6 +393,7 @@
       {#if !['details','preview'].includes(op)}<button class="btn btn-primary" disabled={choosing&&(loading||!!targetError||sameDestination)}>{op==='transfer'?'Kopieren':op==='relocate'?'Verschieben':titles[op]}</button>{/if}
     </div>
   </form>
+  {/if}
 </dialog>
 <style>
   section{min-width:0;overflow-wrap:anywhere}

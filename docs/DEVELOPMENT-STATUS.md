@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4c, Version `0.2.2~storage4c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 5a, Version `0.2.2~storage5a` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 4c, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 5a–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 5b–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -198,3 +198,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 31.12.2026 · [Laufwerksarchive](adr/0032-migrationsassistent.md) prüfen oder auf ein anderes Laufwerk entpacken. [Desktop](screenshots/storage/archivdatei-breit.png) · [Mobil](screenshots/storage/archivdatei-schmal.png). VM-Probe mit drei neuen virtuellen ext4-Laufwerken, Abbruch, erneuter Sicherung und Wiederherstellung als Datei. Das 128-MiB-Abbild stimmte laut SHA-256 und cmp bytegenau mit der Quelle überein. Direkter Test der Sicherungs- und Rücklesefunktionen, Browser mit simulierter API. Keine echte NVMe überschrieben, keine Bootprüfung. Die Frage zur direkten Rücksicherung auf ein Laufwerk ist noch offen.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage4c auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 5a.
+
+### Speicher 5a · Speicherregeln im Dateimanager
+
+31.12.2026 · [Regeln](screenshots/storage/regeln-1320.png) für neun Kategorien. Manuelle Einzelkopien mit Ausschlüssen, Konfliktregeln und globalem Fortschritt. Der VM-Test mit zwei neuen ZFS-Datasets kopierte eine 22-MiB-Datei, übersprang den Konflikt und behielt danach beide Versionen. Beide Kopien bytegleich. Testpool entfernt. Oberfläche mit simulierter API bei 1320, 375 und 320 px geprüft. Keine Regeln auf der VM gesetzt. Zeit- und Füllstandssteuerung sowie automatische Freigabe der Quelle stehen aus.
+
+Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage5a auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 5b.

@@ -36,6 +36,10 @@ func (s *Server) handleTransfer(w http.ResponseWriter, r *http.Request, sub *rba
 		writeError(w, 400, "Quelle oder Ziel ungültig.")
 		return
 	}
+	s.queueTransfer(w, r, sub, q)
+}
+
+func (s *Server) queueTransfer(w http.ResponseWriter, r *http.Request, sub *rbac.Subject, q pool.CopyRequest) {
 	req := pool.CopyStep{CopyRequest: q, Session: rand.Text(), Prepare: true}
 	data, e := json.Marshal(req)
 	if e != nil {

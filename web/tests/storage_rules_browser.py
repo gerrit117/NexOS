@@ -1,0 +1,70 @@
+"""Speicherregeln mit simulierten Freigaben und Hintergrundauftrag."""
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+plan = dict(revision=0, rules={})
+jobs = []
+shares = [dict(id=str(n), name=name, path='/srv/'+name)
+          for n,name in enumerate(['Downloads','Filme','Spiele'],1)]
+info = dict(shares=shares, network={}, rules={}, users={}, groups=[], nfs={})
+api = {'/me':dict(isAdmin=True,id=1,username='Anna',permissions=[]),
+       '/navigation':dict(items=[]), '/notifications':[], '/jobs':[]}
+
+def answer(route):
+    req = route.request
+    path = urlparse(req.url).path
+    if path == '/api/v1/storage/files':
+        if req.post_data_json['op']=='info':
+            return route.fulfill(json=info)
+        return route.fulfill(json=[dict(name='Reise.mkv',directory=False,size=103141,modified='2026-12-19T13:00:00Z')])
+    if path == '/api/v1/storage/rules':
+        if req.method=='PUT':
+            q=req.post_data_json
+            assert q['revision']==plan['revision']
+            if q.get('remove'):
+                del plan['rules'][q['category']]
+            else:
+                plan['rules'][q['category']]=q['rule']
+            plan['revision']+=1
+        return route.fulfill(json=plan)
+    if path == '/api/v1/storage/rules/apply':
+        jobs.append(req.post_data_json)
+        return route.fulfill(status=202,json=dict(id=14))
+    if path.startswith('/api/v1/'):
+        return route.fulfill(json=api.get(path[7:],{}))
+    return route.fulfill(path='web/dist'+('/index.html' if path=='/' else path))
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch()
+    p=browser.new_page(viewport=dict(width=1320,height=900))
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    p.route('**/*',answer)
+    p.set_default_timeout(4000)
+    p.goto('http://nexos.test/#/files')
+    def click(name):
+        p.get_by_role('button',name=name,exact=True).click()
+    click('Speicherregeln')
+    p.get_by_role('combobox',name='Quelle').select_option('1')
+    p.get_by_role('combobox',name='Ziel').select_option('2')
+    p.get_by_label('Ausschlüsse').fill('*.part, *.tmp')
+    click('Speichern')
+    p.get_by_text('Gespeichert',exact=True).wait_for()
+    assert plan['rules']['movies']==dict(source='1',target='2',exclude=['*.part','*.tmp'],conflict='ask')
+    for width in [1320,375,320]:
+        p.set_viewport_size(dict(width=width,height=920))
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+        p.screenshot(path=f'docs/screenshots/storage/regeln-{width}.png',full_page=True)
+    p.set_viewport_size(dict(width=1320,height=900))
+    click('Dateimanager')
+    click('Reise.mkv')
+    click('Einsortieren')
+    click('Nach Filme kopieren')
+    p.get_by_role('dialog').wait_for(state='hidden')
+    assert jobs==[dict(source='1',path='Reise.mkv',category='movies',revision=1)]
+    click('Speicherregeln')
+    click('Regel entfernen')
+    p.get_by_text('Regel entfernt',exact=True).wait_for()
+    assert not plan['rules'] and not errors,errors
+    browser.close()
