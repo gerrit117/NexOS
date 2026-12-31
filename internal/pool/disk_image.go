@@ -21,6 +21,8 @@ import (
 )
 
 type DiskImage struct {
+	Archive  string `json:"archive,omitempty"`
+	Digest   string `json:"digest,omitempty"`
 	Source   string `json:"source"`
 	Target   string `json:"target"`
 	Confirm  string `json:"confirm"`
@@ -35,7 +37,16 @@ type ImageManifest struct {
 	SHA256  string `json:"sha256"`
 }
 
+func (q DiskImage) archiveValid() bool {
+	return archivePattern.MatchString(q.Archive) && identityPattern.MatchString(q.Source) && passphrase(q.Password) && bytes.Equal(q.Password, bytes.TrimSpace(q.Password))
+}
 func (q DiskImage) Valid() bool {
+	if q.Archive != "" {
+		return q.archiveValid() && identityPattern.MatchString(q.Digest) && (q.Target == "" && q.Confirm == "" || identityPattern.MatchString(q.Target) && kernelName.MatchString(q.Confirm))
+	}
+	if q.Digest != "" {
+		return false
+	}
 	return identityPattern.MatchString(q.Source) && identityPattern.MatchString(q.Target) && kernelName.MatchString(q.Confirm) && passphrase(q.Password) && bytes.Equal(q.Password, bytes.TrimSpace(q.Password))
 }
 
@@ -77,6 +88,9 @@ func openImageTarget(t storage.ImageTarget, required uint64) (*os.File, error) {
 func CreateImage(ctx context.Context, q DiskImage, progress func(int, string)) (string, error) {
 	if !q.Valid() {
 		return "", invalid
+	}
+	if q.Archive != "" {
+		return recoverImage(ctx, q, progress)
 	}
 	if _, err := os.Stat("/usr/bin/restic"); err != nil {
 		return "", errors.New("Restic fehlt.")

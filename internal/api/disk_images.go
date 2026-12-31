@@ -56,7 +56,14 @@ func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request, u *rb
 	q.Token = hex.EncodeToString(nonce)
 	r = r.Clone(context.Background())
 	r.Body = http.NoBody
-	id, e := s.cfg.Jobs.SubmitFunc(r.Context(), "storage.image", u.UserID, func(ctx context.Context, report jobs.Report) error {
+	kind := "storage.image"
+	if q.Archive != "" {
+		kind = "storage.verifyimage"
+		if q.Target != "" {
+			kind = "storage.extractimage"
+		}
+	}
+	id, e := s.cfg.Jobs.SubmitFunc(r.Context(), kind, u.UserID, func(ctx context.Context, report jobs.Report) error {
 		defer clear(q.Password)
 		sub, e := s.subject(r.WithContext(ctx))
 		if e != nil || sub == nil || !sub.IsAdmin || sub.UserID != u.UserID {
@@ -67,7 +74,7 @@ func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request, u *rb
 		if e != nil {
 			state = "fehler"
 		}
-		s.audit(r, u, "storage.image", "", state, "")
+		s.audit(r, u, kind, "", state, "")
 		return e
 	})
 	if e != nil {
@@ -75,7 +82,7 @@ func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request, u *rb
 		writeError(w, 503, "Auftrag nicht gestartet.")
 		return
 	}
-	s.audit(r, u, "storage.image", strconv.FormatInt(id, 10), "angefordert", "")
+	s.audit(r, u, kind, strconv.FormatInt(id, 10), "angefordert", "")
 	writeJSON(w, 202, map[string]int64{"id": id})
 }
 
@@ -116,4 +123,18 @@ func runDiskImage(ctx context.Context, u *rbac.Subject, q pool.DiskImage, report
 			}
 		}
 	}
+}
+
+func (s *Server) handleArchives(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == "GET" {
+		s.storageCall(w, r, u, pool.ManageSocket, "storage.archives", nil)
+		return
+	}
+	var q pool.DiskImage
+	defer func() { clear(q.Password) }()
+	if !readJSON(w, r, &q) {
+		return
+	}
+	s.storageCall(w, r, u, pool.ManageSocket, "storage.manifest", q)
 }

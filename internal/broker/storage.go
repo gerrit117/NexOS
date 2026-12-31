@@ -47,6 +47,21 @@ func progressAction() Action {
 }
 func ManageActions() map[string]Action {
 	return map[string]Action{
+		"storage.archives": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			if e := NoParams(p); e != nil {
+				return nil, e
+			}
+			return pool.ListArchives(ctx)
+		}},
+		"storage.manifest": {Perm: adminOnly, Run: func(ctx context.Context, p json.RawMessage) (any, error) {
+			defer clear(p)
+			var q pool.DiskImage
+			defer func() { clear(q.Password) }()
+			if json.Unmarshal(p, &q) != nil {
+				return nil, errManaged
+			}
+			return pool.InspectArchive(ctx, q)
+		}},
 		"storage.image":         {Perm: adminOnly, Run: imageBackup},
 		"storage.imagecontrol":  {Perm: adminOnly, Run: imageControl},
 		"docker.apprestore":     {Perm: adminOnly, Run: appRestoreAction},

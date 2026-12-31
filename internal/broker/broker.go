@@ -119,6 +119,10 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 		}
 		_ = c.SetDeadline(time.Now().Add(replyTimeout))
 	}
+	if req.Action == "storage.manifest" || req.Action == "storage.archives" {
+		timeout = 30 * time.Second
+		_ = c.SetDeadline(start.Add(35 * time.Second))
+	}
 	if req.Action == "storage.image" {
 		timeout = 48 * time.Hour
 		_ = c.SetDeadline(start.Add(timeout + time.Minute))

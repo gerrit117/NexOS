@@ -1,7 +1,7 @@
 import {api,ApiError,jobDone,type Job} from './api';
 import {openJobStream,type StreamState} from './jobStream';
 
-const names:Record<string,string>={'storage.image':'Laufwerksabbild','storage.scan':'ZFS-Pool suchen','storage.check':'ZFS-Prüfimport','storage.import':'ZFS-Pool übernehmen','files.copy':'Kopieren','files.move':'Verschieben','files.trash':'Papierkorb','files.restore':'Wiederherstellen','files.mkdir':'Ordner anlegen'};
+const names:Record<string,string>={'storage.verifyimage':'Abbild prüfen','storage.extractimage':'Abbild wiederherstellen','storage.image':'Laufwerksabbild','storage.scan':'ZFS-Pool suchen','storage.check':'ZFS-Prüfimport','storage.import':'ZFS-Pool übernehmen','files.copy':'Kopieren','files.move':'Verschieben','files.trash':'Papierkorb','files.restore':'Wiederherstellen','files.mkdir':'Ordner anlegen'};
 export function jobLabel(j:Job){return names[j.kind]??j.kind}
 
 class Activity {

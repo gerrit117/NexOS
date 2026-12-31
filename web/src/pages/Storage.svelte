@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ImageArchives from '../lib/ImageArchives.svelte';
+  let archives=$state(false);
   import DiskImage from '../lib/DiskImage.svelte';
   let imageDevice=$state('');
   import StorageRoles from '../lib/StorageRoles.svelte';
@@ -72,12 +74,14 @@
 <div class="titlebar">
   <div><h1>Speicher</h1><p class="muted">{#if data}Stand {new Date(data.at).toLocaleString('de-DE')}{/if}</p></div>
   <div class="actions">
+  {#if data?.canCheck && !error}<button class="btn" disabled={busy||working} onclick={()=>archives=true}>Laufwerksarchive</button>{/if}
   {#if data?.canCheck && !error}<button class="btn" disabled={busy||working} onclick={()=>roles=true}>Speicherrollen</button>{/if}
   {#if options&&!error}<button class="btn" disabled={busy||working} onclick={()=>{creating=!creating;preview=false}}>{creating?'Anlage schließen':'Pool erstellen'}</button>{/if}
   {#if data&&!error}<button class="btn" disabled={busy||working} onclick={()=>{preview=!preview;creating=false}}>{preview?'Vorprüfung schließen':'Import vorbereiten'}</button>{/if}
   <button class="btn" disabled={busy||working} onclick={load}>{busy?'Lädt …':'Aktualisieren'}</button>
   </div>
 </div>
+{#if archives&&data?.canCheck}<ImageArchives {size} {onunauthorized} close={()=>archives=false}/>{/if}
 {#if imageDevice&&data?.canCheck}<DiskImage device={imageDevice} {size} {onunauthorized} close={()=>imageDevice=''}/>{/if}
 {#if roles && data?.canCheck}<StorageRoles {size} {onunauthorized} close={()=>roles=false}/>{/if}
 {#if manageError}<p role="alert">{manageError}</p>{/if}

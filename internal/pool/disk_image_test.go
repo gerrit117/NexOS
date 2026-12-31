@@ -73,3 +73,62 @@ func TestResticDiskImage(t *testing.T) {
 		}
 	}
 }
+
+func TestArchiveExtract(t *testing.T) {
+	if _, e := os.Stat("/usr/bin/restic"); e != nil {
+		t.Skip("restic")
+	}
+	root, e := os.Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	dst, e := os.Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer dst.Close()
+	ctx := t.Context()
+	data := bytes.Repeat([]byte("ABCD"), 4096)
+	key := []byte("synthetic-demo-archive")
+	m := ImageManifest{Version: 1, Size: uint64(len(data)), Sector: 512, Source: strings.Repeat("a", 64)}
+	report := func(int, string) {}
+	name, e := writeImage(ctx, bytes.NewReader(data), root, key, m, report)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Mkdir(root.Name()+"/."+name+".partial", 0700); e != nil {
+		t.Fatal(e)
+	}
+	list, e := listArchiveNames(root)
+	if e != nil || len(list.Names) != 1 || list.Partial != 1 {
+		t.Fatal(list, e)
+	}
+	repo, e := os.Open(root.Name() + "/" + name)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer repo.Close()
+	meta, e := readManifest(ctx, repo, key)
+	if e != nil || meta.Size != m.Size || meta.Source != m.Source {
+		t.Fatal(meta, e)
+	}
+	if _, e = extractImage(ctx, repo, nil, key, meta, report); e != nil {
+		t.Fatal(e)
+	}
+	result, e := extractImage(ctx, repo, dst, key, meta, report)
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw, e := os.ReadFile(dst.Name() + "/" + result)
+	if e != nil || !bytes.Equal(raw, data) {
+		t.Fatal("restore", e)
+	}
+	meta.SHA256 = strings.Repeat("0", 64)
+	if _, e = extractImage(ctx, repo, dst, key, meta, report); e == nil {
+		t.Fatal("digest mismatch")
+	}
+	if (DiskImage{Archive: "../" + name, Source: m.Source, Digest: meta.SHA256, Password: key}).Valid() {
+		t.Fatal("path traversal")
+	}
+}
