@@ -136,7 +136,8 @@ Danach ist Phase 0 inhaltlich erreicht: ein reproduzierbarer, wegwerfbarer Debia
 | **5d** | [WireGuard und DDNS](#wireguard-und-ddns) mit Assistent, erweiterten Einstellungen und Docker-Netzen | Gerät verbinden und sperren, DDNS aktualisieren, Docker-Zugriff und Tunnelausfall prüfen |
 | **6** | [NexAI](NEXAI.md) · Chat, Systemagenten, API, MCP, Projektumgebungen | Chat vom Handy starten, am Desktop fortsetzen; Key bleibt serverseitig |
 | **7** | NexMedia: MediaManager mit NexOS verschmelzen (eingebaute Medienbeschaffung über die vorhandene Indexer-Integration); Emby/Jellyfin zunächst unverändert als Docker-Container | Import, Anfrage, Genehmigung, Beschaffung; genau ein Schreiber pro Datei |
-| **8** | iOS/Android-Apps | API-Parität, Push, Medienwiedergabe, KI-Chat |
+| **7 · Cloud** | [Persönliche Dateien, Fotos und Videos](PERSOENLICHE-CLOUD.md) mit Freigaben, Sync und eigenen Inhaltsrechten | Getrennte Konten, gemeinsame Alben, Konflikte und Wiederherstellung |
+| **8** | [Apps für iOS (Swift), Android (Flutter), Windows und macOS](PERSOENLICHE-CLOUD.md) | Mobile Verwaltungsfunktionen nach Berechtigung, Hintergrund-Upload, Offline-Inhalte, Platzhalter, Push, Medienwiedergabe und KI-Chat |
 | **9** | [USB Creator und Webinstaller ohne Monitor](adr/0032-migrationsassistent.md), optionaler verschlüsselter Migrationsbereich, Recovery-Medium, Security-Review. **Das fertige ISO ist Voraussetzung für die erste Beta** (Testgerät: Dell OptiPlex 7090, bisher ChromeOS Flex) | Neuinstallation und Recovery auf leerer Hardware, ISO bootet auf dem OptiPlex |
 | **10** | Erste stabile Version | Abnahmekriterien bestanden, Patchprozess dokumentiert |
 

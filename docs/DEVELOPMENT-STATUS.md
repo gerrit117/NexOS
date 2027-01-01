@@ -232,3 +232,7 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 01.01.2027 · Nach der Kopie wartet die optionale Quellfreigabe auf eine ausdrückliche Bestätigung. Browserprüfung für Abbruch und Bestätigung mit simulierter API, neun Browserabläufe, vollständiger Linux-Build und 53 Webtests bestanden. Nach Sicherung und Prüfsummenvergleich alle vier Pakete 0.2.2~storage6d installiert. WebUI, Zugriffsschutz, Datenbank und Dienste intakt, beide bestehenden Container unverändert.
 
 Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, isolierter Datenbank, Test-Sockets und simulierter Uhr. Ein Alpine-Container ohne Netz erzeugte eine 22-MiB-Datei. Geplanter Transfer wartete auf Zeitfenster und Reserve. Normales Fortsetzen und fehlende Seeding-Bestätigung wurden abgewiesen. Erst nach Freigabe gelangte das Original in den Papierkorb. Restic prüfte und restaurierte die Kopie. Ein zweiter isolierter Container verglich das Ergebnis byteweise. Testressourcen entfernt. Keine echte Torrent-Sitzung, keine SMB-/NFS-Clients und kein VM-Neustart in diesem Test. Weiter mit nativen App-Datenbanken.
+
+### Planung · Persönliche Cloud und Apps
+
+01.01.2027 · [Produktziele](PERSOENLICHE-CLOUD.md) für Phase 7 und 8 in Masterplan und Roadmap ergänzt. Gemeinsame Oberfläche mit getrennten Bereichen und Zugriffswegen zur Entscheidung vorgeschlagen. Nur Dokumentation, keine neue Cloud-Funktion installiert. Speicher 6d bleibt der geprüfte VM-Stand. Nächster Entwicklungsschritt ist Phase 5a.

@@ -80,7 +80,7 @@ Main: CPU, RAM, Temperaturen, Netzwerk, Speicher, Cache, aktive Dienste, Contain
 
 Gemeinsame Arbeitsbereiche: Übersicht, Medien, Dateien, Speicher, Datenbanken, Docker/Apps, VMs, KI, Netzwerk/Proxy, Nutzer und System. Unterkategorien bündeln App Store, Backup, Recovery, Sicherheit und Updates; Terminal und kontextbezogener KI-Copilot sind bereichsübergreifend erreichbar. Die vorhandenen Mockups „Cockpit“ und „Arbeitsbereiche“ sind die visuellen Ausgangspunkte, noch keine endgültige Layoutentscheidung. Benutzer sehen nur freigegebene Funktionen; ausgeblendete UI ersetzt keine Backend-Berechtigung.
 
-Echte iOS- und Android-App mit Serveradresse, lokaler Anmeldung, sicherem Tokenspeicher, vollständiger Verwaltung entsprechend Rechten, Push/Benachrichtigungen, Medienwiedergabe, KI-Chat und Agenten. Desktop-App optional. Flutter/Dart als gemeinsame Codebasis oder native Swift (iOS) und Kotlin (Android) bleiben offene Entscheidungen. Push ohne externe Konten ist nicht dasselbe wie ohne externe Infrastruktur: APNs/FCM und datensparsame Alternativen prüfen. Kein Zwang zu einem NexOS-Cloud-Konto.
+Echte iOS- und Android-App mit Serveradresse, lokaler Anmeldung, sicherem Tokenspeicher, vollständiger Verwaltung entsprechend Rechten, Push/Benachrichtigungen, Medienwiedergabe, KI-Chat und Agenten. iOS in Swift und Android in Flutter. Eigene Windows- und macOS-Apps gehören zum Zielumfang. [Persönliche Cloud](docs/PERSOENLICHE-CLOUD.md) mit Hintergrund-Upload, Dateisync, Foto- und Videobibliothek, Offline-Auswahl und Platzhaltern. Push ohne externe Konten ist nicht dasselbe wie ohne externe Infrastruktur: APNs/FCM und datensparsame Alternativen prüfen. Kein Zwang zu einem NexOS-Cloud-Konto.
 
 ## 6. Docker und Community App Store
 
@@ -237,7 +237,7 @@ AGENTS.md definiert Architekturregeln, Testpflichten, Sicherheitsgrenzen, Dokume
 | 5d | WireGuard-Verwaltung und eigener DDNS-Dienst über die WebUI, Provider-Adapter, Status und Fehlerprotokoll |
 | 6 | OvertChat-basierte KI-Plattform, Provider, Dokumente, MCP, persistente Agenten und Systemereignisse |
 | 7 | MediaManager-Medienverwaltung plus geprüfte Jellyfin-Wiedergabeintegration, zentrale Rechte, Moderation und Metadaten |
-| 8 | iOS/Android-Apps, geräteübergreifende Verwaltung, Medien und KI; API-Parität testen |
+| 8 | iOS-, Android-, Windows- und macOS-Apps, geräteübergreifende Verwaltung, Medien und KI; API-Parität testen |
 | 9 | Installer/ISO, Recovery-Medium, Hardwarematrix, Security-Review und Upgrade-/Rollback-Tests |
 | 10 | Erste stabile Version nach bestandenen Abnahmekriterien, dokumentierter Betrieb und Patchprozess |
 
@@ -245,7 +245,7 @@ Sicherheit, Backup, Tests und Updatefähigkeit beginnen in Phase 0/1 und werden 
 
 ## 16. Offene Entscheidungen und erster Auftrag an Coding-Agenten
 
-- Root-Dateisystem und Flutter vs. native Apps. (Backend-Stack, Datenbank und UI-Framework: entschieden, siehe ADR 0001.)
+- Root-Dateisystem und Technikwahl für die Desktop-Apps. (Backend-Stack, Datenbank und UI-Framework: entschieden, siehe ADR 0001.)
 - Tatsächlicher OvertChat-Funktionsumfang, Lizenz und Host-Connector-Architektur; Jellyfin/Emby-Kompatibilitätsmatrix.
 - Authentifizierungsintegration, API-Verträge, privilegierter Broker, Secret-Management und Threat Model.
 - MediaManager-/Jellyfin-Zuständigkeit, zentraler Dateikatalog, Datenbank-Instanzmodell, Proxy-Adapter und Host-/Container-Terminal.
