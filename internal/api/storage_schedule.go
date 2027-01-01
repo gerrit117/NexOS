@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -16,6 +17,8 @@ import (
 )
 
 type copySchedule struct {
+	From  string
+	Until string
 	After time.Time
 	Fill  int
 }
@@ -25,6 +28,12 @@ type plannedCopy struct {
 }
 
 func validTiming(r store.StorageRule) bool {
+	if r.Until != "" {
+		_, err := time.Parse("15:04", r.Until)
+		if r.At == "" || r.At == r.Until || len(r.Until) != 5 || err != nil {
+			return false
+		}
+	}
 	if r.At != "" {
 		_, err := time.Parse("15:04", r.At)
 		return len(r.At) == 5 && err == nil && r.Hours == 0 && r.Fill == 0
@@ -33,6 +42,9 @@ func validTiming(r store.StorageRule) bool {
 }
 
 func timing(rule store.StorageRule, now, modified time.Time) (copySchedule, string) {
+	if rule.Until != "" {
+		return copySchedule{From: rule.At, Until: rule.Until}, "Startfenster · " + rule.At + "–" + rule.Until + " Uhr (Serverzeit)"
+	}
 	if rule.Fill > 0 {
 		return copySchedule{Fill: rule.Fill}, fmt.Sprintf("Geplant · Quelle ab %d %% belegt", rule.Fill)
 	}
@@ -77,8 +89,22 @@ func targetSpace(q pool.CopyRequest, pools []pool.Status) bool {
 	return false
 }
 
+func (s copySchedule) due(now time.Time) bool {
+	if now.Before(s.After) {
+		return false
+	}
+	if s.Until == "" {
+		return true
+	}
+	clock := now.Format("15:04")
+	if s.From < s.Until {
+		return clock >= s.From && clock < s.Until
+	}
+	return clock >= s.From || clock < s.Until
+}
+
 func (q plannedCopy) ready(now time.Time, pools []pool.Status) bool {
-	if now.Before(q.Schedule.After) || !targetSpace(q.CopyRequest, pools) || !ruleSharesReady(store.StorageRule{Source: q.Source, Target: q.Target}, pools) {
+	if !q.Schedule.due(now) || !targetSpace(q.CopyRequest, pools) || !ruleSharesReady(store.StorageRule{Source: q.Source, Target: q.Target}, pools) {
 		return false
 	}
 	if q.Schedule.Fill == 0 {
@@ -107,6 +133,35 @@ func (s *Server) RunStorageRules(ctx context.Context) {
 	}
 }
 
+type dueCopy struct {
+	row     store.WaitingCopy
+	request plannedCopy
+	owner   *rbac.Subject
+}
+
+// Keep the oldest pool first and preserve queue order within each pool.
+func byTargetPool(due []dueCopy, pools []pool.Status) [][]dueCopy {
+	targets := map[string]string{}
+	for _, p := range pools {
+		for _, d := range p.Filesystems {
+			targets[d.ID] = p.GUID
+		}
+	}
+	index := map[string]int{}
+	var groups [][]dueCopy
+	for _, item := range due {
+		key := targets[item.request.Target]
+		i, ok := index[key]
+		if !ok {
+			i = len(groups)
+			index[key] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], item)
+	}
+	return groups
+}
+
 func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 	list, err := s.cfg.Store.WaitingCopies(ctx)
 	if err != nil || len(list) == 0 {
@@ -118,9 +173,10 @@ func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 	}
 	var pools []pool.Status
 	loaded := false
+	var due []dueCopy
 	for _, row := range list {
 		var q plannedCopy
-		if json.Unmarshal(row.Request, &q) != nil || !q.Valid() || q.Move || !q.Prepare || q.ExpectedModified == "" || now.Before(q.Schedule.After) {
+		if json.Unmarshal(row.Request, &q) != nil || !q.Valid() || q.Move || !q.Prepare || q.ExpectedModified == "" || !q.Schedule.due(now) {
 			continue
 		}
 		user, err := s.cfg.Store.UserByID(ctx, row.User)
@@ -139,15 +195,32 @@ func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 		if !q.ready(now, pools) {
 			continue
 		}
-		// Drop the schedule atomically with the transition to queued. Only one
-		// browser or scheduler can claim the original paused request.
-		updated, err := json.Marshal(q.CopyStep)
-		if err != nil {
-			continue
-		}
-		work := copyWork(s.cfg.Store, row.ID, q.CopyStep, brokerStep(sub))
-		if s.cfg.Jobs.ResolveCopy(ctx, row.ID, work, row.Request, updated) != nil {
-			continue
+		due = append(due, dueCopy{row, q, sub})
+	}
+	for _, group := range byTargetPool(due, pools) {
+		var claimed uint64
+		for _, item := range group {
+			row, q, sub := item.row, item.request, item.owner
+			// Count each planned byte once per pool in this dispatch round.
+			check := q.CopyRequest
+			if claimed > uint64(math.MaxInt64-q.ExpectedSize) {
+				continue
+			}
+			check.ExpectedSize += int64(claimed)
+			if !targetSpace(check, pools) {
+				continue
+			}
+			// Drop the schedule atomically with the transition to queued. Only one
+			// browser or scheduler can claim the original paused request.
+			updated, err := json.Marshal(q.CopyStep)
+			if err != nil {
+				continue
+			}
+			work := copyWork(s.cfg.Store, row.ID, q.CopyStep, brokerStep(sub))
+			if s.cfg.Jobs.ResolveCopy(ctx, row.ID, work, row.Request, updated) != nil {
+				continue
+			}
+			claimed += uint64(q.ExpectedSize)
 		}
 	}
 }

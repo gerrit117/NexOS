@@ -134,3 +134,42 @@ func TestPoolReserve(t *testing.T) {
 		t.Fatal("negative reserve")
 	}
 }
+
+func TestRuleWindow(t *testing.T) {
+	for _, r := range []store.StorageRule{{Until: "12:00"}, {At: "11:00", Until: "11:00"}, {At: "11:00", Until: "25:00"}, {At: "11:00", Until: "13:00", Hours: 1}} {
+		if validTiming(r) {
+			t.Fatal(r)
+		}
+	}
+	for _, r := range []store.StorageRule{{At: "22:00", Until: "06:00"}, {At: "06:00", Until: "22:00"}} {
+		if !validTiming(r) {
+			t.Fatal(r)
+		}
+		s, _ := timing(r, time.Time{}, time.Time{})
+		for minute := 0; minute < 1440; minute++ {
+			now := time.Date(2026, 12, 31, 0, minute, 0, 0, time.FixedZone("Server", 3600))
+			day := now.Hour() >= 6 && now.Hour() < 22
+			if s.due(now) != (day == (r.At == "06:00")) {
+				t.Fatal(r, now)
+			}
+		}
+	}
+}
+
+func TestGroupCopiesByTarget(t *testing.T) {
+	pools := []pool.Status{
+		{GUID: "11", Filesystems: []pool.Dataset{{ID: "1"}, {ID: "3"}}},
+		{GUID: "12", Filesystems: []pool.Dataset{{ID: "2"}}},
+	}
+	var list []dueCopy
+	for i, target := range []string{"2", "3", "2", "1"} {
+		var item dueCopy
+		item.row.ID = int64(i)
+		item.request.Target = target
+		list = append(list, item)
+	}
+	g := byTargetPool(list, pools)
+	if len(g) != 2 || len(g[0]) != 2 || len(g[1]) != 2 || g[0][0].row.ID != 0 || g[0][1].row.ID != 2 || g[1][0].row.ID != 1 || g[1][1].row.ID != 3 {
+		t.Fatal(g)
+	}
+}

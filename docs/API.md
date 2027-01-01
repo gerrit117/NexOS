@@ -562,3 +562,7 @@ Regeln akzeptieren optional `reserveMiB` (0–1073741824) und `rateMiB` (0–409
 ### Speicher 6b · Reserve des Zielpools
 
 `GET /api/v1/storage/roles` liefert bei konfigurierten Pools `reserveMiB`. Beim Speichern über PUT gemeinsam mit `id`, `roles` und `revision` übergeben. Erlaubt sind 0 bis 1073741824 MiB für pool-Kennungen. Ein Pool kann ohne weitere Rollen eine Reserve haben. Leere Rollenliste mit Reserve 0 entfernt die Zuordnung.
+
+### Speicher 6c · Startfenster
+
+Optional ergänzt `until` im Format HH:MM die Startzeit `at`. Es gilt die Serverzeit, Beginn inklusive und Ende exklusive. Über Mitternacht ist z. B. 22:00 bis 06:00 erlaubt. Ein Fenster mit identischen Grenzen ist ungültig. Ohne `until` bleibt der einmalige Starttermin erhalten.

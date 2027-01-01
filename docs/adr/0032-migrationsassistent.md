@@ -115,3 +115,7 @@ Die Belegung des Ziel-Datasets berücksichtigt seine vorhandene ZFS-Quote. Pro K
 ### Speicher 6b · Poolreserve
 
 Zusätzlich zur Kategorie kann der Administrator in den [Speicherrollen](0040-speicherrollen.md) einen gemeinsamen Mindestfreiraum für das Einsortieren auf dem Zielpool konfigurieren.
+
+### Speicher 6c · Gebündelte Aufträge
+
+Das Startfenster gilt für die automatische Übergabe an die Warteschlange. Bereits übergebene Aufträge laufen weiter. Eine manuelle Freigabe über Jetzt starten bleibt möglich. Bei jedem Durchlauf gruppiert NexOS die fälligen Aufträge nach Zielpool, zuerst für den ältesten fälligen Auftrag. Die Platzprüfung berücksichtigt die bereits in diesem Durchlauf eingeplanten Bytes. Das ist keine Garantie für den Ruhezustand von Festplatten.

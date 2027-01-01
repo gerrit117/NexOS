@@ -2,7 +2,7 @@
   import {onMount} from 'svelte';
   import {api,ApiError} from './api';
 
-  type Rule={reserveMiB?:number;rateMiB?:number;at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
+  type Rule={until?:string;reserveMiB?:number;rateMiB?:number;at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
   type Plan={revision:number;rules:Record<string,Rule>};
   let {shares,onunauthorized,file,queued}:{
     shares:{id:string;name:string}[];onunauthorized:()=>void;
@@ -16,14 +16,16 @@
   let reserveMiB=$state<number>(),rateMiB=$state<number>();
   const invalidLimits=$derived((reserveMiB!==undefined&&(!Number.isInteger(reserveMiB)||reserveMiB<0||reserveMiB>1073741824))||
     (rateMiB!==undefined&&(!Number.isInteger(rateMiB)||rateMiB<0||rateMiB>4096)));
+  let until=$state('06:00');
   let trigger=$state('now'),at=$state('02:00'),hours=$state(12),fill=$state(80);
-  const timing=$derived(trigger==='at'?at+' Uhr (Serverzeit)':trigger==='hours'?'Dateialter ab '+hours+' h':trigger==='fill'?'Quelle ab '+fill+' % belegt':'Sofort');
+  const timing=$derived(trigger==='window'?at+'–'+until+' Uhr (Serverzeit)':trigger==='at'?at+' Uhr (Serverzeit)':trigger==='hours'?'Dateialter ab '+hours+' h':trigger==='fill'?'Quelle ab '+fill+' % belegt':'Sofort');
   const choices=$derived(Object.keys(names).filter(k=>!file||plan?.rules[k]?.source===file.source));
   const label=(id:string)=>shares.find(s=>s.id===id)?.name??'Offline';
   function select(key:string){
     category=key;
     const rule=plan?.rules[key];
-    trigger=rule?.at?'at':rule?.hours?'hours':rule?.fill?'fill':'now';
+    until=rule?.until??'06:00';
+    trigger=rule?.until?'window':rule?.at?'at':rule?.hours?'hours':rule?.fill?'fill':'now';
     at=rule?.at??'02:00';
     hours=rule?.hours??12;
     fill=rule?.fill??80;
@@ -46,7 +48,7 @@
         queued?.(job.id);
         return;
       }
-      const rule={source,target,conflict,reserveMiB,rateMiB,...(trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
+      const rule={source,target,conflict,reserveMiB,rateMiB,...(trigger==='window'?{at,until}:trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
       plan=action==='load'?await api<Plan>('GET','/storage/rules'):
         await api<Plan>('PUT','/storage/rules',{...data,...(action==='remove'?{remove:true}:{rule})});
       select(file?choices[0]:category);
@@ -98,13 +100,20 @@
         </div>
         <div class="pair">
           <label>Start<select class="input" bind:value={trigger} disabled={busy}>
-            <option value="now">Sofort</option><option value="at">Uhrzeit</option>
+            <option value="now">Sofort</option><option value="at">Uhrzeit</option><option value="window">Startfenster</option>
             <option value="hours">Dateialter</option><option value="fill">Füllstand</option>
           </select></label>
           {#if trigger==='at'}<label>Serverzeit<input class="input" type="time" required bind:value={at} disabled={busy}/></label>
           {:else if trigger==='hours'}<label>Mindestalter in Stunden<input class="input" type="number" min="1" max="8760" bind:value={hours} disabled={busy}/></label>
           {:else if trigger==='fill'}<label>Quelle belegt ab (%)<input class="input" type="number" min="1" max="100" bind:value={fill} disabled={busy}/></label>{/if}
         </div>
+        {#if trigger==='window'}
+          <div class="pair">
+            <label>Von (Serverzeit)<input class="input" type="time" required bind:value={at} disabled={busy}/></label>
+            <label>Bis (Serverzeit)<input class="input" type="time" required bind:value={until} disabled={busy}/></label>
+          </div>
+          {#if at===until}<p role="alert">Start und Ende müssen sich unterscheiden.</p>{/if}
+        {/if}
         <label>Gleicher Dateiname<select class="input" bind:value={conflict} disabled={busy}>
           {#each Object.entries(conflicts) as [key,title]}<option value={key}>{title}</option>{/each}
         </select></label>
@@ -118,7 +127,7 @@
           {#if invalidLimits}<p role="alert">Ganze Zahlen eintragen, maximal 4096 MiB/s.</p>{/if}
         </details>
         <div class="actions">
-          <button class="btn btn-primary" disabled={busy||invalidLimits||!source||!target||source===target||trigger==='at'&&!at||trigger==='hours'&&(!Number.isInteger(hours)||hours<1||hours>8760)||trigger==='fill'&&(!Number.isInteger(fill)||fill<1||fill>100)} onclick={()=>send('save')}>Speichern</button>
+          <button class="btn btn-primary" disabled={busy||invalidLimits||trigger==='window'&&(!at||!until||at===until)||!source||!target||source===target||trigger==='at'&&!at||trigger==='hours'&&(!Number.isInteger(hours)||hours<1||hours>8760)||trigger==='fill'&&(!Number.isInteger(fill)||fill<1||fill>100)} onclick={()=>send('save')}>Speichern</button>
           {#if plan.rules[category]}<button class="btn" disabled={busy} onclick={()=>send('remove')}>Regel entfernen</button>{/if}
         </div>
       </section>

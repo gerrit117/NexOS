@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6b, Version `0.2.2~storage6b` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6c, Version `0.2.2~storage6c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 31. Dezember 2026. Zuletzt installiert und geprüft ist Speicher 6b, Versi
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 6c–6](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt [Speicher 6d](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
 
 ## Einstieg
 
@@ -222,3 +222,7 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 31.12.2026 · [Speicherrollen](screenshots/storage/poolreserve-auswahl-breit.png) unterstützen eine Reserve je Zielpool. Im ZFS-Test wurde die Reserve nach dem Einplanen auf 16 MiB erhöht. Bei 32 MiB Testquote wartete die 22-MiB-Kopie, auch ein manueller Start wurde abgewiesen. Mit 96 MiB Testquote entstand eine bytegleiche Datei. Nur die isolierte Testdatenbank erhielt Rollen. Der Wert schützt beim Einsortieren und ist keine feste ZFS-Reservation.
 
 Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserprüfungen für Speicher und Dateidienste bestanden. Nach Sicherung und SHA-256-Prüfung vier Pakete 0.2.2~storage6b auf nexos-dev installiert. HTTPS erreichbar, Entwurfszugriff anonym gesperrt, Datenbank intakt. Bestehende Container unverändert, keine fehlgeschlagenen Dienste. Testordner entfernt. Weiter mit Speicher 6c.
+
+### Speicher 6c · Startfenster und Poolgruppen
+
+01.01.2027 · [Startfenster](screenshots/storage/startfenster-1320.png) auch über Mitternacht. VM-Test mit isolierten ZFS-Freigaben, simulierter Serverzeit und Platzreserve bestanden. Nach Korrektur des TypeScript-Typs vollständiger Paketbau, 53 Webtests und neun Browserabläufe mit simulierter API bestanden. Vier Pakete 0.2.2~storage6c nach Sicherung und Prüfsummenvergleich installiert. HTTPS, Zugriffsschutz, Dienste, Datenbank und unveränderte Container geprüft. Temporäre Builds entfernt. Weiter mit Freigabe der Quelle, Integrationstest und dann zentraler Datenbankverwaltung. ISO bleibt in Phase 9.

@@ -7,6 +7,7 @@ import (
 )
 
 type StorageRule struct {
+	Until      string   `json:"until,omitempty"`
 	ReserveMiB int64    `json:"reserveMiB,omitempty"`
 	RateMiB    int64    `json:"rateMiB,omitempty"`
 	At         string   `json:"at,omitempty"`
