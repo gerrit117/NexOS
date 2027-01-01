@@ -7,6 +7,7 @@ import (
 )
 
 type StorageRule struct {
+	Release    bool     `json:"release,omitempty"`
 	Until      string   `json:"until,omitempty"`
 	ReserveMiB int64    `json:"reserveMiB,omitempty"`
 	RateMiB    int64    `json:"rateMiB,omitempty"`
@@ -52,8 +53,12 @@ type WaitingCopy struct {
 	Request  []byte
 }
 
-func (s *Store) ScheduleCopy(ctx context.Context, user int64, request []byte, message string) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO jobs(kind,user_id,created_at,state,copy_request,message) VALUES('files.copy',?,?,'paused',?,?)`, user, time.Now().Unix(), request, message)
+func (s *Store) ScheduleCopy(ctx context.Context, user int64, request []byte, message string, move bool) (int64, error) {
+	kind := "files.copy"
+	if move {
+		kind = "files.move"
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO jobs(kind,user_id,created_at,state,copy_request,message) VALUES(?,?,?,'paused',?,?)`, kind, user, time.Now().Unix(), request, message)
 	if err != nil {
 		return 0, err
 	}
@@ -61,7 +66,7 @@ func (s *Store) ScheduleCopy(ctx context.Context, user int64, request []byte, me
 }
 
 func (s *Store) WaitingCopies(ctx context.Context) ([]WaitingCopy, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,user_id,copy_request FROM jobs WHERE state='paused' AND kind='files.copy' AND CASE WHEN json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.schedule')='object' END ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,user_id,copy_request FROM jobs WHERE state='paused' AND kind IN ('files.copy','files.move') AND CASE WHEN json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.schedule')='object' END ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,7 @@ import (
 )
 
 type CopyRequest struct {
+	HoldSource       bool   `json:"holdSource,omitempty"`
 	ReserveMiB       int64  `json:"reserveMiB,omitempty"`
 	RateMiB          int64  `json:"rateMiB,omitempty"`
 	Verify           bool   `json:"verify,omitempty"`
@@ -41,7 +42,10 @@ func (q CopyRequest) Valid() bool {
 	if q.ReserveMiB < 0 || q.ReserveMiB > 1<<30 || q.RateMiB < 0 || q.RateMiB > 4096 || q.ExpectedSize < 0 {
 		return false
 	}
-	if q.RateMiB != 0 && (q.Directory || q.Move || q.ExpectedModified == "") {
+	if q.HoldSource && (!q.Move || q.Directory || !q.Verify) {
+		return false
+	}
+	if q.RateMiB != 0 && (q.Directory || q.Move && !q.HoldSource || q.ExpectedModified == "") {
 		return false
 	}
 	if q.Version != "" && (!number.MatchString(q.Version) || q.Move) || q.Safety && q.Version == "" {
@@ -67,11 +71,13 @@ func (q CopyRequest) Valid() bool {
 }
 
 type CopyStep struct {
-	Question *FileCollision
-	Answer   *Resolution
-	Prepare  bool
-	Session  string
-	Ack      bool
+	WaitingRelease bool `json:"waitingRelease,omitempty"`
+	Released       bool `json:"released,omitempty"`
+	Question       *FileCollision
+	Answer         *Resolution
+	Prepare        bool
+	Session        string
+	Ack            bool
 	CopyRequest
 	Token  string
 	Cancel bool

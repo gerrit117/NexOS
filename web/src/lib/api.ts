@@ -149,6 +149,7 @@ export type Job = {
   id: number;
   kind: string;
   state: JobState;
+  waitingRelease?: boolean;
   scheduled?: boolean;
   resumable?: boolean;
   needs_decision?: boolean;

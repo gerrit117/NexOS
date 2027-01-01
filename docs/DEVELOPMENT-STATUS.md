@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6c, Version `0.2.2~storage6c` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6d, Version `0.2.2~storage6d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6c, Version 
 
 ## Weiterarbeit
 
-Als Nächstes folgt [Speicher 6d](adr/0032-migrationsassistent.md) vor der zentralen Datenbankverwaltung (5a). Siehe [Aufgaben](NAS-DOCKER.md) und [Roadmap](ROADMAP.md).
+Als Nächstes folgt die zentrale Datenbankverwaltung (Phase 5a). Die ISO bleibt in Phase 9.
 
 ## Einstieg
 
@@ -226,3 +226,9 @@ Linux- und Python-Tests, vet, Svelte, beide Builds, 53 Webtests sowie Browserpr�
 ### Speicher 6c · Startfenster und Poolgruppen
 
 01.01.2027 · [Startfenster](screenshots/storage/startfenster-1320.png) auch über Mitternacht. VM-Test mit isolierten ZFS-Freigaben, simulierter Serverzeit und Platzreserve bestanden. Nach Korrektur des TypeScript-Typs vollständiger Paketbau, 53 Webtests und neun Browserabläufe mit simulierter API bestanden. Vier Pakete 0.2.2~storage6c nach Sicherung und Prüfsummenvergleich installiert. HTTPS, Zugriffsschutz, Dienste, Datenbank und unveränderte Container geprüft. Temporäre Builds entfernt. Weiter mit Freigabe der Quelle, Integrationstest und dann zentraler Datenbankverwaltung. ISO bleibt in Phase 9.
+
+### Speicher 6d · Freigabe und Integrationstest
+
+01.01.2027 · Nach der Kopie wartet die optionale Quellfreigabe auf eine ausdrückliche Bestätigung. Browserprüfung für Abbruch und Bestätigung mit simulierter API, neun Browserabläufe, vollständiger Linux-Build und 53 Webtests bestanden. Nach Sicherung und Prüfsummenvergleich alle vier Pakete 0.2.2~storage6d installiert. WebUI, Zugriffsschutz, Datenbank und Dienste intakt, beide bestehenden Container unverändert.
+
+Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, isolierter Datenbank, Test-Sockets und simulierter Uhr. Ein Alpine-Container ohne Netz erzeugte eine 22-MiB-Datei. Geplanter Transfer wartete auf Zeitfenster und Reserve. Normales Fortsetzen und fehlende Seeding-Bestätigung wurden abgewiesen. Erst nach Freigabe gelangte das Original in den Papierkorb. Restic prüfte und restaurierte die Kopie. Ein zweiter isolierter Container verglich das Ergebnis byteweise. Testressourcen entfernt. Keine echte Torrent-Sitzung, keine SMB-/NFS-Clients und kein VM-Neustart in diesem Test. Weiter mit nativen App-Datenbanken.

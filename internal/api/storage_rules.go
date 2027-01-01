@@ -29,7 +29,7 @@ func ruleCopy(rule store.StorageRule, file string) (pool.CopyRequest, bool) {
 	if validateOnly {
 		file = "sample"
 	}
-	q := pool.CopyRequest{Verify: true, ReserveMiB: rule.ReserveMiB, Source: rule.Source, Target: rule.Target, Conflict: rule.Conflict, Path: file, To: path.Base(file)}
+	q := pool.CopyRequest{Move: rule.Release, HoldSource: rule.Release, Verify: true, ReserveMiB: rule.ReserveMiB, Source: rule.Source, Target: rule.Target, Conflict: rule.Conflict, Path: file, To: path.Base(file)}
 	if rule.RateMiB < 0 || rule.RateMiB > 4096 || !validTiming(rule) || q.Source == q.Target || !q.Valid() || !slices.Contains([]string{"ask", "keep", "skip"}, q.Conflict) || len(rule.Exclude) > 32 {
 		return q, false
 	}

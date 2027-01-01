@@ -52,7 +52,7 @@ func TestRuleRecovery(t *testing.T) {
 	ctx := t.Context()
 	req := plannedCopy{Schedule: copySchedule{Fill: 80}, CopyStep: pool.CopyStep{CopyRequest: pool.CopyRequest{Source: "1", Target: "2", Path: "x", To: "x"}, Prepare: true}}
 	raw, _ := json.Marshal(req)
-	id, err := st.ScheduleCopy(ctx, 1, raw, "Geplant")
+	id, err := st.ScheduleCopy(ctx, 1, raw, "Geplant", false)
 	if err != nil {
 		t.Fatal(err)
 	}

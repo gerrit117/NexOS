@@ -2,7 +2,7 @@
   import {onMount} from 'svelte';
   import {api,ApiError} from './api';
 
-  type Rule={until?:string;reserveMiB?:number;rateMiB?:number;at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
+  type Rule={release?:boolean;until?:string;reserveMiB?:number;rateMiB?:number;at?:string;hours?:number;fill?:number;source:string;target:string;conflict:string;exclude:string[]};
   type Plan={revision:number;rules:Record<string,Rule>};
   let {shares,onunauthorized,file,queued}:{
     shares:{id:string;name:string}[];onunauthorized:()=>void;
@@ -16,6 +16,7 @@
   let reserveMiB=$state<number>(),rateMiB=$state<number>();
   const invalidLimits=$derived((reserveMiB!==undefined&&(!Number.isInteger(reserveMiB)||reserveMiB<0||reserveMiB>1073741824))||
     (rateMiB!==undefined&&(!Number.isInteger(rateMiB)||rateMiB<0||rateMiB>4096)));
+  let release=$state(false);
   let until=$state('06:00');
   let trigger=$state('now'),at=$state('02:00'),hours=$state(12),fill=$state(80);
   const timing=$derived(trigger==='window'?at+'–'+until+' Uhr (Serverzeit)':trigger==='at'?at+' Uhr (Serverzeit)':trigger==='hours'?'Dateialter ab '+hours+' h':trigger==='fill'?'Quelle ab '+fill+' % belegt':'Sofort');
@@ -24,6 +25,7 @@
   function select(key:string){
     category=key;
     const rule=plan?.rules[key];
+    release=!!rule?.release;
     until=rule?.until??'06:00';
     trigger=rule?.until?'window':rule?.at?'at':rule?.hours?'hours':rule?.fill?'fill':'now';
     at=rule?.at??'02:00';
@@ -48,7 +50,7 @@
         queued?.(job.id);
         return;
       }
-      const rule={source,target,conflict,reserveMiB,rateMiB,...(trigger==='window'?{at,until}:trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
+      const rule={...(release?{release:true}:{}),source,target,conflict,reserveMiB,rateMiB,...(trigger==='window'?{at,until}:trigger==='at'?{at}:trigger==='hours'?{hours}:trigger==='fill'?{fill}:{}),exclude:exclude.split(',').map(p=>p.trim()).filter(Boolean)};
       plan=action==='load'?await api<Plan>('GET','/storage/rules'):
         await api<Plan>('PUT','/storage/rules',{...data,...(action==='remove'?{remove:true}:{rule})});
       select(file?choices[0]:category);
@@ -71,6 +73,7 @@
         {#each choices as key}<option value={key}>{names[key]}</option>{/each}
       </select></label>
       <p>{label(source)} → <strong>{label(target)}</strong> · {conflicts[conflict]} · {timing}</p>
+      {#if release}<p>Nach dem Seeding unter Aufträge freigeben.</p>{/if}
       <button class="btn btn-primary" disabled={busy||!shares.some(s=>s.id===target)} onclick={()=>send('apply')}>{trigger==='now'?'Nach '+label(target)+' kopieren':'Kopie einplanen'}</button>
     {:else}<p>Für {label(file.source)} fehlt eine Speicherregel.</p>{/if}
   {:else}
@@ -116,6 +119,10 @@
         {/if}
         <label>Gleicher Dateiname<select class="input" bind:value={conflict} disabled={busy}>
           {#each Object.entries(conflicts) as [key,title]}<option value={key}>{title}</option>{/each}
+        </select></label>
+        <label>Quelldatei<select class="input" bind:value={release} disabled={busy}>
+          <option value={false}>Behalten</option>
+          <option value={true}>Nach Freigabe in den Papierkorb</option>
         </select></label>
         <label>Ausschlüsse<input class="input" disabled={busy} bind:value={exclude} placeholder="*.part, *.tmp, Vorschau"/></label>
         <details bind:open={limitsOpen}>

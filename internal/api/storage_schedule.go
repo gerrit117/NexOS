@@ -67,7 +67,7 @@ func (s *Server) scheduleRule(w http.ResponseWriter, r *http.Request, u *rbac.Su
 		s.internal(w, err)
 		return
 	}
-	id, err := s.cfg.Store.ScheduleCopy(r.Context(), u.UserID, data, msg)
+	id, err := s.cfg.Store.ScheduleCopy(r.Context(), u.UserID, data, msg, q.Move)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -176,7 +176,7 @@ func (s *Server) runWaitingCopies(ctx context.Context, now time.Time) {
 	var due []dueCopy
 	for _, row := range list {
 		var q plannedCopy
-		if json.Unmarshal(row.Request, &q) != nil || !q.Valid() || q.Move || !q.Prepare || q.ExpectedModified == "" || !q.Schedule.due(now) {
+		if json.Unmarshal(row.Request, &q) != nil || !q.Valid() || q.Move && !q.HoldSource || q.Released || q.WaitingRelease || !q.Prepare || q.ExpectedModified == "" || !q.Schedule.due(now) {
 			continue
 		}
 		user, err := s.cfg.Store.UserByID(ctx, row.User)

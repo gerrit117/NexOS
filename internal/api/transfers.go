@@ -139,6 +139,19 @@ func copyWork(st *store.Store, id int64, req pool.CopyStep, step stepFunc) jobs.
 			if !req.Prepare {
 				remaining = p.Total - p.Bytes
 			}
+			if p.Verifying && req.HoldSource && !req.Released && !req.Cancel {
+				req.WaitingRelease = true
+				req.Answer = nil
+				data, err := json.Marshal(req)
+				if err != nil {
+					return err
+				}
+				if err = st.PreparedCopy(ctx, id, data); err != nil {
+					return err
+				}
+				report(50, "Quelle wird noch benötigt")
+				return errors.New("Quelle freigeben, sobald das Seeding beendet ist.")
+			}
 			if p.Question != nil {
 				req.Question = p.Question
 				req.Answer = nil
@@ -277,6 +290,23 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 		}{req.Question, req.Source, req.Target})
 		return
 	}
+	if action == "release" {
+		var body struct {
+			Finished bool `json:"seedingFinished"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		if !body.Finished || !j.WaitingRelease || !req.WaitingRelease || !req.HoldSource || !req.Move || req.Released || j.State != store.JobPaused {
+			writeError(w, 409, "Quelle noch nicht freigegeben.")
+			return
+		}
+		req.WaitingRelease = false
+		req.Released = true
+	} else if req.WaitingRelease && action != "cancel" {
+		writeError(w, 409, "Seeding zuerst abschließen.")
+		return
+	}
 	if action == "resolve" {
 		var a pool.Resolution
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
@@ -312,7 +342,7 @@ func (s *Server) controlCopy(w http.ResponseWriter, r *http.Request, sub *rbac.S
 	}
 	work := copyWork(st, j.ID, req, brokerStep(sub))
 	switch {
-	case action == "resolve":
+	case action == "resolve" || action == "release":
 		updated, err := json.Marshal(req)
 		if err != nil {
 			writeError(w, 500, "Auswahl nicht gespeichert.")

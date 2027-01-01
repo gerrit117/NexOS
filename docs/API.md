@@ -566,3 +566,7 @@ Regeln akzeptieren optional `reserveMiB` (0–1073741824) und `rateMiB` (0–409
 ### Speicher 6c · Startfenster
 
 Optional ergänzt `until` im Format HH:MM die Startzeit `at`. Es gilt die Serverzeit, Beginn inklusive und Ende exklusive. Über Mitternacht ist z. B. 22:00 bis 06:00 erlaubt. Ein Fenster mit identischen Grenzen ist ungültig. Ohne `until` bleibt der einmalige Starttermin erhalten.
+
+### Speicher 6d · Freigabe der Quelle
+
+Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard bleibt files.copy. Nach erfolgreicher Kopie bleibt der Auftrag mit `waitingRelease: true` pausiert. Nur der anlegende Administrator kann über HTTPS mit `POST /api/v1/jobs/{id}/release` und `{"seedingFinished":true}` die abschließende Prüfung und den Papierkorb auslösen. Resume ersetzt die Freigabe nicht. Abbrechen während der Wartezeit behält beide Dateien.

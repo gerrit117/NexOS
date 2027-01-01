@@ -301,6 +301,9 @@ func checkpointStep(ctx context.Context, q CopyStep, block int64, owner func(*os
 		return c.Progress, nil
 	}
 	if c.Progress.Verifying {
+		if q.HoldSource && !q.Released {
+			return c.Progress, nil
+		}
 		return c.verifyMove(ctx, src, dst, name, tree, block)
 	}
 	req, next, e := c.next(tree)

@@ -21,22 +21,23 @@ const (
 
 // Job ist ein Hintergrundauftrag.
 type Job struct {
-	Scheduled     bool      `json:"scheduled,omitempty"`
-	NeedsDecision bool      `json:"needs_decision,omitempty"`
-	Resumable     bool      `json:"resumable,omitempty"`
-	ID            int64     `json:"id"`
-	Kind          string    `json:"kind"`
-	State         string    `json:"state"`
-	Progress      int       `json:"progress"`
-	Message       string    `json:"message"`
-	Error         string    `json:"error,omitempty"`
-	UserID        int64     `json:"user_id,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	StartedAt     time.Time `json:"started_at,omitzero"`
-	FinishedAt    time.Time `json:"finished_at,omitzero"`
+	WaitingRelease bool      `json:"waitingRelease,omitempty"`
+	Scheduled      bool      `json:"scheduled,omitempty"`
+	NeedsDecision  bool      `json:"needs_decision,omitempty"`
+	Resumable      bool      `json:"resumable,omitempty"`
+	ID             int64     `json:"id"`
+	Kind           string    `json:"kind"`
+	State          string    `json:"state"`
+	Progress       int       `json:"progress"`
+	Message        string    `json:"message"`
+	Error          string    `json:"error,omitempty"`
+	UserID         int64     `json:"user_id,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	StartedAt      time.Time `json:"started_at,omitzero"`
+	FinishedAt     time.Time `json:"finished_at,omitzero"`
 }
 
-const jobCols = `id, kind, state, progress, message, error, COALESCE(user_id, 0), created_at, started_at, finished_at, copy_request IS NOT NULL, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.Question') IS 'object' ELSE 0 END, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.schedule') IS 'object' ELSE 0 END`
+const jobCols = `id, kind, state, progress, message, error, COALESCE(user_id, 0), created_at, started_at, finished_at, copy_request IS NOT NULL, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.Question') IS 'object' ELSE 0 END, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.schedule') IS 'object' ELSE 0 END, CASE WHEN state='paused' AND json_valid(CAST(copy_request AS TEXT)) THEN json_type(CAST(copy_request AS TEXT),'$.waitingRelease') IS 'true' ELSE 0 END`
 
 func unix(n int64) time.Time {
 	if n == 0 {
@@ -48,7 +49,7 @@ func unix(n int64) time.Time {
 func scanJob(sc interface{ Scan(...any) error }) (*Job, error) {
 	var j Job
 	var c, s, f int64
-	if err := sc.Scan(&j.ID, &j.Kind, &j.State, &j.Progress, &j.Message, &j.Error, &j.UserID, &c, &s, &f, &j.Resumable, &j.NeedsDecision, &j.Scheduled); err != nil {
+	if err := sc.Scan(&j.ID, &j.Kind, &j.State, &j.Progress, &j.Message, &j.Error, &j.UserID, &c, &s, &f, &j.Resumable, &j.NeedsDecision, &j.Scheduled, &j.WaitingRelease); err != nil {
 		return nil, err
 	}
 	j.CreatedAt, j.StartedAt, j.FinishedAt = unix(c), unix(s), unix(f)

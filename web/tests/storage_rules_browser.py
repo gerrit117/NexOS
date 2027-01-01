@@ -14,6 +14,13 @@ api = {'/me':dict(isAdmin=True,id=1,username='Anna',permissions=[]),
 def answer(route):
     req = route.request
     path = urlparse(req.url).path
+    if path == '/api/v1/jobs/14/transfer':
+        return route.fulfill(json=dict(path='Reise.mkv',source='1',target='2',to='Reise.mkv'))
+    if path == '/api/v1/jobs/14/release':
+        assert req.post_data_json==dict(seedingFinished=True)
+        jobs.append('released')
+        api['/jobs']=[]
+        return route.fulfill(status=204)
     if path == '/api/v1/storage/files':
         if req.post_data_json['op']=='info':
             return route.fulfill(json=info)
@@ -70,14 +77,16 @@ with sync_playwright() as pw:
     p.get_by_label('Von (Serverzeit)').fill('06:00')
     assert p.get_by_role('button',name='Speichern').is_disabled()
     p.get_by_label('Von (Serverzeit)').fill('22:00')
+    p.get_by_role('combobox',name='Quelldatei').select_option(label='Nach Freigabe in den Papierkorb')
     click('Speichern')
     p.get_by_text('Gespeichert',exact=True).wait_for()
     assert plan['rules']['movies']['at']=='22:00' and plan['rules']['movies']['until']=='06:00'
+    assert plan['rules']['movies']['release']
     assert 'fill' not in plan['rules']['movies']
     for width in [1320,375,320]:
         p.set_viewport_size(dict(width=width,height=920))
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
-        p.screenshot(path=f'docs/screenshots/storage/startfenster-{width}.png',full_page=True)
+        p.screenshot(path=f'docs/screenshots/storage/freigabe-{width}.png',full_page=True)
     p.set_viewport_size(dict(width=1320,height=900))
     click('Dateimanager')
     click('Reise.mkv')
@@ -89,4 +98,22 @@ with sync_playwright() as pw:
     click('Regel entfernen')
     p.get_by_text('Regel entfernt',exact=True).wait_for()
     assert not plan['rules'] and not errors,errors
+    api['/jobs']=[dict(id=14,kind='files.move',waitingRelease=True,state='paused',resumable=True,user_id=1,
+                       progress=50,message='Freigabe',created_at='2027-01-01T10:00:00Z')]
+    p.goto('http://nexos.test/#/jobs')
+    p.reload()
+    confirmations=[]
+    def confirm(dialog):
+        confirmations.append(dialog.message)
+        if len(confirmations)==1:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+    p.on('dialog',confirm)
+    with p.expect_event('dialog'):
+        click('Quelle freigeben')
+    assert len(jobs)==1 and 'Reise.mkv' in confirmations[0]
+    with p.expect_response('**/jobs/14/release'):
+        click('Quelle freigeben')
+    assert jobs[-1]=='released' and not errors,errors
     browser.close()

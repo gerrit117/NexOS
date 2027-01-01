@@ -119,3 +119,7 @@ Zusätzlich zur Kategorie kann der Administrator in den [Speicherrollen](0040-sp
 ### Speicher 6c · Gebündelte Aufträge
 
 Das Startfenster gilt für die automatische Übergabe an die Warteschlange. Bereits übergebene Aufträge laufen weiter. Eine manuelle Freigabe über Jetzt starten bleibt möglich. Bei jedem Durchlauf gruppiert NexOS die fälligen Aufträge nach Zielpool, zuerst für den ältesten fälligen Auftrag. Die Platzprüfung berücksichtigt die bereits in diesem Durchlauf eingeplanten Bytes. Das ist keine Garantie für den Ruhezustand von Festplatten.
+
+### Speicher 6d · Quelldatei nach dem Seeding
+
+Die Option [Nach Freigabe in den Papierkorb](../screenshots/storage/freigabe-1320.png) hält die Quelldatei nach Veröffentlichung der Kopie verfügbar. Solange keine integrierte Downloadverwaltung den Seeding-Status meldet, bestätigt der Nutzer das Ende ausdrücklich pro Datei unter Aufträge. Der Speicherhelfer blockiert die Schlussprüfung bis zur Freigabe. Danach vergleicht er beide Dateien und prüft auf Änderungen. Übersprungene Dateien bleiben am Quellort. Erst die separate Papierkorbbereinigung gibt den Platz tatsächlich frei. Eine automatische Erkennung aktiver Torrents ist damit nicht verbunden.

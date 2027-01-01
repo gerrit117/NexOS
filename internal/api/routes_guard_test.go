@@ -121,6 +121,7 @@ var routeGuards = map[string]routeGuard{
 	"GET /api/v1/jobs/{id}":               {kindPerm, rbac.JobsRead},
 	"POST /api/v1/jobs/{id}/pause":        {kindAdmin, ""},
 	"POST /api/v1/jobs/{id}/resume":       {kindAdmin, ""},
+	"POST /api/v1/jobs/{id}/release":      {kindAdmin, ""},
 	"POST /api/v1/jobs/{id}/resolve":      {kindAdmin, ""},
 	"GET /api/v1/jobs/{id}/conflict":      {kindAdmin, ""},
 	"GET /api/v1/jobs/{id}/transfer":      {kindAdmin, ""},

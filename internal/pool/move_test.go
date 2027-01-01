@@ -11,7 +11,7 @@ import (
 func TestVerifiedMove(t *testing.T) {
 	old := stateDir
 	defer func() { stateDir = old }()
-	for _, mode := range []string{"keep", "skip", "cancel", "source", "target", "late", "empty", "offline"} {
+	for _, mode := range []string{"release", "keep", "skip", "cancel", "source", "target", "late", "empty", "offline"} {
 		t.Run(mode, func(t *testing.T) {
 			stateDir = t.TempDir()
 			src, dst := t.TempDir(), t.TempDir()
@@ -29,6 +29,10 @@ func TestVerifiedMove(t *testing.T) {
 			write(output, "old")
 			offline := false
 			q := CopyStep{Session: rand.Text(), Prepare: true, CopyRequest: CopyRequest{Move: true, Source: "1", Target: "2", Path: "file", To: "file", Conflict: "keep"}}
+			if mode == "release" {
+				q.HoldSource = true
+				q.Verify = true
+			}
 			if mode == "skip" {
 				q.Conflict = "skip"
 			}
@@ -59,6 +63,18 @@ func TestVerifiedMove(t *testing.T) {
 					t.Fatal(p)
 				}
 				dest := filepath.Join(dst, p.Destination)
+				if mode == "release" {
+					for i := 0; i < 5; i++ {
+						held := step(false)
+						if !held.Verifying || held.Done || held.Completed != 0 {
+							t.Fatal(held)
+						}
+					}
+					if _, err := os.Stat(input); err != nil {
+						t.Fatal(err)
+					}
+					q.Released = true
+				}
 				switch mode {
 				case "cancel":
 				case "target":

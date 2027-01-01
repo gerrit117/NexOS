@@ -53,12 +53,16 @@
     }
   }
 
-  async function control(j: Job, action: 'pause'|'resume'|'cancel') {
+  async function control(j: Job, action: 'pause'|'resume'|'cancel'|'release') {
     if (action === 'cancel' && !confirm('Auftrag „'+jobLabel(j)+'“ abbrechen?')) return;
     busy[j.id] = true;
     error = '';
     try {
-      await api('POST', `/jobs/${j.id}/${action}`);
+      if(action==='release'){
+        const d=await api<{path:string;source:string}>('GET',`/jobs/${j.id}/transfer`);
+        if(!confirm(`Seeding beendet? „${d.path}“ nach erneuter Prüfung in den Papierkorb der Quelle verschieben?`))return;
+        await api('POST',`/jobs/${j.id}/release`,{seedingFinished:true});
+      }else await api('POST', `/jobs/${j.id}/${action}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return onunauthorized();
       error = (e as Error).message;
@@ -134,7 +138,9 @@
                 <td>
                   {#if !jobDone(j) && !['storage.scan','storage.check','storage.import'].includes(j.kind) && !j.kind.startsWith('Appdata verschieben · ') && !['pausing','canceling'].includes(j.state) && (!j.resumable || (me.isAdmin && j.user_id===me.id))}
                     <div class="controls">
-                      {#if j.resumable&&j.state==='paused'&&j.needs_decision}
+                      {#if j.waitingRelease}
+                        <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={()=>control(j,'release')}>Quelle freigeben</button>
+                      {:else if j.resumable&&j.state==='paused'&&j.needs_decision}
                         <button class="btn btn-small btn-primary" type="button" disabled={busy[j.id]} onclick={()=>choose(j.id)}>Entscheiden</button>
                       {:else if j.resumable}
                         <button class="btn btn-small" type="button" disabled={busy[j.id]} onclick={() => control(j,j.state==='paused'?'resume':'pause')}>{j.scheduled?'Jetzt starten':j.state==='paused'?'Fortsetzen':'Pausieren'}</button>
