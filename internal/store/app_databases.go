@@ -45,3 +45,36 @@ func (s *Store) ManagedDBs(ctx context.Context, engine string) ([]string, error)
 	}
 	return list, rows.Err()
 }
+
+type DatabaseLink struct {
+	Engine   string `json:"engine"`
+	Database string `json:"database"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+}
+
+func (s *Store) DatabaseLinks(ctx context.Context) ([]DatabaseLink, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT engine,db_name,app_id,app_name FROM app_database_links ORDER BY app_name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []DatabaseLink{}
+	for rows.Next() {
+		var link DatabaseLink
+		if err := rows.Scan(&link.Engine, &link.Database, &link.ID, &link.Name); err != nil {
+			return nil, err
+		}
+		list = append(list, link)
+	}
+	return list, rows.Err()
+}
+
+func (s *Store) ChangeDatabaseLink(ctx context.Context, link DatabaseLink, remove bool) error {
+	if remove {
+		return s.jobExec(ctx, "DELETE FROM app_database_links WHERE engine=? AND db_name=? AND app_id=? AND app_name=?", link.Engine, link.Database, link.ID, link.Name)
+	}
+	return s.jobExec(ctx, `INSERT INTO app_database_links(engine,db_name,app_id,app_name)
+ SELECT engine,db_name,?,? FROM app_databases WHERE engine=? AND db_name=? AND ready=1
+ ON CONFLICT DO NOTHING`, link.ID, link.Name, link.Engine, link.Database)
+}

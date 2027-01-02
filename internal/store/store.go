@@ -69,6 +69,10 @@ CREATE TABLE IF NOT EXISTS app_database_plans (
  sealed TEXT NOT NULL, next_run INTEGER NOT NULL, revision TEXT NOT NULL, last_job INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(engine,db_name)
 );
+CREATE TABLE IF NOT EXISTS app_database_links (
+ engine TEXT NOT NULL, db_name TEXT NOT NULL, app_id TEXT NOT NULL, app_name TEXT NOT NULL,
+ PRIMARY KEY(engine,db_name,app_id)
+);
 CREATE TABLE IF NOT EXISTS app_databases (
  engine TEXT NOT NULL, db_name TEXT NOT NULL, sealed TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(engine,db_name)

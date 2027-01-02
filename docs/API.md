@@ -586,3 +586,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB4
 
 `GET /api/v1/databases/archives` liefert zusätzlich plans. `PUT /api/v1/databases/plan` mit engine, database, target, clock (HH:MM Serverzeit), password und revision. Zum Anlegen ist die Revision leer. Bearbeiten erfordert die aktuelle Revision und erneute Passwortangabe. Entfernen mit engine, database, revision und remove=true. Antwort 204 oder 409 bei veraltetem Stand. next ist der nächste Termin als Unixzeit in Sekunden. last enthält die zuletzt gestartete Auftragsnummer, sofern vorhanden.
+
+### App-Datenbanken · DB5
+
+`GET /api/v1/databases/apps` liefert available, apps und links. `PUT` mit engine, database, id (volle Container-ID), name und remove (boolesch) liefert den aktualisierten Bestand. Admin und HTTPS erforderlich. 409 bei veralteter Zuordnung.

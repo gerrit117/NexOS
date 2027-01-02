@@ -31,3 +31,7 @@ Getestet sind einfache Tabellen und Datensätze auf den Debian-Standardinstanzen
 [Zeitplan](../screenshots/databases/zeitplan-320.png) je verwalteter Datenbank. Das Archivpasswort liegt verschlüsselt in der Systemdatenbank und ist an Engine, Datenbank und Ziel gebunden. Es wird beim Bearbeiten nicht zurückgeschickt. Ein überfälliger Termin wird nach Dienststart einmal nachgeholt. Der nächste Termin wird vor der Übergabe an die Auftragsverwaltung atomar gesetzt. Das verhindert Mehrfachstarts, kann aber bei einem Absturz genau zwischen diesen beiden Schritten einen Termin auslassen. Bei abgewiesener Übergabe wird der Termin wieder freigegeben.
 
 Ein fehlendes Ziel oder ein gesperrtes Administratorkonto führen zu einem fehlgeschlagenen Auftrag. Es gibt keine automatische Archivlöschung. Jeder Lauf erstellt ein vollständiges separates Archiv. Platzbedarf und Aufbewahrung berücksichtigen. Das Entfernen eines Zeitplans betrifft nur künftige Ausführungen.
+
+## DB5 · App-Zuordnung
+
+[Apps](../screenshots/databases/apps-320.png) verknüpft verwaltete Datenbanken mit NexOS-Containern. Mehrere Zuordnungen in beide Richtungen sind möglich. Nach Austausch oder Umbenennung muss der Administrator neu zuordnen. Lösen geht auch bei ausgefallenem Docker. Netzwerke, Datenbankrechte und Zugangsdaten bleiben unverändert.

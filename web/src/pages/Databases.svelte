@@ -1,4 +1,6 @@
 <script lang="ts">
+  import DatabaseApps from '../lib/DatabaseApps.svelte';
+  let apps=$state<DatabaseApps>();
   import DatabaseArchives from '../lib/DatabaseArchives.svelte';
   let archives:DatabaseArchives;
   let revision=$state(0);
@@ -92,9 +94,11 @@
     {#if engine.state==='online'}
       <ul>
         {#each matches as name}
-          <li><span>{name}</span>
+          {@const linked=apps?.names(engine.id,name)??[]}
+          <li><span>{name}{#if linked.length}<small class="muted">{linked.join(', ')}</small>{/if}</span>
             {#if engine.managed?.includes(name)}
               <div class="actions">
+                <button class="btn btn-small" onclick={()=>apps?.open(engine.id,name)}>Apps</button>
                 <button class="btn btn-small" onclick={()=>archives.open(engine.id,name)}>Sichern</button>
                 <button class="btn btn-small" onclick={()=>open(engine.id,name)}>Zugang</button>
               </div>
@@ -107,6 +111,7 @@
     {/if}
   </section>
 {/each}
+<DatabaseApps bind:this={apps} {revision} {onunauthorized}/>
 <DatabaseArchives bind:this={archives} {revision} {onunauthorized}/>
 <dialog bind:this={dialog} oncancel={e=>{if(submitting)e.preventDefault()}} onclose={()=>credentials=undefined} aria-labelledby="db-title">
   <form onsubmit={e=>{e.preventDefault();void submit()}}>
@@ -139,6 +144,7 @@
   .input{box-sizing:border-box;min-width:0;width:100%}
   form p{margin:0}
   li span{min-width:0}
+  li small{display:block}
   .search{width:min(100%,26rem);box-sizing:border-box}
   section{margin-top:1rem}
   header{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 1.2rem}

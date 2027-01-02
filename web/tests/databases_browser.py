@@ -11,6 +11,7 @@ engines = [
 ]
 me = dict(isAdmin=True,id=1,username='Anna',permissions=[])
 api = {'/me':me,'/navigation':dict(items=[]),'/notifications':[],'/jobs':[],'/databases':engines}
+api['/databases/apps']=dict(available=True,apps=[dict(id='a'*64,name='fotos-app',state='running')],links=[])
 calls=[]
 orders=[]
 api['/databases/archives']=dict(available=True,targets=[dict(name='Sicherung')],archives=[
@@ -20,6 +21,11 @@ def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         calls.append(path[7:])
+        if path=='/api/v1/databases/apps' and route.request.method=='PUT':
+            q=route.request.post_data_json
+            remove=q.pop('remove')
+            assert q==dict(engine='mariadb',database='fotos',id='a'*64,name='fotos-app')
+            api['/databases/apps']['links']=[] if remove else [q]
         if path=='/api/v1/databases/plan':
             q=route.request.post_data_json
             if q.get('remove'):
@@ -84,6 +90,20 @@ with sync_playwright() as pw:
     click('Schließen')
     click('Zugang')
     assert not p.get_by_label('Passwort',exact=True).count()
+    click('Schließen')
+    click('Apps')
+    p.get_by_role('combobox',name='Docker-Container').select_option('a'*64)
+    click('Zuordnen')
+    dialog=p.get_by_role('dialog')
+    dialog.get_by_text('Läuft',exact=True).wait_for()
+    click('Schließen')
+    api['/databases/apps']['apps'][0]['id']='b'*64
+    click('Apps')
+    dialog.get_by_text('Container fehlt oder wurde ersetzt').wait_for()
+    assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth')
+    p.screenshot(path=out/'apps-320.png')
+    click('Zuordnung lösen')
+    dialog.get_by_text('Zuordnung lösen').wait_for(state='hidden')
     click('Schließen')
     click('Sichern')
     dialog=p.get_by_role('dialog')

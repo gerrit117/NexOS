@@ -2,6 +2,7 @@ package api
 
 import (
 	"github.com/gerrit117/nexos/internal/rbac"
+	"github.com/gerrit117/nexos/internal/store"
 	"testing"
 )
 
@@ -38,5 +39,43 @@ func TestAppDBReservation(t *testing.T) {
 	}
 	if _, err := st.AppDBAccess(ctx, "mariadb", "app"); err == nil {
 		t.Fatal("wrong engine")
+	}
+}
+
+func TestDatabaseLinks(t *testing.T) {
+	st := newEnv(t).store
+	ctx := t.Context()
+	link := store.DatabaseLink{Engine: "mariadb", Database: "app", ID: "first", Name: "example"}
+	if st.ChangeDatabaseLink(ctx, link, false) == nil {
+		t.Fatal("unmanaged")
+	}
+	if ok, err := st.ReserveAppDB(ctx, "mariadb", "app", "sealed"); !ok || err != nil {
+		t.Fatal(err)
+	}
+	if st.ChangeDatabaseLink(ctx, link, false) == nil {
+		t.Fatal("pending")
+	}
+	if err := st.MarkAppDBReady(ctx, "mariadb", "app"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ChangeDatabaseLink(ctx, link, false); err != nil {
+		t.Fatal(err)
+	}
+	if st.ChangeDatabaseLink(ctx, link, false) == nil {
+		t.Fatal("duplicate")
+	}
+	other := link
+	other.ID = "replacement"
+	if st.ChangeDatabaseLink(ctx, other, true) == nil {
+		t.Fatal("stale")
+	}
+	if links, err := st.DatabaseLinks(ctx); err != nil || len(links) != 1 || links[0] != link {
+		t.Fatal(links, err)
+	}
+	if err := st.ChangeDatabaseLink(ctx, link, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppDBAccess(ctx, link.Engine, link.Database); err != nil {
+		t.Fatal(err)
 	}
 }
