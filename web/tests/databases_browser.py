@@ -17,6 +17,14 @@ def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         calls.append(path[7:])
+        if path=='/api/v1/databases' and route.request.method=='POST':
+            assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
+            engines[1]['databases'].append('fotos')
+            engines[1]['managed']=['fotos']
+            return route.fulfill(status=201,json=dict(user='nx_fotos'))
+        if path=='/api/v1/databases/access':
+            assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
+            return route.fulfill(json=dict(user='nx_fotos',password='Testwert'))
         return route.fulfill(json=api.get(path[7:],{}))
     return route.fulfill(path='web/dist'+('/index.html' if path=='/' else path))
 
@@ -40,6 +48,26 @@ with sync_playwright() as pw:
     assert p.get_by_text('nextcloud',exact=True).is_visible()
     assert not p.get_by_text('immich',exact=True).count()
     search.fill('')
+    def click(text):
+        p.get_by_role('button',name=text,exact=True).click()
+    click('Neue Datenbank')
+    p.get_by_role('combobox',name='Server').select_option('mariadb')
+    p.get_by_label('Datenbankname').fill('fotos')
+    for width in [1320,375,320]:
+        p.set_viewport_size(dict(width=width,height=890))
+        p.emulate_media(color_scheme='dark' if width==375 else 'light')
+        assert p.get_by_role('dialog').evaluate('el=>el.scrollWidth<=el.clientWidth')
+        if width>320:
+            p.screenshot(path=out/f'anlegen-{width}.png')
+    click('Anlegen')
+    p.get_by_text('127.0.0.1',exact=False).wait_for()
+    assert '/databases/access' not in calls
+    click('Passwort anzeigen')
+    assert p.get_by_label('Passwort',exact=True).input_value()=='Testwert'
+    click('Schließen')
+    click('Zugang')
+    assert not p.get_by_label('Passwort',exact=True).count()
+    click('Schließen')
     engines[0].update(state='missing',databases=[],version=None)
     engines[1].update(state='unavailable',databases=[],version=None)
     p.get_by_role('button',name='Aktualisieren').click()

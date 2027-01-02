@@ -1,7 +1,11 @@
 package api
 
 import (
+	"context"
+	"crypto/rand"
+	"encoding/base32"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/appdb"
@@ -21,5 +25,105 @@ func (s *Server) handleDatabases(w http.ResponseWriter, r *http.Request, u *rbac
 		writeError(w, 503, "Datenbankverwaltung nicht erreichbar.")
 		return
 	}
+	for i := range list {
+		names, err := s.cfg.Store.ManagedDBs(r.Context(), list[i].ID)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		list[i].Managed = names
+	}
 	writeJSON(w, 200, list)
+}
+
+func (s *Server) databaseInput(w http.ResponseWriter, r *http.Request) (appdb.Name, bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	var n appdb.Name
+	if r.TLS == nil {
+		writeError(w, 403, "HTTPS erforderlich.")
+		return n, false
+	}
+	if s.cfg.Box == nil || s.cfg.Broker == nil {
+		writeError(w, 503, "Datenbankverwaltung nicht verfügbar.")
+		return n, false
+	}
+	if !readJSON(w, r, &n) {
+		return n, false
+	}
+	if !n.Valid() {
+		writeError(w, 400, "Name ungültig oder reserviert.")
+		return n, false
+	}
+	return n, true
+}
+
+func appPurpose(n appdb.Name) string { return "appdb:" + n.Engine + ":" + n.Database }
+
+func (s *Server) createDatabase(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	n, ok := s.databaseInput(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	client := brokerclient.Client{Socket: appdb.Socket, Timeout: 12 * time.Second}
+	var engines []appdb.Engine
+	if err := client.Call(ctx, "databases.list", u.UserID, u.Username, nil, &engines); err != nil {
+		writeError(w, 503, "Datenbankverwaltung nicht erreichbar.")
+		return
+	}
+	if !slices.ContainsFunc(engines, func(e appdb.Engine) bool {
+		return e.ID == n.Engine && e.State == "online" && !slices.Contains(e.Databases, n.Database)
+	}) {
+		writeError(w, 409, "Name belegt oder Server nicht verfügbar.")
+		return
+	}
+	var raw [32]byte
+	rand.Read(raw[:])
+	pw := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
+	sealed, err := s.cfg.Box.Seal([]byte(pw), appPurpose(n))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	saved, err := s.cfg.Store.ReserveAppDB(ctx, n.Engine, n.Database, sealed)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if !saved {
+		writeError(w, 409, "Name bereits reserviert. Einrichtung prüfen.")
+		return
+	}
+	// Finish a provision already accepted by the server even after the tab closes.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	var created bool
+	err = client.Call(work, "databases.create", u.UserID, u.Username, appdb.CreateRequest{Name: n, Password: pw}, &created)
+	if err != nil || !created || s.cfg.Store.MarkAppDBReady(work, n.Engine, n.Database) != nil {
+		s.audit(r.WithContext(work), u, "databases.create", n.Database, "error", n.Engine)
+		writeError(w, 409, "Einrichtung unvollständig. Datenbank und Benutzer prüfen.")
+		return
+	}
+	s.audit(r.WithContext(work), u, "databases.create", n.Database, "ok", n.Engine)
+	writeJSON(w, 201, map[string]string{"user": n.User()})
+}
+
+func (s *Server) databaseAccess(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	n, ok := s.databaseInput(w, r)
+	if !ok {
+		return
+	}
+	sealed, err := s.cfg.Store.AppDBAccess(r.Context(), n.Engine, n.Database)
+	if err != nil {
+		writeError(w, 404, "Kein verwalteter Zugang.")
+		return
+	}
+	pw, err := s.cfg.Box.Open(sealed, appPurpose(n))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	defer clear(pw)
+	s.audit(r, u, "databases.access", n.Database, "ok", n.Engine)
+	writeJSON(w, 200, map[string]string{"user": n.User(), "password": string(pw)})
 }

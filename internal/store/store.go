@@ -64,6 +64,10 @@ CREATE TABLE IF NOT EXISTS users (
 	disabled      INTEGER NOT NULL DEFAULT 0,
 	created_at    INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_databases (
+ engine TEXT NOT NULL, db_name TEXT NOT NULL, sealed TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(engine,db_name)
+);
 CREATE TABLE IF NOT EXISTS smart_samples (
  device TEXT NOT NULL, stamp INTEGER NOT NULL, reading TEXT NOT NULL,
  PRIMARY KEY(device,stamp)
