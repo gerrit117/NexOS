@@ -42,7 +42,12 @@ func (s *Server) databaseArchives(w http.ResponseWriter, r *http.Request, u *rba
 		archives = append(archives, appdb.Archives(s.cfg.Backup.Targets, target.Name, s.cfg.Box)...)
 	}
 	slices.SortFunc(archives, func(a, b appdb.Archive) int { return b.Created.Compare(a.Created) })
-	writeJSON(w, 200, map[string]any{"archives": archives, "targets": targets, "available": options.Available})
+	plans, err := s.cfg.Store.DBPlans(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"plans": plans, "archives": archives, "targets": targets, "available": options.Available})
 }
 
 func (s *Server) runDatabaseArchive(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
@@ -88,16 +93,7 @@ func (s *Server) runDatabaseArchive(w http.ResponseWriter, r *http.Request, u *r
 				return s.provisionDatabase(ctx, dest, u)
 			}, report)
 		}
-		sealed, err := s.cfg.Store.AppDBAccess(ctx, in.Engine, in.Database)
-		if err != nil {
-			return errors.New("Kein verwalteter Zugang.")
-		}
-		login, err := s.cfg.Box.Open(sealed, appPurpose(in.Name))
-		if err != nil {
-			return errors.New("Zugang nicht verfügbar.")
-		}
-		defer clear(login)
-		return appdb.Export(ctx, s.cfg.Backup.Targets, in.Target, in.Name, string(login), in.Password, s.cfg.Box, report)
+		return s.exportDatabase(ctx, in.Name, in.Target, in.Password, report)
 	})
 	if err != nil {
 		writeError(w, 503, "Auftrag nicht angenommen.")
@@ -105,4 +101,17 @@ func (s *Server) runDatabaseArchive(w http.ResponseWriter, r *http.Request, u *r
 	}
 	s.audit(r, u, action, strconv.FormatInt(id, 10), "ok", in.Engine+"/"+in.Database)
 	writeJSON(w, 202, map[string]int64{"id": id})
+}
+
+func (s *Server) exportDatabase(ctx context.Context, n appdb.Name, target, password string, report jobs.Report) error {
+	sealed, err := s.cfg.Store.AppDBAccess(ctx, n.Engine, n.Database)
+	if err != nil {
+		return errors.New("Kein verwalteter Zugang.")
+	}
+	login, err := s.cfg.Box.Open(sealed, appPurpose(n))
+	if err != nil {
+		return errors.New("Zugang nicht verfügbar.")
+	}
+	defer clear(login)
+	return appdb.Export(ctx, s.cfg.Backup.Targets, target, n, string(login), password, s.cfg.Box, report)
 }

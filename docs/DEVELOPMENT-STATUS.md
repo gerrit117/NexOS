@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB3, Version `0.2.3~db3` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB4, Version `0.2.3~db4` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB3, Version `0.2.3~d
 
 ## Weiterarbeit
 
-Phase 5a läuft. Als Nächstes folgen Sicherungszeitpläne für App-Datenbanken. Die ISO bleibt in Phase 9.
+Phase 5a läuft. Als Nächstes folgen App-Zuordnung und weitere Betriebsfunktionen. Die ISO bleibt in Phase 9.
 
 ## Einstieg
 
@@ -248,3 +248,7 @@ Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, iso
 ### Phase 5a · DB3
 
 02.01.2027 · [Verschlüsselte Sicherungen und Restore in neue Datenbanken](adr/0041-app-datenbanken.md) als Hintergrundaufträge. Isolierter VM-Test gegen die beiden nativen Server mit eigenen temporären Datenbanken, Benutzern und Restic-Archiven. Falsche Passphrase vor Anlage abgewiesen, anschließend Original und Kopie mit identischem Testwert gelesen. Keine vollständige Drittanbieter-App getestet. Testdaten entfernt. Go, vet, Python, Svelte, beide Builds, 53 Webtests und Browser mit simulierten Antworten bestanden. Vier Pakete 0.2.3~db3 nach Sicherung und Prüfsummenvergleich installiert. WebUI, Sperre für anonyme Nutzer, Dienste, Systemdatenbank, installierter Datenbankdienst und bestehende Container geprüft. Build-Ordner entfernt. Als Nächstes Zeitpläne.
+
+### Phase 5a · DB4
+
+02.01.2027 · Tägliche Sicherungszeitpläne mit verschlüsselter Passphrase, Prüfung der Administratorrechte und Versionsprüfung beim Ändern. Zeitumstellung, überfällige Termine und konkurrierende Starts getestet. Die VM-Probe hat für beide Engines mit simuliertem Termin genau ein Restic-Archiv erzeugt und daraus die Testtabelle unter einem neuen Namen wiederhergestellt. Testdaten und Zeitpläne entfernt. Keine automatische Aufbewahrungsregel. Browser mit simulierten Antworten, vet, Python, Go, Svelte, beide Builds und 53 Webtests bestanden. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db4 auf nexos-dev installiert. WebUI, Zugriffsschutz, Dienste, Systemdatenbank, installierter Datenbankdienst und unveränderte Container geprüft. Build-Ordner entfernt. Die Datenbankports bleiben lokal. Docker-Anbindung in Abstimmung.

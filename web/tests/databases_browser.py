@@ -20,6 +20,15 @@ def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         calls.append(path[7:])
+        if path=='/api/v1/databases/plan':
+            q=route.request.post_data_json
+            if q.get('remove'):
+                assert q['revision']=='v1'
+                api['/databases/archives']['plans']=[]
+            else:
+                assert q.pop('password')=='Testarchiv-2027' and q['clock']=='03:15'
+                api['/databases/archives']['plans']=[dict(q,revision='v1',next=1798938900,last=0)]
+            return route.fulfill(status=204)
         if path=='/api/v1/databases/archives' and route.request.method=='POST':
             order=route.request.post_data_json
             assert order.pop('password')=='Testarchiv-2027'
@@ -92,6 +101,20 @@ with sync_playwright() as pw:
     dialog.wait_for(state='hidden')
     assert orders==[dict(engine='mariadb',database='fotos',target='Sicherung'),
                     dict(engine='mariadb',database='fotos',target='Sicherung',id='test-1',destination='fotos_kopie')]
+    click('Sichern')
+    dialog.get_by_role('combobox',name='Intervall').select_option(label='Täglich')
+    dialog.get_by_label('Serverzeit').fill('03:15')
+    p.screenshot(path=out/'zeitplan-320.png')
+    dialog.get_by_label('Archivpasswort').fill('Testarchiv-2027')
+    click('Zeitplan speichern')
+    p.get_by_text('Zeitplan gespeichert',exact=True).wait_for()
+    click('Bearbeiten')
+    assert dialog.get_by_label('Archivpasswort').input_value()==''
+    assert dialog.get_by_label('Serverzeit').input_value()=='03:15'
+    click('Abbrechen')
+    p.once('dialog',lambda dialog:dialog.accept())
+    click('Zeitplan entfernen')
+    p.get_by_text('Zeitplan entfernt',exact=True).wait_for()
     engines[0].update(state='missing',databases=[],version=None)
     engines[1].update(state='unavailable',databases=[],version=None)
     p.get_by_role('button',name='Aktualisieren').click()

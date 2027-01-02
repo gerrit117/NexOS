@@ -582,3 +582,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB3
 
 `GET /api/v1/databases/archives` liefert die verfügbaren markierten Ziele, erkannte Archive sowie die Verfügbarkeit von Restic. `POST` erwartet engine, database, target und password (separates Archivpasswort). Für die Wiederherstellung zusätzlich id des Archivs und destination als neuen Datenbanknamen übergeben. Antwort 202 mit id des Hintergrundauftrags. Nur HTTPS und Administratoren. Archivpasswörter werden für manuelle Aufträge nicht gespeichert.
+
+### App-Datenbanken · DB4
+
+`GET /api/v1/databases/archives` liefert zusätzlich plans. `PUT /api/v1/databases/plan` mit engine, database, target, clock (HH:MM Serverzeit), password und revision. Zum Anlegen ist die Revision leer. Bearbeiten erfordert die aktuelle Revision und erneute Passwortangabe. Entfernen mit engine, database, revision und remove=true. Antwort 204 oder 409 bei veraltetem Stand. next ist der nächste Termin als Unixzeit in Sekunden. last enthält die zuletzt gestartete Auftragsnummer, sofern vorhanden.

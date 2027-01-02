@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS users (
 	disabled      INTEGER NOT NULL DEFAULT 0,
 	created_at    INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_database_plans (
+ engine TEXT NOT NULL, db_name TEXT NOT NULL, target TEXT NOT NULL, clock TEXT NOT NULL, owner INTEGER NOT NULL,
+ sealed TEXT NOT NULL, next_run INTEGER NOT NULL, revision TEXT NOT NULL, last_job INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(engine,db_name)
+);
 CREATE TABLE IF NOT EXISTS app_databases (
  engine TEXT NOT NULL, db_name TEXT NOT NULL, sealed TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(engine,db_name)

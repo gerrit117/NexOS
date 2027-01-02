@@ -25,3 +25,9 @@ Administratoren können verwaltete Datenbanken mit dem jeweiligen App-Konto übe
 [Wiederherstellung](../screenshots/databases/wiederherstellen-320.png) nur als neue Datenbank derselben Engine. Erst nach vollständiger Prüfung des Archivs wird ein neues Konto samt Datenbank angelegt. Der Import läuft mit dem neuen App-Konto. Die Prüfung benötigt Platz für den Export im privaten temporären Verzeichnis des Webdiensts. Fehler und Abbrüche nach der Anlage können eine unvollständige Kopie hinterlassen. Die Quelle bleibt unangetastet.
 
 Getestet sind einfache Tabellen und Datensätze auf den Debian-Standardinstanzen. Keine vollständige Instanzsicherung, keine Übernahme globaler Rollen, keine Garantie für Erweiterungen, Routinen, Events oder fremde DEFINER. Bei MariaDB ist die Konsistenz des Exports von transaktionalen Tabellen und unveränderten Schemata während der Sicherung abhängig. Ein Ziel auf dem Systemlaufwerk schützt nicht vor dessen Ausfall.
+
+## DB4 · Tägliche Sicherungen
+
+[Zeitplan](../screenshots/databases/zeitplan-320.png) je verwalteter Datenbank. Das Archivpasswort liegt verschlüsselt in der Systemdatenbank und ist an Engine, Datenbank und Ziel gebunden. Es wird beim Bearbeiten nicht zurückgeschickt. Ein überfälliger Termin wird nach Dienststart einmal nachgeholt. Der nächste Termin wird vor der Übergabe an die Auftragsverwaltung atomar gesetzt. Das verhindert Mehrfachstarts, kann aber bei einem Absturz genau zwischen diesen beiden Schritten einen Termin auslassen. Bei abgewiesener Übergabe wird der Termin wieder freigegeben.
+
+Ein fehlendes Ziel oder ein gesperrtes Administratorkonto führen zu einem fehlgeschlagenen Auftrag. Es gibt keine automatische Archivlöschung. Jeder Lauf erstellt ein vollständiges separates Archiv. Platzbedarf und Aufbewahrung berücksichtigen. Das Entfernen eines Zeitplans betrifft nur künftige Ausführungen.
