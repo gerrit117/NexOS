@@ -17,13 +17,14 @@ import (
 const Socket = "/run/nexos/databases.sock"
 
 type Engine struct {
-	Pending   []string `json:"pending,omitempty"`
-	Managed   []string `json:"managed,omitempty"`
-	ID        string   `json:"id"`
-	State     string   `json:"state"`
-	Version   string   `json:"version,omitempty"`
-	Port      int      `json:"port,omitempty"`
-	Databases []string `json:"databases"`
+	Usage     map[string]Usage `json:"usage,omitempty"`
+	Pending   []string         `json:"pending,omitempty"`
+	Managed   []string         `json:"managed,omitempty"`
+	ID        string           `json:"id"`
+	State     string           `json:"state"`
+	Version   string           `json:"version,omitempty"`
+	Port      int              `json:"port,omitempty"`
+	Databases []string         `json:"databases"`
 }
 
 const postgresList = `SELECT json_build_object('version',current_setting('server_version'),'port',current_setting('port')::int,'databases',COALESCE(json_agg(datname ORDER BY datname),'[]'::json)) FROM pg_catalog.pg_database WHERE NOT datistemplate AND datname <> 'postgres';`
@@ -74,6 +75,9 @@ func inspect(ctx context.Context, id, binary, db, query string) Engine {
 	}
 	result.ID = id
 	result.State = "online"
+	if len(result.Databases) > 0 {
+		result.Usage = readUsage(ctx, id, db)
+	}
 	return result
 }
 
@@ -82,4 +86,54 @@ func Inventory(ctx context.Context) []Engine {
 		inspect(ctx, "postgresql", "/usr/bin/pg_lsclusters", "postgres", postgresList),
 		inspect(ctx, "mariadb", "/usr/sbin/mariadbd", "mysql", mariaList),
 	}
+}
+
+type Usage struct {
+	Bytes       int64 `json:"bytes"`
+	Connections int   `json:"connections"`
+}
+
+// Collect all databases in one request. A timeout must not hide the inventory.
+const postgresUsage = `SELECT json_build_object('name',d.datname,'bytes',pg_catalog.pg_database_size(d.datid),'connections',d.numbackends)
+FROM pg_catalog.pg_stat_database d JOIN pg_catalog.pg_database b ON b.oid=d.datid
+WHERE NOT b.datistemplate AND d.datname <> 'postgres';`
+const mariaUsage = `SELECT JSON_OBJECT('name',s.SCHEMA_NAME,'bytes',COALESCE(t.size_bytes,0),'connections',COALESCE(p.sessions,0))
+FROM information_schema.SCHEMATA s
+LEFT JOIN (SELECT TABLE_SCHEMA,SUM(COALESCE(DATA_LENGTH,0)+COALESCE(INDEX_LENGTH,0)) AS size_bytes FROM information_schema.TABLES GROUP BY TABLE_SCHEMA) t ON BINARY t.TABLE_SCHEMA=BINARY s.SCHEMA_NAME
+LEFT JOIN (SELECT DB,COUNT(*) AS sessions FROM information_schema.PROCESSLIST GROUP BY DB) p ON BINARY p.DB=BINARY s.SCHEMA_NAME
+WHERE s.SCHEMA_NAME NOT IN ('information_schema','mysql','performance_schema','sys');`
+
+func readUsage(ctx context.Context, id, db string) map[string]Usage {
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	cmd, err := localClient(ctx, id, db)
+	if err != nil {
+		return nil
+	}
+	query := postgresUsage
+	if id == "mariadb" {
+		query = mariaUsage
+	}
+	cmd.Stdin = strings.NewReader(query + "\n")
+	raw, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	return decodeUsage(string(raw))
+}
+
+func decodeUsage(raw string) map[string]Usage {
+	result := map[string]Usage{}
+	for _, line := range strings.Split(strings.TrimSpace(raw), "\n") {
+		var row struct {
+			Name        string
+			Bytes       *int64
+			Connections *int
+		}
+		if json.Unmarshal([]byte(line), &row) != nil || row.Name == "" || row.Bytes == nil || row.Connections == nil || *row.Bytes < 0 || *row.Connections < 0 {
+			continue
+		}
+		result[row.Name] = Usage{Bytes: *row.Bytes, Connections: *row.Connections}
+	}
+	return result
 }

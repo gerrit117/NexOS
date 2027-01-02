@@ -5,13 +5,14 @@
   let archives:DatabaseArchives;
   let revision=$state(0);
   import {onMount} from 'svelte';
-  import {api, ApiError} from '../lib/api';
+  import {api, ApiError, bytes} from '../lib/api';
 
   type Engine = {
     id:'postgresql'|'mariadb';
     state:'online'|'missing'|'unavailable';
     version?:string;
     port?:number;
+    usage?:Record<string,{bytes:number;connections:number}>;
     databases:string[];managed?:string[];pending?:string[];
   };
   let {onunauthorized}:{onunauthorized:()=>void}=$props();
@@ -128,7 +129,11 @@
       <ul>
         {#each matches as name}
           {@const linked=apps?.names(engine.id,name)??[]}
-          <li><span>{name}{#if engine.pending?.includes(name)}<small>Passwortwechsel offen</small>{/if}{#if linked.length}<small class="muted">{linked.join(', ')}</small>{/if}</span>
+          {@const usage=Object.hasOwn(engine.usage??{},name)?engine.usage?.[name]:undefined}
+          <li><span>{name}
+            {#if usage}
+              <small class="muted">{engine.id==='mariadb'?'≈ ':''}{bytes(usage.bytes)} · {usage.connections===1?'1 Verbindung':usage.connections+' Verbindungen'}</small>
+            {/if}{#if engine.pending?.includes(name)}<small>Passwortwechsel offen</small>{/if}{#if linked.length}<small class="muted">{linked.join(', ')}</small>{/if}</span>
             {#if engine.managed?.includes(name)}
               <div class="actions">
                 <button class="btn btn-small" onclick={()=>apps?.open(engine.id,name)}>Apps</button>

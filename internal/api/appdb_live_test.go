@@ -150,6 +150,52 @@ func TestAppDBLive(t *testing.T) {
 			if !run(name, "CREATE TABLE sample(id integer); INSERT INTO sample VALUES(42);") {
 				t.Fatal("own write")
 			}
+			waitConnections := func(count int) {
+				t.Helper()
+				deadline := time.Now().Add(4 * time.Second)
+				for {
+					for _, inventory := range appdb.Inventory(t.Context()) {
+						if inventory.ID == engine {
+							usage, ok := inventory.Usage[name]
+							if ok && usage.Bytes > 0 && usage.Connections == count {
+								t.Log("database usage OK", usage.Bytes, count)
+								return
+							}
+						}
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("expected connections", count)
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+			}
+			waitConnections(0)
+			func() {
+				cmd := exec.CommandContext(t.Context(), "psql", "-X", "-w", "-h", "127.0.0.1", "-U", role, "-d", name)
+				cmd.Env = []string{"PGPASSWORD=" + appPassword}
+				if engine == "mariadb" {
+					cmd = exec.CommandContext(t.Context(), "mariadb", "--no-defaults", "-h", "127.0.0.1", "-u", role, name)
+					cmd.Env = []string{"MYSQL_PWD=" + appPassword}
+				}
+				in, err := cmd.StdinPipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = cmd.Start(); err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					in.Close()
+					if err := cmd.Wait(); err != nil {
+						t.Error(err)
+					}
+				}()
+				if _, err = in.Write([]byte("SELECT 1;\n")); err != nil {
+					t.Fatal(err)
+				}
+				waitConnections(1)
+			}()
+			waitConnections(0)
 			if run(other, "CREATE TABLE sample(id integer);") {
 				t.Fatal("cross write")
 			}

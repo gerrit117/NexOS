@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB8, Version `0.2.3~db8` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB9, Version `0.2.3~db9` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -268,3 +268,7 @@ Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, iso
 ### Phase 5a · DB8
 
 02.01.2027 · Anmeldung vor, während und nach einem unterbrochenen Passwortwechsel geprüft. Wiederholbarer VM-Test im Repository ergänzt und separat ausgeführt. Docker-Netz und Übergabe an Apps sind noch offen. Browser mit simulierten Antworten, vet, Python, Go, Svelte, Builds und 53 Webtests bestanden. PostgreSQL und MariaDB mit temporären Datenbanken, Zugriffsgrenzen, Zeitplan, Sicherung und Wiederherstellung geprüft. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db8 auf nexos-dev installiert. Dienste, HTTPS, Zugriffsschutz, Systemdatenbank und unveränderte Docker-Container geprüft. Testressourcen entfernt.
+
+### Phase 5a · DB9
+
+02.01.2027 · Größen und Verbindungen für beide Engines mit echtem Anmelden und Abmelden geprüft (0 → 1 → 0). Lokale Abnahme für Phase 5a bestanden. Netzwerkentscheidung und automatische Übergabe an Apps offen. Weitere Ausbaustufen sind Löschvorschau, zusätzliche Rollen und Versionsmigration. Browser mit simulierten Antworten, vet, Python, Go, Svelte, Builds und 53 Webtests bestanden. PostgreSQL und MariaDB mit temporären Datenbanken, Zugriffsgrenzen, Zeitplan, Sicherung und Wiederherstellung geprüft. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db9 auf nexos-dev installiert. Dienste, HTTPS, Zugriffsschutz, Systemdatenbank und unveränderte Docker-Container geprüft. Testressourcen entfernt.

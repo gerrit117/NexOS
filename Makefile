@@ -1,4 +1,4 @@
-VERSION ?= 0.2.3~db8
+VERSION ?= 0.2.3~db9
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~organize5.3a
 DOCKER_MIN_BROKER := 0.2.2~organize5.3a

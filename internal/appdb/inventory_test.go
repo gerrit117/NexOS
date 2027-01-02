@@ -14,3 +14,14 @@ func TestFixedClients(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestUsage(t *testing.T) {
+	result := decodeUsage(`{"name":"fotos","bytes":12345678901,"connections":2}
+{"name":"leer","bytes":0,"connections":0}
+{"name":"fehlt","connections":0}
+{"name":"ungueltig","bytes":1,"connections":-1}
+broken`)
+	if len(result) != 2 || result["fotos"] != (Usage{12345678901, 2}) {
+		t.Fatal(result)
+	}
+}

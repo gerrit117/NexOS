@@ -59,3 +59,7 @@ mount -t tmpfs -o mode=0700 tmpfs /run/nexos
 NX_LIVE=1 setsid --wait ./live.test -test.run '^TestAppDBLive$' -test.v
 EOF
 ```
+
+## DB9 · Speicher und Verbindungen
+
+Die [Übersicht](../screenshots/databases/inventar-375.png) zeigt je Datenbank die aktuelle Zahl der Verbindungen und die Größe. PostgreSQL meldet die Datenbankgröße, MariaDB eine Näherung aus Tabellen und Indizes. MariaDB zählt Sitzungen mit ausgewählter Datenbank. Die Anzeige ist eine Momentaufnahme beim Laden. Eine leere Verbindungsliste garantiert keine Inaktivität. Zuordnungen bilden nur die in NexOS hinterlegten Apps ab.

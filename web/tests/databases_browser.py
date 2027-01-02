@@ -9,6 +9,8 @@ engines = [
     dict(id='postgresql',state='online',port=5432,version='17.12 (Debian)',databases=['immich','inventar']),
     dict(id='mariadb',state='online',port=3306,version='11.8.9-MariaDB',databases=['nextcloud']),
 ]
+engines[0]['usage']=dict(immich=dict(bytes=1048576,connections=1))
+engines[1]['usage']=dict(nextcloud=dict(bytes=2097152,connections=4))
 me = dict(isAdmin=True,id=1,username='Anna',permissions=[])
 api = {'/me':me,'/navigation':dict(items=[]),'/notifications':[],'/jobs':[],'/databases':engines}
 api['/databases/apps']=dict(available=True,apps=[dict(id='a'*64,name='fotos-app',state='running')],links=[])
@@ -68,7 +70,9 @@ with sync_playwright() as pw:
     p.route('**/*',answer)
     p.set_default_timeout(5000)
     p.goto('http://nexos.test/#/databases')
-    p.get_by_text('immich',exact=True).wait_for()
+    p.get_by_text('immich',exact=False).wait_for()
+    p.get_by_text('1,0 MB · 1 Verbindung',exact=True).wait_for()
+    p.get_by_text('≈ 2,0 MB · 4 Verbindungen',exact=True).wait_for()
     for width in [1320,375,320]:
         p.set_viewport_size(dict(width=width,height=890))
         p.emulate_media(color_scheme='dark' if width==375 else 'light')
@@ -77,8 +81,8 @@ with sync_playwright() as pw:
             p.screenshot(path=out/f'inventar-{width}.png',full_page=True)
     search=p.get_by_label('Datenbanken suchen')
     search.fill('NEXT')
-    assert p.get_by_text('nextcloud',exact=True).is_visible()
-    assert not p.get_by_text('immich',exact=True).count()
+    assert p.get_by_text('nextcloud',exact=False).is_visible()
+    assert not p.get_by_text('immich',exact=False).count()
     search.fill('')
     def click(text):
         p.get_by_role('button',name=text,exact=True).click()
