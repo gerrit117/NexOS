@@ -598,3 +598,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB7
 
 `POST /api/v1/databases/password` erwartet engine und database. Nur HTTPS und Administratoren. 204 nach bestätigter Anmeldung, 409 bei ausstehendem Wechsel oder Fehler. Passwort weiterhin nur über access abrufbar.
+
+### App-Datenbanken · DB8
+
+`POST /api/v1/databases/check` mit engine und database probiert die lokale SQL-Anmeldung als App-Konto. Admin und HTTPS erforderlich. 204 bei Erfolg, 404 bei fehlendem Zugang und 409 bei Anmeldefehler. `GET /api/v1/databases` liefert bei offenen Wechseln pending je Engine.

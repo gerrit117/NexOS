@@ -105,6 +105,9 @@ func TestPasswordChangeRecovery(t *testing.T) {
 	if stage("old", "candidate") != "candidate" || stage("old", "other") != "candidate" {
 		t.Fatal("candidate lost")
 	}
+	if pending, err := st.PendingAppPasswords(ctx, "mariadb"); err != nil || len(pending) != 1 || pending[0] != "app" {
+		t.Fatal("pending")
+	}
 	if st.ConfirmAppPassword(ctx, "mariadb", "app", "wrong", "candidate") == nil {
 		t.Fatal("stale")
 	}

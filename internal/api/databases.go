@@ -34,6 +34,11 @@ func (s *Server) handleDatabases(w http.ResponseWriter, r *http.Request, u *rbac
 			return
 		}
 		list[i].Managed = names
+		list[i].Pending, err = s.cfg.Store.PendingAppPasswords(r.Context(), list[i].ID)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
 	}
 	writeJSON(w, 200, list)
 }
@@ -190,4 +195,32 @@ func newAppPassword() string {
 	var raw [32]byte
 	rand.Read(raw[:])
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
+}
+
+// A successful check confirms a fresh login with the stored app credential.
+func (s *Server) databaseCheck(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	n, ok := s.databaseInput(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	sealed, err := s.cfg.Store.AppDBAccess(ctx, n.Engine, n.Database)
+	if err != nil {
+		writeError(w, 404, "Kein verwalteter Zugang.")
+		return
+	}
+	pw, err := s.cfg.Box.Open(sealed, appPurpose(n))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	defer clear(pw)
+	if !appdb.Login(ctx, n, string(pw)) {
+		s.audit(r, u, "databases.check", n.Database, "error", n.Engine)
+		writeError(w, 409, "Anmeldung fehlgeschlagen. Server und Zugang prüfen.")
+		return
+	}
+	s.audit(r, u, "databases.check", n.Database, "ok", n.Engine)
+	w.WriteHeader(204)
 }

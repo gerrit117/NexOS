@@ -45,7 +45,13 @@ def answer(route):
             engines[1]['databases'].append('fotos')
             engines[1]['managed']=['fotos']
             return route.fulfill(status=201,json=dict(user='nx_fotos'))
+        if path=='/api/v1/databases/check':
+            assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
+            if engines[1].get('pending'):
+                return route.fulfill(status=409,json=dict(error='Anmeldung fehlgeschlagen'))
+            return route.fulfill(status=204)
         if path=='/api/v1/databases/password':
+            engines[1]['pending']=[]
             assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
             return route.fulfill(status=204)
         if path=='/api/v1/databases/access':
@@ -88,6 +94,9 @@ with sync_playwright() as pw:
     click('Anlegen')
     p.get_by_text('127.0.0.1',exact=False).wait_for()
     assert '/databases/access' not in calls
+    click('Zugang prüfen')
+    p.get_by_text('Anmeldung erfolgreich').wait_for()
+    assert '/databases/access' not in calls
     click('Passwort anzeigen')
     assert p.get_by_label('Passwort',exact=True).input_value()=='Testwert'
     click('Schließen')
@@ -103,6 +112,18 @@ with sync_playwright() as pw:
     assert calls.count('/databases/password')==1
     assert not p.get_by_label('Passwort',exact=True).count()
     click('Schließen')
+    engines[1]['pending']=['fotos']
+    click('Aktualisieren')
+    p.get_by_text('Passwortwechsel offen',exact=True).wait_for()
+    click('Zugang')
+    click('Zugang prüfen')
+    p.get_by_role('dialog').get_by_role('alert').wait_for()
+    p.screenshot(path=out/'fortsetzen-320.png')
+    click('Passwortwechsel fortsetzen')
+    click('Neues Passwort erzeugen')
+    p.get_by_text('Passwort geändert',exact=True).wait_for()
+    click('Schließen')
+    p.get_by_text('Passwortwechsel offen',exact=True).wait_for(state='hidden')
     click('Apps')
     p.get_by_role('combobox',name='Docker-Container').select_option('a'*64)
     click('Zuordnen')

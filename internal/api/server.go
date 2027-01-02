@@ -113,6 +113,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/v1/databases/plan", s.admin(s.saveDatabasePlan))
 	mux.Handle("POST /api/v1/databases", s.admin(s.createDatabase))
 	mux.Handle("POST /api/v1/databases/access", s.admin(s.databaseAccess))
+	mux.Handle("POST /api/v1/databases/check", s.admin(s.databaseCheck))
 	mux.Handle("POST /api/v1/databases/password", s.admin(s.databasePassword))
 	mux.Handle("GET /api/v1/storage/rules", s.admin(s.handleStorageRules))
 	mux.Handle("PUT /api/v1/storage/roles", s.admin(s.handleStorageRoles))

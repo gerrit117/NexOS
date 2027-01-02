@@ -17,6 +17,7 @@ import (
 const Socket = "/run/nexos/databases.sock"
 
 type Engine struct {
+	Pending   []string `json:"pending,omitempty"`
 	Managed   []string `json:"managed,omitempty"`
 	ID        string   `json:"id"`
 	State     string   `json:"state"`

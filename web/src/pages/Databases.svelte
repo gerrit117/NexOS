@@ -12,7 +12,7 @@
     state:'online'|'missing'|'unavailable';
     version?:string;
     port?:number;
-    databases:string[];managed?:string[];
+    databases:string[];managed?:string[];pending?:string[];
   };
   let {onunauthorized}:{onunauthorized:()=>void}=$props();
   const names={postgresql:'PostgreSQL',mariadb:'MariaDB'};
@@ -24,6 +24,22 @@
   let dialog:HTMLDialogElement;
   let engine=$state<Engine['id']>('postgresql'),database=$state(''),issue=$state(''),creating=$state(false);
   let credentials=$state<{user:string;password:string}>();
+  let verified=$state(false);
+  const pending=$derived(engines.find(e=>e.id===engine)?.pending?.includes(database));
+  async function checkAccess(){
+    if(submitting)return;
+    submitting=true;
+    issue='';
+    verified=false;
+    credentials=undefined;
+    try{
+      await api('POST','/databases/check',{engine,database});
+      verified=true;
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)onunauthorized();
+      else issue=e instanceof Error?e.message:'Anmeldung fehlgeschlagen.';
+    }finally{submitting=false}
+  }
   let changing=$state(false),changed=$state(false);
   async function rotate(){
     if(submitting)return;
@@ -31,13 +47,14 @@
     issue='';
     credentials=undefined;
     try{
+      verified=false;
       await api('POST','/databases/password',{engine,database});
       changed=true;
       changing=false;
     }catch(e){
       if(e instanceof ApiError&&e.status===401)onunauthorized();
       else issue=e instanceof Error?e.message:'Passwortwechsel fehlgeschlagen.';
-    }finally{submitting=false}
+    }finally{await load();submitting=false}
   }
   let submitting=$state(false);
   const online=$derived(engines.filter(e=>e.state==='online'));
@@ -46,7 +63,7 @@
     database=name;
     engine=id;
     creating=!name;
-    changing=false;changed=false;
+    changing=false;changed=false;verified=false;
     issue='';
     credentials=undefined;
     dialog.showModal();
@@ -111,7 +128,7 @@
       <ul>
         {#each matches as name}
           {@const linked=apps?.names(engine.id,name)??[]}
-          <li><span>{name}{#if linked.length}<small class="muted">{linked.join(', ')}</small>{/if}</span>
+          <li><span>{name}{#if engine.pending?.includes(name)}<small>Passwortwechsel offen</small>{/if}{#if linked.length}<small class="muted">{linked.join(', ')}</small>{/if}</span>
             {#if engine.managed?.includes(name)}
               <div class="actions">
                 <button class="btn btn-small" onclick={()=>apps?.open(engine.id,name)}>Apps</button>
@@ -142,6 +159,10 @@
     {:else}
       <div>{names[engine]} · 127.0.0.1 · Port {engines.find(e=>e.id===engine)?.port}</div>
       <label>Benutzer<input class="input" readonly value={'nx_'+database}/></label>
+      {#if !changing}
+        <button type="button" class="btn" disabled={submitting} onclick={checkAccess}>Zugang prüfen</button>
+        {#if verified}<p role="status">Anmeldung erfolgreich</p>{/if}
+      {/if}
       {#if changing}
         {@const linked=apps?.names(engine,database)??[]}
         <p>Nach dem Wechsel brauchen Apps das neue Passwort für die nächste Anmeldung.</p>
@@ -153,7 +174,7 @@
       {:else if changed}
         <p role="status">Passwort geändert</p>
       {:else}
-        <button type="button" class="btn" disabled={submitting} onclick={()=>{changing=true;credentials=undefined;issue=''}}>Passwort ändern</button>
+        <button type="button" class="btn" disabled={submitting} onclick={()=>{changing=true;credentials=undefined;issue=''}}>{pending?'Passwortwechsel fortsetzen':'Passwort ändern'}</button>
       {/if}
       {#if credentials}<label>Passwort<input class="input" readonly autocomplete="off" value={credentials.password} onfocus={e=>e.currentTarget.select()}/></label>{/if}
     {/if}

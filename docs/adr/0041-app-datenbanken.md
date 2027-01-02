@@ -43,3 +43,19 @@ Ein fehlendes Ziel oder ein gesperrtes Administratorkonto führen zu einem fehlg
 ## DB7 · Passwortwechsel
 
 [Passwort ändern](../screenshots/databases/passwort-320.png) verwendet das App-Konto selbst. Der neue Wert wird vor dem Wechsel verschlüsselt vorgemerkt. Eine erneute Anforderung nach Unterbrechung prüft den vorgemerkten Zugang und schließt den Wechsel ab. Bestehende Sitzungen können offen bleiben. App-Konfigurationen müssen manuell aktualisiert werden. Bis zur Bestätigung kann der gespeicherte Zugang für Sicherungen veraltet sein.
+
+## DB8 · Anmeldung prüfen
+
+[Zugang prüfen und Wechsel fortsetzen](../screenshots/databases/fortsetzen-320.png). Der Anmeldetest prüft den zuletzt bestätigten Zugang und den angemeldeten Benutzernamen. Er trifft keine Aussage über die Erreichbarkeit aus einem Container.
+
+### Praxistest auf der Entwicklungs-VM
+
+Nur mit Freigabe auf einer eigenen Test-VM mit PostgreSQL, MariaDB, Restic und vorhandenem /run/nexos ausführen. Die SQL-Dienste sind real. Der Test legt zufällig benannte Datenbanken und Rollen an und entfernt die erfolgreich angelegten Testressourcen. Nach Abbruch auf Überbleibsel prüfen. Der private Socket verwendet einen Testdienst mit den echten Datenbankaktionen. Die Berechtigungsprüfung des installierten Dienstes separat prüfen.
+
+```sh
+CGO_ENABLED=0 go test -tags nexos_db_live -c ./internal/api -o live.test
+sudo unshare -m --propagation private bash -se <<'EOF'
+mount -t tmpfs -o mode=0700 tmpfs /run/nexos
+NX_LIVE=1 setsid --wait ./live.test -test.run '^TestAppDBLive$' -test.v
+EOF
+```

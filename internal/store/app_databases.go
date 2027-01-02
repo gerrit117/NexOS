@@ -114,3 +114,20 @@ func (s *Store) ConfirmAppPassword(ctx context.Context, engine, name, old, candi
 	}
 	return tx.Commit()
 }
+
+func (s *Store) PendingAppPasswords(ctx context.Context, engine string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT db_name FROM app_database_rotations WHERE engine=? ORDER BY db_name", engine)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var pending []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		pending = append(pending, name)
+	}
+	return pending, rows.Err()
+}
