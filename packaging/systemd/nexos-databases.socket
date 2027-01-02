@@ -1,0 +1,13 @@
+[Unit]
+Description=NexOS App-Datenbanken
+
+[Socket]
+ListenStream=/run/nexos/databases.sock
+SocketUser=root
+SocketGroup=nexos-web
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

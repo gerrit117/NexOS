@@ -7,6 +7,7 @@
   import PluginHost from './PluginHost.svelte';
   import { parseNavigation, parseSettings, pluginRouteId, setNavigation, type NavItem, type Route } from './plugins';
   import Files from '../pages/Files.svelte';
+  import Databases from '../pages/Databases.svelte';
   import Storage from '../pages/Storage.svelte';
   import JobProgress from './JobProgress.svelte';
   import {activity} from './activity.svelte';
@@ -33,6 +34,7 @@
     ] },
     { label: 'Anwendungen', links: [
       ...pluginItems.map(plugin => ({id:pluginRouteId(plugin),label:plugin.label,plugin})),
+      ...(me.isAdmin ? [{id:'databases',label:'Datenbanken'}] : []),
       ...(can(me, PERM.plugins) ? [{id:'extensions',label:'Erweiterungen'}] : []),
     ] },
     { label: 'Aktivität', links: [
@@ -186,6 +188,8 @@
         <Users {me} onunauthorized={onlogout} />
       {:else if current.id === 'backups'}
         <Backups {me} onunauthorized={onlogout} />
+      {:else if current.id === 'databases'}
+        <Databases onunauthorized={onlogout}/>
       {:else if current.id === 'extensions'}
         <Extensions {me} {pluginItems} {sections} {onlogout} refreshNavigation={loadNavigation}/>
       {:else if current.id === 'settings'}

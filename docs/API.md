@@ -570,3 +570,7 @@ Optional ergänzt `until` im Format HH:MM die Startzeit `at`. Es gilt die Server
 ### Speicher 6d · Freigabe der Quelle
 
 Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard bleibt files.copy. Nach erfolgreicher Kopie bleibt der Auftrag mit `waitingRelease: true` pausiert. Nur der anlegende Administrator kann über HTTPS mit `POST /api/v1/jobs/{id}/release` und `{"seedingFinished":true}` die abschließende Prüfung und den Papierkorb auslösen. Resume ersetzt die Freigabe nicht. Abbrechen während der Wartezeit behält beide Dateien.
+
+### App-Datenbanken · DB1
+
+`GET /api/v1/databases` über HTTPS für Administratoren liefert eine Liste der lokalen Standardinstanzen mit id, state (online, unavailable oder missing), version, port und databases. Keine Verbindungsdaten oder Benutzerlisten. Der Broker prüft die Administratorberechtigung nochmals.

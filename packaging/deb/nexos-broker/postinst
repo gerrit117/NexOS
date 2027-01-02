@@ -8,8 +8,8 @@ if [ "$1" = "configure" ]; then
 		systemctl daemon-reload
 		systemctl enable nexos-restore.service >/dev/null
 		systemctl enable --now nexos-resume.timer nexos-maintain.timer >/dev/null
-		systemctl enable --now nexos-manage.socket nexos-storage.socket >/dev/null
-		systemctl try-restart nexos-manage.service nexos-storage.service
+		systemctl enable --now nexos-databases.socket nexos-manage.socket nexos-storage.socket >/dev/null
+		systemctl try-restart nexos-databases.service nexos-manage.service nexos-storage.service
 		systemctl enable --now nexos-smart.timer >/dev/null
 		systemctl enable nexos-broker.socket >/dev/null 2>&1 || true
 		systemctl restart nexos-broker.socket

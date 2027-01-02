@@ -92,6 +92,7 @@ var routeGuards = map[string]routeGuard{
 	"GET /api/v1/storage/archives":               {kindAdmin, ""},
 	"GET /api/v1/storage/images":                 {kindAdmin, ""},
 	"GET /api/v1/storage/roles":                  {kindAdmin, ""},
+	"GET /api/v1/databases":                      {kindAdmin, ""},
 	"GET /api/v1/storage/rules":                  {kindAdmin, ""},
 	"PUT /api/v1/storage/roles":                  {kindAdmin, ""},
 	"PUT /api/v1/storage/rules":                  {kindAdmin, ""},

@@ -1,4 +1,4 @@
-VERSION ?= 0.2.2~storage6d
+VERSION ?= 0.2.3~db1
 # Persönliche Container-Ansicht und verwaltete Bridge-Netzwerke.
 DOCKER_MIN_WEB := 0.2.2~organize5.3a
 DOCKER_MIN_BROKER := 0.2.2~organize5.3a
@@ -78,7 +78,9 @@ deb: test bin
 	install -D -m 0644 packaging/systemd/nexos-nfs.service $(BROKER)/usr/lib/systemd/system/nexos-nfs.service
 	install -D -m 0644 packaging/systemd/nexos-smb.service $(BROKER)/usr/lib/systemd/system/nexos-smb.service
 	install -D -m 0644 packaging/systemd/nexos-manage.socket $(BROKER)/usr/lib/systemd/system/nexos-manage.socket
+	install -D -m 0644 packaging/systemd/nexos-databases.socket $(BROKER)/usr/lib/systemd/system/nexos-databases.socket
 	install -D -m 0644 packaging/systemd/nexos-manage.service $(BROKER)/usr/lib/systemd/system/nexos-manage.service
+	install -D -m 0644 packaging/systemd/nexos-databases.service $(BROKER)/usr/lib/systemd/system/nexos-databases.service
 	install -D -m 0644 packaging/systemd/nexos-storage.socket $(BROKER)/usr/lib/systemd/system/nexos-storage.socket
 	install -D -m 0644 packaging/systemd/nexos-storage.service $(BROKER)/usr/lib/systemd/system/nexos-storage.service
 	install -D -m 0644 packaging/systemd/nexos-broker.socket $(BROKER)/usr/lib/systemd/system/nexos-broker.socket

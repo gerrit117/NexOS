@@ -21,6 +21,7 @@ import (
 )
 
 var version = "dev"
+var databaseMode = flag.Bool("databases", false, "Nur App-Datenbanken")
 var manageMode = flag.Bool("manage", false, "Nur Speicherverwaltung")
 var storageMode = flag.Bool("storage", false, "Nur Speicherprüfung")
 
@@ -98,6 +99,9 @@ func run(log *slog.Logger, socket, dbPath, clientUser string) error {
 		Auth:       auth,
 		AllowedUID: uint32(uid),
 		Log:        log,
+	}
+	if *databaseMode {
+		s.Actions = broker.DatabaseActions()
 	}
 	if *storageMode {
 		s.Actions = broker.StorageActions()

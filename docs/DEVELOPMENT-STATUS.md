@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6d, Version `0.2.2~storage6d` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB1, Version `0.2.3~db1` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -41,7 +41,7 @@ Stand 1. Januar 2027. Zuletzt installiert und geprüft ist Speicher 6d, Version 
 
 ## Weiterarbeit
 
-Als Nächstes folgt die zentrale Datenbankverwaltung (Phase 5a). Die ISO bleibt in Phase 9.
+Phase 5a läuft. Als Nächstes folgt DB2 mit Datenbank und App-Konto. Die ISO bleibt in Phase 9.
 
 ## Einstieg
 
@@ -236,3 +236,7 @@ Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, iso
 ### Planung · Persönliche Cloud und Apps
 
 01.01.2027 · [Produktziele](PERSOENLICHE-CLOUD.md) für Phase 7 und 8 in Masterplan und Roadmap ergänzt. Gemeinsame Oberfläche mit getrennten Bereichen und Zugriffswegen zur Entscheidung vorgeschlagen. Nur Dokumentation, keine neue Cloud-Funktion installiert. Speicher 6d bleibt der geprüfte VM-Stand. Nächster Entwicklungsschritt ist Phase 5a.
+
+### Phase 5a · DB1
+
+02.01.2027 · [Übersicht](adr/0041-app-datenbanken.md) installiert. Native PostgreSQL-17.12- und MariaDB-11.8.9-Server auf nexos-dev über apt eingerichtet. SQL-Ports nur auf Loopback. Je eine temporäre Datenbank unter den Dienstbeschränkungen erkannt und entfernt. Vollständiger Linux-Paketbau mit Python, vet, Go, Svelte, beiden Web-Builds und 53 Webtests bestanden. Browser bei 1320, 375 und 320 px mit Testdaten geprüft. Vier Pakete 0.2.3~db1 nach Sicherung und Prüfsummenvergleich installiert. Webdienstkonto konnte beide leeren Bestände am installierten Socket abrufen. HTTPS, anonyme Sperre, Datenbankintegrität, Dienste und unveränderte Container geprüft. Build-Ordner entfernt. Als Nächstes App-Datenbank und eigenes Konto anlegen.
