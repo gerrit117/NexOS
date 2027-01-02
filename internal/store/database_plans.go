@@ -6,19 +6,20 @@ import (
 )
 
 type DBPlan struct {
-	Engine   string `json:"engine"`
-	Database string `json:"database"`
-	Target   string `json:"target"`
-	Clock    string `json:"clock"`
-	Revision string `json:"revision"`
-	Next     int64  `json:"next"`
-	Last     int64  `json:"last"`
-	Owner    int64  `json:"-"`
-	Sealed   string `json:"-"`
+	LastState string `json:"lastState,omitempty"`
+	Engine    string `json:"engine"`
+	Database  string `json:"database"`
+	Target    string `json:"target"`
+	Clock     string `json:"clock"`
+	Revision  string `json:"revision"`
+	Next      int64  `json:"next"`
+	Last      int64  `json:"last"`
+	Owner     int64  `json:"-"`
+	Sealed    string `json:"-"`
 }
 
 func (s *Store) DBPlans(ctx context.Context) ([]DBPlan, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT engine,db_name,target,clock,revision,next_run,last_job,owner,sealed FROM app_database_plans ORDER BY next_run,db_name")
+	rows, err := s.db.QueryContext(ctx, "SELECT engine,db_name,target,clock,revision,next_run,last_job,owner,sealed,COALESCE((SELECT state FROM jobs WHERE id=last_job),'') FROM app_database_plans ORDER BY next_run,db_name")
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +27,7 @@ func (s *Store) DBPlans(ctx context.Context) ([]DBPlan, error) {
 	list := []DBPlan{}
 	for rows.Next() {
 		var p DBPlan
-		if err := rows.Scan(&p.Engine, &p.Database, &p.Target, &p.Clock, &p.Revision, &p.Next, &p.Last, &p.Owner, &p.Sealed); err != nil {
+		if err := rows.Scan(&p.Engine, &p.Database, &p.Target, &p.Clock, &p.Revision, &p.Next, &p.Last, &p.Owner, &p.Sealed, &p.LastState); err != nil {
 			return nil, err
 		}
 		list = append(list, p)

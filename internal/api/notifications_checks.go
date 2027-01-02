@@ -28,6 +28,7 @@ func (s *Server) NotifyChecks() []notify.Check {
 	checks = append(checks, notify.Check{Prefix: "docker.update.", Run: s.dockerFindings})
 	checks = append(checks, notify.Check{Prefix: "smart.", Run: s.smartFindings})
 	checks = append(checks, notify.Check{Prefix: "docker.appplan.", Run: s.planFindings})
+	checks = append(checks, notify.Check{Prefix: "databases.plan.", Run: s.dbPlanFindings})
 	return checks
 }
 

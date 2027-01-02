@@ -35,3 +35,7 @@ Ein fehlendes Ziel oder ein gesperrtes Administratorkonto führen zu einem fehlg
 ## DB5 · App-Zuordnung
 
 [Apps](../screenshots/databases/apps-320.png) verknüpft verwaltete Datenbanken mit NexOS-Containern. Mehrere Zuordnungen in beide Richtungen sind möglich. Nach Austausch oder Umbenennung muss der Administrator neu zuordnen. Lösen geht auch bei ausgefallenem Docker. Netzwerke, Datenbankrechte und Zugangsdaten bleiben unverändert.
+
+## DB6 · Sicherungen überwachen
+
+[Zeitplanstatus](../screenshots/databases/warnung-320.png) zeigt das letzte Auftragsergebnis und warnt bei fehlendem Restic, fehlender Zielmarkierung, mindestens einer Stunde Verzug oder fehlgeschlagenem bzw. abgebrochenem Lauf. Die Zentrale fasst Probleme ohne Namen zusammen. Die Prüfung kontrolliert keine Archivdaten. Nach Bereinigung der Auftragshistorie kann das Ergebnis unbekannt sein.

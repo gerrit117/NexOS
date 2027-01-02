@@ -47,7 +47,7 @@ func (s *Server) databaseArchives(w http.ResponseWriter, r *http.Request, u *rba
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"plans": plans, "archives": archives, "targets": targets, "available": options.Available})
+	writeJSON(w, 200, map[string]any{"plans": assessDBPlans(plans, options, time.Now()), "archives": archives, "targets": targets, "available": options.Available})
 }
 
 func (s *Server) runDatabaseArchive(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {

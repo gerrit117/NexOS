@@ -3,7 +3,8 @@
   import {api,ApiError,bytes,dateTime} from './api';
   import {activity} from './activity.svelte';
   type Archive={engine:string;database:string;target:string;id:string;created:string;bytes:number};
-  type Plan={engine:string;database:string;clock:string;target:string;next:number;last:number;revision:string};
+  type Plan={engine:string;database:string;clock:string;target:string;next:number;last:number;lastState?:string;warning?:string;revision:string};
+  const states:Record<string,string>={queued:'Wartet',running:'Läuft',done:'Erfolgreich',failed:'Fehlgeschlagen',canceled:'Abgebrochen',canceling:'Abbruch läuft'};
   type Data={plans?:Plan[];available:boolean;archives:Archive[];targets:{name:string;onSystemDisk:boolean}[]};
   let {onunauthorized,revision}:{onunauthorized:()=>void;revision:number}=$props();
   let dialog=$state<HTMLDialogElement>();
@@ -74,7 +75,8 @@
         <div><strong>{p.database}</strong> · {p.engine==='postgresql'?'PostgreSQL':'MariaDB'}
           <div class="muted">Täglich um {p.clock} Uhr · {p.target}</div>
           <small>Nächste Sicherung {dateTime(new Date(p.next*1000).toISOString())}</small>
-          {#if p.last}<div><a href="#/jobs">Auftrag {p.last}</a></div>{/if}
+          {#if p.warning}<div role="alert">{p.warning}</div>{/if}
+          {#if p.last}<div><a href="#/jobs">Auftrag {p.last}</a> · {states[p.lastState??'']??'Status unbekannt'}</div>{/if}
         </div>
         <div class="buttons">
           <button class="btn btn-small" disabled={busy} onclick={()=>open(p.engine,p.database,undefined,p)}>Bearbeiten</button>

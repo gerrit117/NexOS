@@ -33,7 +33,7 @@ def answer(route):
                 api['/databases/archives']['plans']=[]
             else:
                 assert q.pop('password')=='Testarchiv-2027' and q['clock']=='03:15'
-                api['/databases/archives']['plans']=[dict(q,revision='v1',next=1798938900,last=0)]
+                api['/databases/archives']['plans']=[dict(q,revision='v1',next=1798938900,last=87,lastState="done",warning="Sicherungsziel fehlt")]
             return route.fulfill(status=204)
         if path=='/api/v1/databases/archives' and route.request.method=='POST':
             order=route.request.post_data_json
@@ -128,6 +128,10 @@ with sync_playwright() as pw:
     dialog.get_by_label('Archivpasswort').fill('Testarchiv-2027')
     click('Zeitplan speichern')
     p.get_by_text('Zeitplan gespeichert',exact=True).wait_for()
+    p.get_by_text('Sicherungsziel fehlt',exact=True).wait_for()
+    p.get_by_text('Erfolgreich',exact=False).first.wait_for()
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    p.screenshot(path=out/'warnung-320.png',full_page=True)
     click('Bearbeiten')
     assert dialog.get_by_label('Archivpasswort').input_value()==''
     assert dialog.get_by_label('Serverzeit').input_value()=='03:15'

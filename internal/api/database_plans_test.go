@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gerrit117/nexos/internal/backup"
 	"github.com/gerrit117/nexos/internal/store"
 )
 
@@ -61,5 +62,52 @@ func TestDBPlanClaim(t *testing.T) {
 	}
 	if st.SaveDBPlan(ctx, p, true) == nil {
 		t.Fatal("stale removal")
+	}
+}
+
+func TestDatabaseBackupHealth(t *testing.T) {
+	ctx := t.Context()
+	st := newEnv(t).store
+	now := time.Now()
+	p := store.DBPlan{Engine: "postgresql", Database: "demo", Target: "local", Clock: "12:00", Next: now.Add(time.Hour).Unix(), Owner: 1, Sealed: "private"}
+	if err := st.SaveDBPlan(ctx, p, false); err != nil {
+		t.Fatal(err)
+	}
+	opts := backup.Options{Available: true, Targets: []backup.Target{{Name: "local", Marked: true}}}
+	plans, err := st.DBPlans(ctx)
+	if err != nil || len(plans) != 1 {
+		t.Fatal(err)
+	}
+	p = plans[0]
+	for _, state := range []string{store.JobFailed, store.JobCanceled, store.JobDone} {
+		id, err := st.CreateJob(ctx, "Datenbank sichern", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = st.SetDBRun(ctx, p, p.Next, id); err != nil {
+			t.Fatal(err)
+		}
+		if err = st.FinishJob(ctx, id, state, ""); err != nil {
+			t.Fatal(err)
+		}
+		plans, err = st.DBPlans(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := assessDBPlans(plans, opts, now)[0]
+		if got.LastState != state || (got.Warning == "") != (state == store.JobDone) {
+			t.Fatal(state)
+		}
+	}
+	if assessDBPlans(plans, opts, now.Add(2*time.Hour))[0].Warning == "" {
+		t.Fatal("overdue")
+	}
+	opts.Targets[0].Marked = false
+	if assessDBPlans(plans, opts, now)[0].Warning != "Sicherungsziel fehlt" {
+		t.Fatal("target")
+	}
+	opts.Available = false
+	if assessDBPlans(plans, opts, now)[0].Warning != "Restic nicht verfügbar" {
+		t.Fatal("restic")
 	}
 }

@@ -590,3 +590,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB5
 
 `GET /api/v1/databases/apps` liefert available, apps und links. `PUT` mit engine, database, id (volle Container-ID), name und remove (boolesch) liefert den aktualisierten Bestand. Admin und HTTPS erforderlich. 409 bei veralteter Zuordnung.
+
+### App-Datenbanken · DB6
+
+`GET /api/v1/databases/archives` ergänzt die Zeitpläne um lastState (sofern ein Auftrag vorliegt) und warning (bei Problemen).
