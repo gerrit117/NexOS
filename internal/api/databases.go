@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base32"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -64,47 +65,13 @@ func (s *Server) createDatabase(w http.ResponseWriter, r *http.Request, u *rbac.
 	if !ok {
 		return
 	}
-	ctx := r.Context()
-	client := brokerclient.Client{Socket: appdb.Socket, Timeout: 12 * time.Second}
-	var engines []appdb.Engine
-	if err := client.Call(ctx, "databases.list", u.UserID, u.Username, nil, &engines); err != nil {
-		writeError(w, 503, "Datenbankverwaltung nicht erreichbar.")
-		return
-	}
-	if !slices.ContainsFunc(engines, func(e appdb.Engine) bool {
-		return e.ID == n.Engine && e.State == "online" && !slices.Contains(e.Databases, n.Database)
-	}) {
-		writeError(w, 409, "Name belegt oder Server nicht verfügbar.")
-		return
-	}
-	var raw [32]byte
-	rand.Read(raw[:])
-	pw := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
-	sealed, err := s.cfg.Box.Seal([]byte(pw), appPurpose(n))
+	_, err := s.provisionDatabase(r.Context(), n, u)
 	if err != nil {
-		s.internal(w, err)
+		s.audit(r, u, "databases.create", n.Database, "error", n.Engine)
+		writeError(w, 409, err.Error())
 		return
 	}
-	saved, err := s.cfg.Store.ReserveAppDB(ctx, n.Engine, n.Database, sealed)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if !saved {
-		writeError(w, 409, "Name bereits reserviert. Einrichtung prüfen.")
-		return
-	}
-	// Finish a provision already accepted by the server even after the tab closes.
-	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-	defer cancel()
-	var created bool
-	err = client.Call(work, "databases.create", u.UserID, u.Username, appdb.CreateRequest{Name: n, Password: pw}, &created)
-	if err != nil || !created || s.cfg.Store.MarkAppDBReady(work, n.Engine, n.Database) != nil {
-		s.audit(r.WithContext(work), u, "databases.create", n.Database, "error", n.Engine)
-		writeError(w, 409, "Einrichtung unvollständig. Datenbank und Benutzer prüfen.")
-		return
-	}
-	s.audit(r.WithContext(work), u, "databases.create", n.Database, "ok", n.Engine)
+	s.audit(r, u, "databases.create", n.Database, "ok", n.Engine)
 	writeJSON(w, 201, map[string]string{"user": n.User()})
 }
 
@@ -126,4 +93,41 @@ func (s *Server) databaseAccess(w http.ResponseWriter, r *http.Request, u *rbac.
 	defer clear(pw)
 	s.audit(r, u, "databases.access", n.Database, "ok", n.Engine)
 	writeJSON(w, 200, map[string]string{"user": n.User(), "password": string(pw)})
+}
+
+func (s *Server) provisionDatabase(ctx context.Context, n appdb.Name, u *rbac.Subject) (string, error) {
+
+	client := brokerclient.Client{Socket: appdb.Socket, Timeout: 12 * time.Second}
+	var engines []appdb.Engine
+	if err := client.Call(ctx, "databases.list", u.UserID, u.Username, nil, &engines); err != nil {
+		return "", errors.New("Datenbankverwaltung nicht erreichbar.")
+	}
+	if !slices.ContainsFunc(engines, func(e appdb.Engine) bool {
+		return e.ID == n.Engine && e.State == "online" && !slices.Contains(e.Databases, n.Database)
+	}) {
+		return "", errors.New("Name belegt oder Server nicht verfügbar.")
+	}
+	var raw [32]byte
+	rand.Read(raw[:])
+	pw := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
+	sealed, err := s.cfg.Box.Seal([]byte(pw), appPurpose(n))
+	if err != nil {
+		return "", errors.New("Zugang konnte nicht gespeichert werden.")
+	}
+	saved, err := s.cfg.Store.ReserveAppDB(ctx, n.Engine, n.Database, sealed)
+	if err != nil {
+		return "", errors.New("Zugang konnte nicht gespeichert werden.")
+	}
+	if !saved {
+		return "", errors.New("Name bereits reserviert. Einrichtung prüfen.")
+	}
+	// Finish a provision already accepted by the server even after the tab closes.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	var created bool
+	err = client.Call(work, "databases.create", u.UserID, u.Username, appdb.CreateRequest{Name: n, Password: pw}, &created)
+	if err != nil || !created || s.cfg.Store.MarkAppDBReady(work, n.Engine, n.Database) != nil {
+		return "", appdb.ErrCreate
+	}
+	return pw, nil
 }

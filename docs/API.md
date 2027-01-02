@@ -578,3 +578,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB2
 
 `POST /api/v1/databases` mit `{"engine":"postgresql","database":"fotos"}` oder Engine `mariadb`. Der Name beginnt mit einem Kleinbuchstaben, danach sind Kleinbuchstaben, Ziffern und Unterstriche zulässig, insgesamt maximal 40 Zeichen. Reservierte Namen sind gesperrt. Antwort 201 mit user. `GET /api/v1/databases` enthält zusätzlich managed für von NexOS eingerichtete Zugänge. `POST /api/v1/databases/access` mit denselben Feldern liefert nur für abgeschlossene Einrichtungen user und password mit Cache-Control no-store. Beide Aktionen erfordern Administratorrechte und HTTPS.
+
+### App-Datenbanken · DB3
+
+`GET /api/v1/databases/archives` liefert die verfügbaren markierten Ziele, erkannte Archive sowie die Verfügbarkeit von Restic. `POST` erwartet engine, database, target und password (separates Archivpasswort). Für die Wiederherstellung zusätzlich id des Archivs und destination als neuen Datenbanknamen übergeben. Antwort 202 mit id des Hintergrundauftrags. Nur HTTPS und Administratoren. Archivpasswörter werden für manuelle Aufträge nicht gespeichert.

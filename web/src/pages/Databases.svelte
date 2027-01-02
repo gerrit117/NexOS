@@ -1,4 +1,7 @@
 <script lang="ts">
+  import DatabaseArchives from '../lib/DatabaseArchives.svelte';
+  let archives:DatabaseArchives;
+  let revision=$state(0);
   import {onMount} from 'svelte';
   import {api, ApiError} from '../lib/api';
 
@@ -54,6 +57,7 @@
     error='';
     try{
       engines=await api<Engine[]>('GET','/databases');
+      revision++;
       if(!count)query='';
     }catch(e){
       engines=[];
@@ -90,7 +94,10 @@
         {#each matches as name}
           <li><span>{name}</span>
             {#if engine.managed?.includes(name)}
-              <button class="btn btn-small" onclick={()=>open(engine.id,name)}>Zugang</button>
+              <div class="actions">
+                <button class="btn btn-small" onclick={()=>archives.open(engine.id,name)}>Sichern</button>
+                <button class="btn btn-small" onclick={()=>open(engine.id,name)}>Zugang</button>
+              </div>
             {/if}
           </li>
         {:else}
@@ -100,6 +107,7 @@
     {/if}
   </section>
 {/each}
+<DatabaseArchives bind:this={archives} {revision} {onunauthorized}/>
 <dialog bind:this={dialog} oncancel={e=>{if(submitting)e.preventDefault()}} onclose={()=>credentials=undefined} aria-labelledby="db-title">
   <form onsubmit={e=>{e.preventDefault();void submit()}}>
     <h2 id="db-title">{creating?'Neue Datenbank':database}</h2>

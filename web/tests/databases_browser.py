@@ -12,11 +12,19 @@ engines = [
 me = dict(isAdmin=True,id=1,username='Anna',permissions=[])
 api = {'/me':me,'/navigation':dict(items=[]),'/notifications':[],'/jobs':[],'/databases':engines}
 calls=[]
+orders=[]
+api['/databases/archives']=dict(available=True,targets=[dict(name='Sicherung')],archives=[
+    dict(id='test-1',engine='mariadb',database='fotos',target='Sicherung',created='2027-01-02T03:00:00Z',bytes=65536)])
 
 def answer(route):
     path=urlparse(route.request.url).path
     if path.startswith('/api/v1/'):
         calls.append(path[7:])
+        if path=='/api/v1/databases/archives' and route.request.method=='POST':
+            order=route.request.post_data_json
+            assert order.pop('password')=='Testarchiv-2027'
+            orders.append(order)
+            return route.fulfill(status=202,json=dict(id=21))
         if path=='/api/v1/databases' and route.request.method=='POST':
             assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
             engines[1]['databases'].append('fotos')
@@ -68,6 +76,22 @@ with sync_playwright() as pw:
     click('Zugang')
     assert not p.get_by_label('Passwort',exact=True).count()
     click('Schließen')
+    click('Sichern')
+    dialog=p.get_by_role('dialog')
+    dialog.get_by_label('Archivpasswort').fill('Testarchiv-2027')
+    dialog.get_by_role('button',name='Sichern',exact=True).click()
+    dialog.wait_for(state='hidden')
+    click('Wiederherstellen')
+    assert dialog.get_by_label('Archivpasswort').input_value()==''
+    dialog.get_by_label('Neue Datenbank').fill('fotos')
+    assert dialog.get_by_role('button',name='Als Kopie wiederherstellen').is_disabled()
+    dialog.get_by_label('Neue Datenbank').fill('fotos_kopie')
+    p.screenshot(path=out/'wiederherstellen-320.png')
+    dialog.get_by_label('Archivpasswort').fill('Testarchiv-2027')
+    click('Als Kopie wiederherstellen')
+    dialog.wait_for(state='hidden')
+    assert orders==[dict(engine='mariadb',database='fotos',target='Sicherung'),
+                    dict(engine='mariadb',database='fotos',target='Sicherung',id='test-1',destination='fotos_kopie')]
     engines[0].update(state='missing',databases=[],version=None)
     engines[1].update(state='unavailable',databases=[],version=None)
     p.get_by_role('button',name='Aktualisieren').click()
