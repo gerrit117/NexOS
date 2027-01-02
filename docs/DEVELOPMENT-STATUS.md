@@ -272,3 +272,7 @@ Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, iso
 ### Phase 5a · DB9
 
 02.01.2027 · Größen und Verbindungen für beide Engines mit echtem Anmelden und Abmelden geprüft (0 → 1 → 0). Lokale Abnahme für Phase 5a bestanden. Netzwerkentscheidung und automatische Übergabe an Apps offen. Weitere Ausbaustufen sind Löschvorschau, zusätzliche Rollen und Versionsmigration. Browser mit simulierten Antworten, vet, Python, Go, Svelte, Builds und 53 Webtests bestanden. PostgreSQL und MariaDB mit temporären Datenbanken, Zugriffsgrenzen, Zeitplan, Sicherung und Wiederherstellung geprüft. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db9 auf nexos-dev installiert. Dienste, HTTPS, Zugriffsschutz, Systemdatenbank und unveränderte Docker-Container geprüft. Testressourcen entfernt.
+
+### Phase 5b · Vergleichstest
+
+02.01.2027 · nginx und Caddy mit lokalem Zertifikat, zwei HTTP-Testzielen, fehlerhafter Eingabe und Rückkehr zur vorherigen Route auf nexos-dev geprüft. Beide Durchläufe bestanden. Testverzeichnis entfernt. Kein LAN-Zugriff, kein DNS-Eingriff, keine Installation. DB9 bleibt installiert. Details und offene Entscheidung in [ADR 0007](adr/0007-integrierter-reverse-proxy.md).

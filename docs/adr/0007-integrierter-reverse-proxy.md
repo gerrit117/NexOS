@@ -78,3 +78,22 @@ Phase 5b wäre heute „Nginx Proxy Manager“ mit Adapter. Nach diesem ADR wür
 - Ab wann warnt die Oberfläche vor ablaufenden Zertifikaten?
 - Gibt es einen Import aus einem vorhandenen Nginx Proxy Manager?
 - Wo liegen Rechte für Proxy-Einträge im Rollenmodell?
+
+## Vergleich auf nexos-dev am 2. Januar 2027
+
+Die Debian-Pakete wurden heruntergeladen und in einem temporären Verzeichnis entpackt. Es wurde kein Proxy als Systemdienst installiert. Der [Vergleichstest](../../packaging/tests/proxy-compare.sh) lief zweimal in einem separaten Netzwerk mit ausschließlich lokalem Zugriff. Beide Programme lieferten über ein lokal erzeugtes Testzertifikat die erwartete Antwort. Der Test prüft die Vertrauenskette mit der Testdatei, verwirft ungültige Konfigurationen vor dem Laden und wechselt von Ziel A zu B und zurück. Die Rückkehr wird im Test explizit ausgelöst. Eine automatische Rücknahme nach fehlgeschlagenem Funktionstest steht aus.
+
+| Paket aus Debian 13 | Ergebnis |
+|---|---|
+| [nginx](https://packages.debian.org/trixie/nginx) 1.26.3-3+deb13u12 | [Konfigurationsprüfung](https://nginx.org/en/docs/switches.html) und [Neuladen](https://nginx.org/en/docs/control.html) bestanden |
+| [Caddy](https://packages.debian.org/trixie/caddy) 2.6.2-12+deb13u1 | Validierung und Neuladen bestanden. Die [Modulliste](https://caddyserver.com/docs/command-line) enthält keine Einträge unter dns.providers |
+| Certbot 4.0.0-2+deb13u1 | Zeitgeber mit zwei täglichen Terminen und Zufallsverzögerung im Paket enthalten |
+| [Cloudflare](https://packages.debian.org/trixie/python3-certbot-dns-cloudflare) und [RFC 2136](https://packages.debian.org/trixie/python3-certbot-dns-rfc2136) 4.0.0-1 | Beide Pakete deklarieren die passenden Certbot-Plugins. Keine externe DNS-Änderung, Ausstellung oder Verlängerung getestet |
+
+Damit bleibt nginx mit Certbot die Empfehlung für die erste Integration. Eine Produktentscheidung steht aus. Die Sicherheitsbewertung aus dem Dezember ist historisch. Vor einer Freigabe ins Netz sind Versionen und Sicherheitsstand erneut zu prüfen.
+
+Für die Wiederholung im leeren temporären Ordner auf der Test-VM die Debian-Pakete nginx und caddy unter pkgs entpacken und das Skript als compare.sh bereitstellen. Als normaler Benutzer ausführen. Anschließend den eigenen temporären Testordner einschließlich Testschlüssel entfernen.
+
+```sh
+sudo unshare --net bash -c 'ip link set lo up && exec runuser -u "$1" -- bash compare.sh' _ "$(id -un)"
+```
