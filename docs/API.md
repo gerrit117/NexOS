@@ -594,3 +594,7 @@ Die optionale Regel `release: true` erzeugt einen Auftrag files.move. Standard b
 ### App-Datenbanken · DB6
 
 `GET /api/v1/databases/archives` ergänzt die Zeitpläne um lastState (sofern ein Auftrag vorliegt) und warning (bei Problemen).
+
+### App-Datenbanken · DB7
+
+`POST /api/v1/databases/password` erwartet engine und database. Nur HTTPS und Administratoren. 204 nach bestätigter Anmeldung, 409 bei ausstehendem Wechsel oder Fehler. Passwort weiterhin nur über access abrufbar.

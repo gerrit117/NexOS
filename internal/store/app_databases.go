@@ -78,3 +78,39 @@ func (s *Store) ChangeDatabaseLink(ctx context.Context, link DatabaseLink, remov
  SELECT engine,db_name,?,? FROM app_databases WHERE engine=? AND db_name=? AND ready=1
  ON CONFLICT DO NOTHING`, link.ID, link.Name, link.Engine, link.Database)
 }
+
+// StageAppPassword keeps the current and proposed encrypted credentials until
+// the SQL server confirms which one works. Reuse an interrupted change.
+func (s *Store) StageAppPassword(ctx context.Context, engine, name, old, candidate string) (string, error) {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO app_database_rotations(engine,db_name,candidate) SELECT engine,db_name,? FROM app_databases WHERE engine=? AND db_name=? AND sealed=? AND ready=1 ON CONFLICT DO NOTHING", candidate, engine, name, old)
+	if err != nil {
+		return "", err
+	}
+	var value string
+	err = s.db.QueryRowContext(ctx, "SELECT candidate FROM app_database_rotations JOIN app_databases USING(engine,db_name) WHERE engine=? AND db_name=? AND sealed=? AND ready=1", engine, name, old).Scan(&value)
+	return value, err
+}
+
+func (s *Store) ConfirmAppPassword(ctx context.Context, engine, name, old, candidate string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range []struct {
+		q    string
+		args []any
+	}{
+		{"DELETE FROM app_database_rotations WHERE engine=? AND db_name=? AND candidate=?", []any{engine, name, candidate}},
+		{"UPDATE app_databases SET sealed=? WHERE engine=? AND db_name=? AND sealed=? AND ready=1", []any{candidate, engine, name, old}},
+	} {
+		res, err := tx.ExecContext(ctx, stmt.q, stmt.args...)
+		if err != nil {
+			return err
+		}
+		if count, err := res.RowsAffected(); err != nil || count != 1 {
+			return ErrNotFound
+		}
+	}
+	return tx.Commit()
+}

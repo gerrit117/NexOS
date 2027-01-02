@@ -79,3 +79,39 @@ func TestDatabaseLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPasswordChangeRecovery(t *testing.T) {
+	st := newEnv(t).store
+	ctx := t.Context()
+	stage := func(old, next string) string {
+		value, err := st.StageAppPassword(ctx, "mariadb", "app", old, next)
+		if err != nil {
+			return ""
+		}
+		return value
+	}
+	if stage("old", "candidate") != "" {
+		t.Fatal("unmanaged")
+	}
+	if ok, err := st.ReserveAppDB(ctx, "mariadb", "app", "old"); !ok || err != nil {
+		t.Fatal(err)
+	}
+	if stage("old", "candidate") != "" {
+		t.Fatal("not ready")
+	}
+	if err := st.MarkAppDBReady(ctx, "mariadb", "app"); err != nil {
+		t.Fatal(err)
+	}
+	if stage("old", "candidate") != "candidate" || stage("old", "other") != "candidate" {
+		t.Fatal("candidate lost")
+	}
+	if st.ConfirmAppPassword(ctx, "mariadb", "app", "wrong", "candidate") == nil {
+		t.Fatal("stale")
+	}
+	if err := st.ConfirmAppPassword(ctx, "mariadb", "app", "old", "candidate"); err != nil {
+		t.Fatal(err)
+	}
+	if stage("old", "new") != "" || stage("candidate", "new") != "new" {
+		t.Fatal("unexpected state")
+	}
+}

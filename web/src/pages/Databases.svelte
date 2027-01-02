@@ -24,6 +24,21 @@
   let dialog:HTMLDialogElement;
   let engine=$state<Engine['id']>('postgresql'),database=$state(''),issue=$state(''),creating=$state(false);
   let credentials=$state<{user:string;password:string}>();
+  let changing=$state(false),changed=$state(false);
+  async function rotate(){
+    if(submitting)return;
+    submitting=true;
+    issue='';
+    credentials=undefined;
+    try{
+      await api('POST','/databases/password',{engine,database});
+      changed=true;
+      changing=false;
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)onunauthorized();
+      else issue=e instanceof Error?e.message:'Passwortwechsel fehlgeschlagen.';
+    }finally{submitting=false}
+  }
   let submitting=$state(false);
   const online=$derived(engines.filter(e=>e.state==='online'));
 
@@ -31,6 +46,7 @@
     database=name;
     engine=id;
     creating=!name;
+    changing=false;changed=false;
     issue='';
     credentials=undefined;
     dialog.showModal();
@@ -114,7 +130,7 @@
 <DatabaseApps bind:this={apps} {revision} {onunauthorized}/>
 <DatabaseArchives bind:this={archives} {revision} {onunauthorized}/>
 <dialog bind:this={dialog} oncancel={e=>{if(submitting)e.preventDefault()}} onclose={()=>credentials=undefined} aria-labelledby="db-title">
-  <form onsubmit={e=>{e.preventDefault();void submit()}}>
+  <form onsubmit={e=>{e.preventDefault();if(!changing)void submit()}}>
     <h2 id="db-title">{creating?'Neue Datenbank':database}</h2>
     {#if creating}
       <label>Server<select class="input" bind:value={engine} disabled={submitting}>
@@ -126,13 +142,28 @@
     {:else}
       <div>{names[engine]} · 127.0.0.1 · Port {engines.find(e=>e.id===engine)?.port}</div>
       <label>Benutzer<input class="input" readonly value={'nx_'+database}/></label>
+      {#if changing}
+        {@const linked=apps?.names(engine,database)??[]}
+        <p>Nach dem Wechsel brauchen Apps das neue Passwort für die nächste Anmeldung.</p>
+        {#if linked.length}<p>Zugeordnet · {linked.join(', ')}</p>{/if}
+        <div class="actions">
+          <button type="button" class="btn" disabled={submitting} onclick={()=>changing=false}>Abbrechen</button>
+          <button type="button" class="btn btn-primary" disabled={submitting} onclick={rotate}>Neues Passwort erzeugen</button>
+        </div>
+      {:else if changed}
+        <p role="status">Passwort geändert</p>
+      {:else}
+        <button type="button" class="btn" disabled={submitting} onclick={()=>{changing=true;credentials=undefined;issue=''}}>Passwort ändern</button>
+      {/if}
       {#if credentials}<label>Passwort<input class="input" readonly autocomplete="off" value={credentials.password} onfocus={e=>e.currentTarget.select()}/></label>{/if}
     {/if}
     {#if issue}<p role="alert">{issue}</p>{/if}
+    {#if !changing}
     <div class="actions">
       <button type="button" class="btn" disabled={submitting} onclick={()=>dialog.close()}>{creating?'Abbrechen':'Schließen'}</button>
       {#if !credentials}<button class="btn btn-primary" disabled={submitting}>{submitting?'Bitte warten …':creating?'Anlegen':'Passwort anzeigen'}</button>{/if}
     </div>
+    {/if}
   </form>
 </dialog>
 <style>

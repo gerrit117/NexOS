@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/gerrit117/nexos/internal/appdb"
@@ -107,9 +108,7 @@ func (s *Server) provisionDatabase(ctx context.Context, n appdb.Name, u *rbac.Su
 	}) {
 		return "", errors.New("Name belegt oder Server nicht verfügbar.")
 	}
-	var raw [32]byte
-	rand.Read(raw[:])
-	pw := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
+	pw := newAppPassword()
 	sealed, err := s.cfg.Box.Seal([]byte(pw), appPurpose(n))
 	if err != nil {
 		return "", errors.New("Zugang konnte nicht gespeichert werden.")
@@ -130,4 +129,65 @@ func (s *Server) provisionDatabase(ctx context.Context, n appdb.Name, u *rbac.Su
 		return "", appdb.ErrCreate
 	}
 	return pw, nil
+}
+
+var passwordChange sync.Mutex
+
+func (s *Server) databasePassword(w http.ResponseWriter, r *http.Request, u *rbac.Subject) {
+	n, ok := s.databaseInput(w, r)
+	if !ok {
+		return
+	}
+	if !passwordChange.TryLock() {
+		writeError(w, 409, "Passwortwechsel läuft.")
+		return
+	}
+	defer passwordChange.Unlock()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Second)
+	defer cancel()
+	if !s.rotateDatabasePassword(ctx, n) {
+		s.audit(r, u, "databases.password", n.Database, "error", n.Engine)
+		writeError(w, 409, "Passwortwechsel nicht bestätigt. Server prüfen und Wechsel erneut starten.")
+		return
+	}
+	s.audit(r, u, "databases.password", n.Database, "ok", n.Engine)
+	w.WriteHeader(204)
+}
+
+func (s *Server) rotateDatabasePassword(ctx context.Context, n appdb.Name) bool {
+	st := s.cfg.Store
+	sealed, err := st.AppDBAccess(ctx, n.Engine, n.Database)
+	if err != nil {
+		return false
+	}
+	old, err := s.cfg.Box.Open(sealed, appPurpose(n))
+	if err != nil {
+		return false
+	}
+	defer clear(old)
+	proposed, err := s.cfg.Box.Seal([]byte(newAppPassword()), appPurpose(n))
+	if err != nil {
+		return false
+	}
+	staged, err := st.StageAppPassword(ctx, n.Engine, n.Database, sealed, proposed)
+	if err != nil {
+		return false
+	}
+	next, err := s.cfg.Box.Open(staged, appPurpose(n))
+	if err != nil {
+		return false
+	}
+	defer clear(next)
+	if staged == proposed || !appdb.Login(ctx, n, string(next)) {
+		if !appdb.Login(ctx, n, string(old)) || !appdb.ChangePassword(ctx, n, string(old), string(next)) || !appdb.Login(ctx, n, string(next)) {
+			return false
+		}
+	}
+	return st.ConfirmAppPassword(ctx, n.Engine, n.Database, sealed, staged) == nil
+}
+
+func newAppPassword() string {
+	var raw [32]byte
+	rand.Read(raw[:])
+	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw[:])
 }

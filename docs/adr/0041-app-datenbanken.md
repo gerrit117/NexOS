@@ -39,3 +39,7 @@ Ein fehlendes Ziel oder ein gesperrtes Administratorkonto führen zu einem fehlg
 ## DB6 · Sicherungen überwachen
 
 [Zeitplanstatus](../screenshots/databases/warnung-320.png) zeigt das letzte Auftragsergebnis und warnt bei fehlendem Restic, fehlender Zielmarkierung, mindestens einer Stunde Verzug oder fehlgeschlagenem bzw. abgebrochenem Lauf. Die Zentrale fasst Probleme ohne Namen zusammen. Die Prüfung kontrolliert keine Archivdaten. Nach Bereinigung der Auftragshistorie kann das Ergebnis unbekannt sein.
+
+## DB7 · Passwortwechsel
+
+[Passwort ändern](../screenshots/databases/passwort-320.png) verwendet das App-Konto selbst. Der neue Wert wird vor dem Wechsel verschlüsselt vorgemerkt. Eine erneute Anforderung nach Unterbrechung prüft den vorgemerkten Zugang und schließt den Wechsel ab. Bestehende Sitzungen können offen bleiben. App-Konfigurationen müssen manuell aktualisiert werden. Bis zur Bestätigung kann der gespeicherte Zugang für Sicherungen veraltet sein.

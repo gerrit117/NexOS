@@ -100,6 +100,7 @@ var routeGuards = map[string]routeGuard{
 	"PUT /api/v1/databases/plan":                 {kindAdmin, ""},
 	"POST /api/v1/databases":                     {kindAdmin, ""},
 	"POST /api/v1/databases/access":              {kindAdmin, ""},
+	"POST /api/v1/databases/password":            {kindAdmin, ""},
 	"GET /api/v1/storage/rules":                  {kindAdmin, ""},
 	"PUT /api/v1/storage/roles":                  {kindAdmin, ""},
 	"PUT /api/v1/storage/rules":                  {kindAdmin, ""},

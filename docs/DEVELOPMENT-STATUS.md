@@ -1,6 +1,6 @@
 # Entwicklungsstand
 
-Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB6, Version `0.2.3~db6` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
+Stand 2. Januar 2027. Zuletzt installiert und geprüft ist DB7, Version `0.2.3~db7` auf `nexos-dev`. Auf `main` liegen NAS 1–17, Docker 1–5.4d, Erweiterungszentrum, gruppierte Navigation und Speicherrollen sowie die Planung für NexMedia und WireGuard. Die [Projektregeln](../AGENTS.md) sehen nach jeder abgeschlossenen Aufgabe einen direkten Push auf GitHub vor.
 
 ## Abgeschlossen
 
@@ -260,3 +260,7 @@ Integration vor und nach Installation auf nexos-dev mit neuen ZFS-Freigaben, iso
 ### Phase 5a · DB6
 
 02.01.2027 · Zeitplanstatus und zentrale Warnung ergänzt. Testziel auf der VM getrennt und wieder eingebunden, Auftreten und Verschwinden des Befunds geprüft. Passwortwechsel folgt. Browser mit simulierten Antworten, vet, Python, Go, Svelte, Builds und 53 Webtests bestanden. PostgreSQL und MariaDB mit temporären Datenbanken, Zugriffsgrenzen, Zeitplan, Sicherung und Wiederherstellung geprüft. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db6 auf nexos-dev installiert. Dienste, HTTPS, Zugriffsschutz, Systemdatenbank und unveränderte Docker-Container geprüft. Testressourcen entfernt.
+
+### Phase 5a · DB7
+
+02.01.2027 · Passwortwechsel, Ablehnung des alten Zugangs und Wiederaufnahme nach unterbrochener Bestätigung bei beiden Engines geprüft. Als Nächstes Zugangstest und Anzeige offener Wechsel. Browser mit simulierten Antworten, vet, Python, Go, Svelte, Builds und 53 Webtests bestanden. PostgreSQL und MariaDB mit temporären Datenbanken, Zugriffsgrenzen, Zeitplan, Sicherung und Wiederherstellung geprüft. Nach Sicherung und Prüfsummenvergleich vier Pakete 0.2.3~db7 auf nexos-dev installiert. Dienste, HTTPS, Zugriffsschutz, Systemdatenbank und unveränderte Docker-Container geprüft. Testressourcen entfernt.

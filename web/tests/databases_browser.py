@@ -45,6 +45,9 @@ def answer(route):
             engines[1]['databases'].append('fotos')
             engines[1]['managed']=['fotos']
             return route.fulfill(status=201,json=dict(user='nx_fotos'))
+        if path=='/api/v1/databases/password':
+            assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
+            return route.fulfill(status=204)
         if path=='/api/v1/databases/access':
             assert route.request.post_data_json==dict(engine='mariadb',database='fotos')
             return route.fulfill(json=dict(user='nx_fotos',password='Testwert'))
@@ -89,6 +92,15 @@ with sync_playwright() as pw:
     assert p.get_by_label('Passwort',exact=True).input_value()=='Testwert'
     click('Schließen')
     click('Zugang')
+    assert not p.get_by_label('Passwort',exact=True).count()
+    click('Passwort ändern')
+    click('Abbrechen')
+    assert '/databases/password' not in calls
+    click('Passwort ändern')
+    p.screenshot(path=out/'passwort-320.png')
+    click('Neues Passwort erzeugen')
+    p.get_by_text('Passwort geändert',exact=True).wait_for()
+    assert calls.count('/databases/password')==1
     assert not p.get_by_label('Passwort',exact=True).count()
     click('Schließen')
     click('Apps')
